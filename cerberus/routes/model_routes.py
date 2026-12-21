@@ -27,6 +27,7 @@ from src.endpoint_resolver import (
     build_headers,
 )
 from src.auth_helpers import _auth_disabled, owner_filter
+from src.url_safety import check_outbound_url
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +177,23 @@ def _container_loopback_reachable(base_url: str, timeout: float = 0.2) -> bool:
         return True
     except OSError:
         return False
+
+
+def _reject_unsafe_endpoint_url(base_url: str) -> None:
+    """SSRF guard for user-supplied model endpoint URLs.
+
+    Local-first: loopback and LAN endpoints stay allowed by default. Non-HTTP(S)
+    schemes and cloud metadata addresses are always rejected. Set
+    MODELENDPOINT_BLOCK_PRIVATE_IPS=true for full lockdown. Outbound fetches rely
+    on httpx's default follow_redirects=False, so a redirect target is never
+    dereferenced. Ported from odysseus 0dbf457.
+    """
+    ok, reason = check_outbound_url(
+        base_url,
+        block_private=os.getenv("MODELENDPOINT_BLOCK_PRIVATE_IPS", "false").lower() == "true",
+    )
+    if not ok:
+        raise HTTPException(400, f"Rejected endpoint URL: {reason}")
 
 
 def _rewrite_loopback_for_docker(base_url: str, *, container_local: bool = False) -> str:
@@ -1594,6 +1612,7 @@ def setup_model_routes(model_discovery):
         # server. Cookbook local serves are launched inside Cerberus itself, so
         # keep those container-local when the frontend marks them as such.
         base_url = _rewrite_loopback_for_docker(base_url, container_local=_truthy(container_local))
+        _reject_unsafe_endpoint_url(base_url)
 
         # Auto-generate name from URL if not provided
         if not name.strip():
@@ -1785,6 +1804,7 @@ def setup_model_routes(model_discovery):
         from src.endpoint_resolver import resolve_url
         base_url = resolve_url(base_url)
         base_url = _rewrite_loopback_for_docker(base_url)
+        _reject_unsafe_endpoint_url(base_url)
         requested_kind = _normalize_endpoint_kind(endpoint_kind)
         configured_timeout = _parse_positive_int(model_refresh_timeout, minimum=1, maximum=60)
         probe_timeout = _explicit_model_list_timeout(base_url, requested_kind, configured_timeout)
@@ -2097,6 +2117,9 @@ def setup_model_routes(model_discovery):
                             _new_base = _new_base[: -len(_suffix)].rstrip("/")
                     _new_base = _normalize_base(_new_base)
                     if _new_base:
+                        # PATCH rewrites the stored base_url, so it needs the
+                        # same guard as create/test: no bypass via update.
+                        _reject_unsafe_endpoint_url(_new_base)
                         ep.base_url = _new_base
             else:
                 ep.is_enabled = not ep.is_enabled
