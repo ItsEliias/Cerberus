@@ -36,7 +36,7 @@ Manual development uses Python 3.11+:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # pinned runtime deps + pytest
 python -m uvicorn app:app --host 0.0.0.0 --port 7000
 ```
 
