@@ -2,7 +2,13 @@
 
 import pytest
 
-from tests.test_set_admin import _fresh_auth_manager
+from tests.test_auth_config_lock_concurrency import _fresh_auth_manager as _new_manager
+
+
+def _fresh_auth_manager(tmp_path):
+    # Cerberus has no tests/test_set_admin.py; reuse the existing helper and
+    # keep the upstream (module, manager) return shape.
+    return None, _new_manager(tmp_path)
 
 
 @pytest.mark.parametrize("privs", [
