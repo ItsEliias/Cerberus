@@ -50,6 +50,20 @@ Audit date: 2026-06-11
 
 ---
 
+## Current submodule pins
+
+The tables above record the commits audited in Phase 0 (June 2026). The
+submodule pointers were later moved forward; these are the commits that
+`git submodule update --init` checks out today:
+
+| Path | Pinned commit | Commit date |
+|------|---------------|-------------|
+| `vendor/odysseus/` | `934d23c0be29c9721385f34565c0ae2cbd60da04` | 2026-09-05 |
+| `vendor/hermes-agent/` | `45a6101f36576367359c171cd5820ee76a3d047b` | 2026-09-10 |
+| `vendor/OpenSandbox/` | `eed301cca02b261256b2c5e5a23bb1a570c90160` | 2026-09-10 |
+
+---
+
 ## Notes
 
 - All three repos are pinned to the SHAs above as **git submodule commits** under `vendor/`. The `.gitmodules` file at the repository root maps each path to its upstream URL, so the build is reproducible: `git clone --recurse-submodules` (or `git submodule update --init`) checks out exactly these commits.
