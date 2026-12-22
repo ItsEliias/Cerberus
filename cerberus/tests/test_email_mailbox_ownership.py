@@ -75,6 +75,11 @@ def test_operator_credentials_are_not_a_users_fallback(mail_db):
     (mail_db.tmp / "settings.json").write_text(json.dumps({"imap_host": "imap.operator", "imap_password": "s3cret"}))
     with pytest.raises(eh.EmailNotConfiguredError):
         eh._get_email_config(owner="dave")
+    # The admin's fallback is an unowned mailbox first, then settings.json.
+    import core.database as cdb
+    with mail_db.Session() as db:
+        db.query(cdb.EmailAccount).delete()
+        db.commit()
     assert eh._get_email_config(owner="root")["imap_host"] == "imap.operator"
 
 
