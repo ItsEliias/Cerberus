@@ -135,7 +135,7 @@ async def _browse(browser: SandboxBrowser, name: str, args: dict) -> CallToolRes
     result = await browser.call(name, args)
     failed = bool(result.get("exit_code"))
     text = str(result.get("error") or result.get("stderr") or result.get("stdout") or "Done.")
-    if name in CHANGES_PAGE and not failed and _SNAPSHOT in text:
+    if not failed and "- [Snapshot](" in text and "filename" not in args:
         # Playwright only links to a file with the page in it. Put the page itself
         # here, so Claude doesn't need a second call to see what happened.
         page = (await browser.call("browser_snapshot")).get("stdout") or ""
