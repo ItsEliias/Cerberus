@@ -6,21 +6,13 @@ RECENT SESSIONS strip in voice.js. The route is read-only and treats
 ``Voice session —`` (legacy notes) as the source of truth — no new schema.
 """
 
-import sys
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 import routes.voice_session_routes as vsr
 from routes.voice_session_routes import setup_voice_session_routes

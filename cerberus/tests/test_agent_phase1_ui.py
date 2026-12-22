@@ -4,16 +4,7 @@ The CATEGORY_MAP lives in agents.js (JS), but we can validate the logic
 against the Python default-agent roster to catch future name drift.
 """
 
-import sys
-from unittest.mock import MagicMock
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "core.database", "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 from routes.cerberus_agent_defaults import _DEFAULT_AGENTS
 

@@ -6,18 +6,7 @@ an absurd number of times is a real runaway. Previously the backstop counted
 per-tool-type totals, so any batch of >=15 distinct calls to one tool was
 aborted and the calls were silently discarded.
 """
-import sys
 import collections
-from unittest.mock import MagicMock
-
-# Mock heavy deps so importing src.agent_loop doesn't load the full app stack.
-_MOCKED = [
-    'sqlalchemy', 'sqlalchemy.orm', 'sqlalchemy.ext', 'sqlalchemy.ext.declarative',
-    'sqlalchemy.ext.hybrid', 'sqlalchemy.sql', 'sqlalchemy.sql.expression',
-    'src.database', 'src.agent_tools', 'core.models', 'core.database',
-]
-for _m in _MOCKED:
-    sys.modules.setdefault(_m, MagicMock())
 
 from src.agent_loop import _detect_runaway_call
 

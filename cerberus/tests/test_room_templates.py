@@ -1,20 +1,12 @@
 """Tests for /api/rooms/templates — preset room templates."""
 
 import json
-import sys
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 import routes.room_template_routes as rt
 from routes.room_template_routes import _TEMPLATES, setup_room_template_routes

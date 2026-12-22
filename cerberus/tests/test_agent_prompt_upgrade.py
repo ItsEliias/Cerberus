@@ -11,13 +11,6 @@ from unittest.mock import MagicMock, patch
 # Stub heavy imports before any project module is loaded
 # ---------------------------------------------------------------------------
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "core.database", "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 from routes.cerberus_agent_defaults import _DEFAULT_AGENTS
 

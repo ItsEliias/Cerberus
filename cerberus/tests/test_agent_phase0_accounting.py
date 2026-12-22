@@ -1,7 +1,6 @@
 """Phase 0 accounting tests: token tracking, error-state detection, cost split."""
 
 import json
-import sys
 from unittest.mock import MagicMock, patch, AsyncMock
 import pytest
 
@@ -9,17 +8,6 @@ import pytest
 # ---------------------------------------------------------------------------
 # Stub heavy deps
 # ---------------------------------------------------------------------------
-
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext",
-    "sqlalchemy.ext.declarative", "sqlalchemy.ext.hybrid",
-    "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "fastapi", "fastapi.responses",
-    "pydantic",
-    "core.database", "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 
 # ---------------------------------------------------------------------------

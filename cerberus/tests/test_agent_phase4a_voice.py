@@ -1,18 +1,10 @@
 """Tests for Phase 4a — agent tts_voice field, STT/TTS service contracts, route wiring."""
 
-import sys
 import json
 import asyncio
 import base64
-from unittest.mock import MagicMock, patch, AsyncMock
+from unittest.mock import MagicMock, AsyncMock
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers", "src.upload_limits",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 # ---------------------------------------------------------------------------
 # Helpers

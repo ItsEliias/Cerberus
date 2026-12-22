@@ -5,14 +5,6 @@ import json
 import asyncio
 from unittest.mock import MagicMock, patch, AsyncMock
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
-
 
 # ---------------------------------------------------------------------------
 # Helpers
