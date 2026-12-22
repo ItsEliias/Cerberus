@@ -31,7 +31,6 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Webhook manager panel in the CC WORKSPACE tab
 - Scheduled-task manager panel in the CC WORKSPACE tab
 - COMMAND tab — replaced placeholder mocks with live task + model data
-- Per-model settings — reasoning effort, context size and native tool calling for each model on an endpoint (Settings → Add Models)
 - Keyboard shortcuts overlay (`?`) + quick-search overlay
 - Expanded keyboard shortcuts: `r`, `t`, `p`, `g`, `Shift+R`, `Cmd+Enter`, `Cmd+/`
 - Browser notifications for agent and room completion events
@@ -59,6 +58,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 #### Agents
 - 16 V4 tool-using agents: ARCHITECT, CODER, TESTER, RESEARCHER, REVIEWER, SECURITY, ORCHESTRATOR, DEVOPS, DATA-ANALYST, SCRIBE, DESIGNER, DEBUGGER, PLANNER, LIBRARIAN, OPTIMIZER, PROMPTSMITH
+- Per-model settings — reasoning effort, context size and native tool calling for each model on an endpoint (Settings → Add Models)
 - Per-agent invocation telemetry (`invocation_count`)
 - Git change summariser — auto-summarises commits on push
 - Thread summariser — condenses long agent threads on demand
@@ -94,8 +94,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 ### Fixed
 
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
-- Claude 5 and Opus 4.7+ over the API no longer fail with HTTP 400, because temperature is left out for them
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
+- Claude 5 and Opus 4.7+ over the API no longer fail with HTTP 400, because temperature is left out for them
 
 ### Changed
 
