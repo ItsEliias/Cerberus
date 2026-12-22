@@ -56,8 +56,6 @@ charset-normalizer==3.5.3
     #   markitdown
     #   niquests
     #   requests
-chromadb-client==1.5.9
-    # via -r requirements.in
 click==8.5.1
     # via
     #   huggingface-hub
@@ -112,10 +110,6 @@ fsspec==2026.9.0
     # via
     #   huggingface-hub
     #   torch
-googleapis-common-protos==1.76.0
-    # via opentelemetry-exporter-otlp-proto-grpc
-grpcio==1.86.1
-    # via opentelemetry-exporter-otlp-proto-grpc
 h11==0.16.0
     # via
     #   httpcore
@@ -134,7 +128,6 @@ httpcore2==2.18.1 ; sys_platform != 'emscripten'
 httpx==0.28.1
     # via
     #   -r requirements.in
-    #   chromadb-client
     #   mcp
     #   opensandbox
     #   python-telegram-bot
@@ -176,9 +169,7 @@ jinja2==3.1.6
 joblib==1.6.0
     # via nltk
 jsonschema==4.26.0
-    # via
-    #   chromadb-client
-    #   mcp
+    # via mcp
 jsonschema-specifications==2025.9.1
     # via jsonschema
 kernels==0.19.3
@@ -227,7 +218,6 @@ numpy==2.4.6 ; python_full_version < '3.12'
     # via
     #   -r requirements.in
     #   accelerate
-    #   chromadb-client
     #   fastembed
     #   llmlingua
     #   onnxruntime
@@ -237,7 +227,6 @@ numpy==2.5.5 ; python_full_version >= '3.12'
     # via
     #   -r requirements.in
     #   accelerate
-    #   chromadb-client
     #   fastembed
     #   llmlingua
     #   onnxruntime
@@ -293,33 +282,8 @@ opensandbox==1.3.1
     # via -r requirements.in
 opentelemetry-api==1.46.2
     # via
-    #   chromadb-client
     #   fastapi
     #   opensandbox
-    #   opentelemetry-exporter-otlp-proto-grpc
-    #   opentelemetry-sdk
-    #   opentelemetry-semantic-conventions
-opentelemetry-exporter-otlp-common==0.67b2
-    # via opentelemetry-exporter-otlp-proto-grpc
-opentelemetry-exporter-otlp-proto-common==1.46.2
-    # via opentelemetry-exporter-otlp-proto-grpc
-opentelemetry-exporter-otlp-proto-grpc==1.46.2
-    # via chromadb-client
-opentelemetry-proto==1.46.2
-    # via
-    #   opentelemetry-exporter-otlp-proto-common
-    #   opentelemetry-exporter-otlp-proto-grpc
-opentelemetry-sdk==1.46.2
-    # via
-    #   chromadb-client
-    #   opentelemetry-exporter-otlp-common
-    #   opentelemetry-exporter-otlp-proto-grpc
-opentelemetry-semantic-conventions==0.67b2
-    # via opentelemetry-sdk
-orjson==3.13.0
-    # via chromadb-client
-overrides==7.7.0
-    # via chromadb-client
 packaging==26.4
     # via
     #   accelerate
@@ -336,10 +300,7 @@ propcache==0.5.4
     #   aiohttp
     #   yarl
 protobuf==7.37.1
-    # via
-    #   googleapis-common-protos
-    #   onnxruntime
-    #   opentelemetry-proto
+    # via onnxruntime
 psutil==7.2.2
     # via
     #   -r requirements.in
@@ -348,14 +309,11 @@ ptyprocess==0.7.0
     # via -r requirements.in
 py-rust-stemmers==0.1.8
     # via fastembed
-pybase64==1.5.4
-    # via chromadb-client
 pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
 pydantic==2.14.4
     # via
     #   -r requirements.in
-    #   chromadb-client
     #   fastapi
     #   mcp
     #   opensandbox
@@ -366,7 +324,6 @@ pydantic-core==2.50.5
 pydantic-settings==2.16.4
     # via
     #   -r requirements.in
-    #   chromadb-client
     #   mcp
 pygments==2.21.0
     # via rich
@@ -403,7 +360,6 @@ pyyaml==6.0.5
     #   accelerate
     #   caldav
     #   calendaring-config
-    #   chromadb-client
     #   huggingface-hub
     #   kernels
     #   transformers
@@ -463,8 +419,6 @@ starlette==1.11.2
     #   sse-starlette
 sympy==1.14.0
     # via torch
-tenacity==9.2.1
-    # via chromadb-client
 tiktoken==0.14.0
     # via llmlingua
 tokenizers==0.23.3
@@ -500,17 +454,12 @@ typing-extensions==4.16.0
     #   aiosignal
     #   anyio
     #   beautifulsoup4
-    #   chromadb-client
     #   fastapi
-    #   grpcio
     #   httpx2
     #   huggingface-hub
     #   icalendar
     #   mcp
     #   opentelemetry-api
-    #   opentelemetry-exporter-otlp-proto-grpc
-    #   opentelemetry-sdk
-    #   opentelemetry-semantic-conventions
     #   pydantic
     #   pydantic-core
     #   pydantic-settings

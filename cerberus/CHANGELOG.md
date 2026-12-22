@@ -10,6 +10,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
 #### Security
+- Removed the ChromaDB Python package and the orjson library it brought in; Cerberus now talks to ChromaDB with its own client. On macOS, `start-macos.sh` downloads a checksum-verified ChromaDB server
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 
