@@ -50,6 +50,9 @@ Check these before updating. Your data is upgraded in place.
 - Webhook manager panel in the CC WORKSPACE tab
 - Scheduled-task manager panel in the CC WORKSPACE tab
 - COMMAND tab — replaced placeholder mocks with live task + model data
+- Inbox for scheduled tasks — results wait in Tasks → Inbox until you read them, with an unread count in the sidebar
+- Scheduled tasks try again after 5, 15 and 30 minutes when the model can't be reached, unless a tool had already run or an action is waiting for your approval
+- A scheduled task that got an error from the model is no longer saved as a successful run
 - Keyboard shortcuts overlay (`?`) + quick-search overlay
 - Expanded keyboard shortcuts: `r`, `t`, `p`, `g`, `Shift+R`, `Cmd+Enter`, `Cmd+/`
 - Browser notifications for agent and room completion events

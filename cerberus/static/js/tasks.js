@@ -8,6 +8,7 @@ import * as spinnerModule from './spinner.js';
 import { makeWindowDraggable } from './windowDrag.js';
 import { sortModelIds } from './modelSort.js';
 import { ordinalSuffix } from './util/ordinal.js';
+import { refreshUnread, renderInbox } from './taskInbox.js';
 
 const API_BASE = window.location.origin;
 let _open = false;
@@ -1733,8 +1734,17 @@ function _switchTab(tab) {
     b.classList.toggle('active', on);
   });
   if (tab === 'tasks') _renderMainView();
+  else if (tab === 'inbox') _renderInboxView();
   else if (tab === 'activity') _renderActivityView();
   else if (tab === 'new') _showPresetPicker();
+}
+
+// ---- Inbox view ----
+
+function _renderInboxView() {
+  const body = document.querySelector('#tasks-modal .modal-body');
+  if (!body) return;
+  renderInbox(body, { toHtml: (text) => markdownModule.mdToHtml(text), runAgain: (id) => _doRunNow(id) });
 }
 
 // ---- Activity view (assistant session log) ----
@@ -2512,6 +2522,10 @@ export function openTasks(focusId) {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           Tasks <span id="tasks-tab-count" class="memory-count" style="font-size:0.8em;opacity:0.6;font-weight:normal;margin-left:4px">0</span>
         </button>
+        <button class="memory-tab tasks-tab" data-tab="inbox" role="tab" aria-selected="false">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          Inbox
+        </button>
         <button class="memory-tab tasks-tab" data-tab="activity" role="tab" aria-selected="false">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
           Activity
@@ -2526,6 +2540,7 @@ export function openTasks(focusId) {
     </div>
   `;
   document.body.appendChild(modal);
+  refreshUnread();
 
   // Tab routing
   modal.querySelectorAll('.tasks-tab').forEach(btn => {
@@ -2659,6 +2674,7 @@ export function isTasksOpen() { return _open; }
 let _notifInterval = null;
 
 async function _pollTaskNotifications() {
+  refreshUnread();
   try {
     const res = await fetch(`${API_BASE}/api/tasks/notifications`, { credentials: 'same-origin' });
     if (!res.ok) return;
@@ -2704,6 +2720,7 @@ function stopNotificationPolling() {
 }
 
 // Start polling on module load
+refreshUnread();
 startNotificationPolling();
 
 const tasksModule = { openTasks, closeTasks, isTasksOpen, startNotificationPolling, stopNotificationPolling };
