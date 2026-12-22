@@ -6,6 +6,8 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 
+from src.url_safety import _classify
+
 
 _INTERNAL_HOSTNAMES = {
     "localhost",
@@ -45,6 +47,9 @@ def _resolve_hostname_ips(hostname: str) -> list[ipaddress._BaseAddress]:
 
 
 def _blocked_ip(addr: ipaddress._BaseAddress) -> bool:
+    # Also covers IPv6 transition addresses and out-of-range metadata endpoints.
+    if _classify(addr, block_private=True) is not None:
+        return True
     return (
         any(addr in net for net in _BLOCKED_NETWORKS)
         or addr.is_private
