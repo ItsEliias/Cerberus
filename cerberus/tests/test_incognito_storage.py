@@ -114,7 +114,8 @@ def test_session_list_shows_a_kept_chat_and_hides_incognito_ones(manager):
     _make(manager, "real", "Nobody", idle_minutes=600, messages=["important"])
     _make(manager, "live", "Nobody")
     router = setup_session_routes(manager, {})
-    endpoint = next(r.endpoint for r in router.routes if r.path.endswith("/sessions") and "GET" in r.methods)
+    # The router is shared, so take the route registered last, for this manager.
+    endpoint = [r.endpoint for r in router.routes if r.path.endswith("/sessions") and "GET" in r.methods][-1]
     request = SimpleNamespace(state=SimpleNamespace(current_user="alice"), query_params={}, cookies={}, headers={})
     assert [s["id"] for s in endpoint(request)] == ["real"]
     assert "live" in _ids()
