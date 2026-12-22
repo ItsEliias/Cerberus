@@ -1825,8 +1825,11 @@ def generate_visual_report(
                     domain = domain[4:]
             except Exception:
                 domain = url
+            # Source URLs come from crawled pages and stored reports. This page
+            # allows inline script, so a javascript: link here would run.
+            href = url if re.match(r"https?://", str(url), re.IGNORECASE) else "#"
             items.append(
-                f'<a href="{html.escape(url)}" target="_blank" rel="noopener noreferrer">'
+                f'<a href="{html.escape(href)}" target="_blank" rel="noopener noreferrer">'
                 f'<span class="snum">{i}.</span>'
                 f'<span>{title}</span>'
                 f'<span class="sdomain">{html.escape(domain)}</span>'
