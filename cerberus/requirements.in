@@ -71,3 +71,7 @@ llmlingua
 # Local prompt-injection detector (src/injection_scan.py). Apache-2.0; ships
 # its small ONNX model in the wheel, so nothing is downloaded or sent out.
 stackone-defender[onnx]
+# Text recognition for scanned PDFs (src/pdf_ocr.py). Apache-2.0. The language
+# data comes from its own package, so nothing is downloaded at run time.
+liteparse
+tessdata.fast-eng
