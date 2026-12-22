@@ -365,6 +365,9 @@ class ModelEndpoint(TimestampMixin, Base):
     # can be toggled per-endpoint in the UI. NULL = unknown, falls
     # back to the model-name keyword heuristic in agent_loop.py.
     supports_tools = Column(Boolean, nullable=True, default=None)
+    # JSON {model id: {reasoning_effort, context_length, native_tools}}.
+    # Read and written through src/model_settings.py.
+    model_settings = Column(Text, nullable=True)
     # Per-user ownership. NULL = legacy/shared (visible to every user) — this
     # is the historical default. When non-null, the model picker only shows
     # the endpoint to that user (admins always see everything).
@@ -1499,6 +1502,30 @@ def _migrate_add_task_run_model_column():
         except Exception:
             pass
 
+def _migrate_add_model_settings_column():
+    """Add model_settings column to model_endpoints if it doesn't exist."""
+    import sqlite3
+    db_path = DATABASE_URL.replace("sqlite:///", "")
+    if not os.path.exists(db_path):
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path)
+        cursor = conn.execute("PRAGMA table_info(model_endpoints)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if columns and "model_settings" not in columns:
+            conn.execute("ALTER TABLE model_endpoints ADD COLUMN model_settings TEXT")
+            conn.commit()
+            logging.getLogger(__name__).info("Migrated: added 'model_settings' column to model_endpoints")
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"model_settings migration failed: {e}")
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 def _migrate_add_supports_tools_column():
     """Add supports_tools column to model_endpoints if it doesn't exist."""
     import sqlite3
@@ -2408,6 +2435,7 @@ def init_db():
     _migrate_add_model_endpoint_owner_column()
     _migrate_add_provider_auth_id_column()
     _migrate_add_supports_tools_column()
+    _migrate_add_model_settings_column()
     _migrate_add_task_run_model_column()
     _migrate_add_owner_column()
     _migrate_add_document_archived_column()
