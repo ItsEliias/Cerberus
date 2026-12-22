@@ -101,8 +101,9 @@ Bundled in `static/fonts/`:
 
 | Font | License | Author |
 |---|---|---|
-| [Fira Code](https://github.com/tonsky/FiraCode) | SIL Open Font License 1.1 | Nikita Prokopov & contributors |
-| [Inter](https://github.com/rsms/inter) | SIL Open Font License 1.1 | Rasmus Andersson |
+| [IBM Plex Sans](https://github.com/IBM/plex) | SIL Open Font License 1.1 (`licenses/fonts/`) | IBM Corp. |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | SIL Open Font License 1.1 (`licenses/fonts/`) | The JetBrains Mono Project Authors |
+| [Orbitron](https://github.com/theleagueof/orbitron) | SIL Open Font License 1.1 (`licenses/fonts/`) | The Orbitron Project Authors |
 | [GohuFont](https://font.gohu.org/) (`fonts/custom/GohuFont.ttf`) | WTFPL | Hugo Chargois |
 
 ## Python dependencies

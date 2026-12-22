@@ -1,0 +1,687 @@
+@layer app {
+/* Context detail popup */
+.ctx-detail-popup {
+      position: fixed;
+      z-index: 200;
+      background: var(--panel, var(--bg));
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      min-width: 220px;
+      max-width: 280px;
+      font-size: 0.85rem;
+      color: var(--fg);
+    }
+    .ctx-bar-wrap {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .ctx-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s;
+    }
+    .ctx-compact-btn {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 6px 0;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--fg);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .ctx-compact-btn:hover {
+      border-color: var(--accent, var(--red));
+      color: var(--accent-text);
+    }
+    .ctx-compact-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .compact-wave {
+      display: inline-block;
+      color: var(--accent-text);
+      letter-spacing: 1px;
+      font-size: 0.9em;
+    }
+    /* Memory-used indicator pill */
+    .memory-used-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      opacity: 0.75;
+      transition: opacity 0.15s, background 0.15s;
+      white-space: nowrap;
+      position: relative;
+      z-index: 1;
+    }
+    .memory-used-pill:hover { opacity: 1; background: var(--border); }
+    /* Nudge label text 1px down so it visually centers with the icon. */
+    .memory-used-pill-text { position: relative; top: 1px; display: inline-block; }
+    .memory-used-detail {
+      position: fixed;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      min-width: 200px;
+      max-width: min(360px, calc(100vw - 16px));
+      max-height: 50vh;
+      overflow-y: auto;
+      z-index: 300;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      font-size: 0.75rem;
+    }
+    .memory-used-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 3px 0;
+      line-height: 1.3;
+    }
+    .memory-used-row + .memory-used-row {
+      border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    }
+    .memory-used-badge {
+      flex-shrink: 0;
+      font-size: 0.7rem;
+      width: 16px;
+      text-align: center;
+    }
+    .memory-used-badge.pinned { color: var(--accent-text); }
+    .memory-used-badge.recalled { color: var(--fg); opacity: 0.5; }
+    .memory-used-text {
+      color: var(--fg);
+      opacity: 0.85;
+    }
+
+    .msg-actions {
+      display:inline-flex; align-items:center; gap:4px;
+    }
+    .footer-copy-btn {
+      background:none; border:none;
+      color:var(--color-muted-alt); cursor:pointer;
+      padding:2px 6px; border-radius:4px;
+      transition: color .15s;
+      line-height:1;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .footer-copy-btn:hover { color:var(--accent-text); }
+    /* Delete action — same chrome as copy/download/edit but hover reveals
+       the destructive red tint so the user can tell it's not a benign op. */
+    .footer-delete-btn:hover { color: var(--accent-text); }
+    .regen-btn {
+      background:none; border:none;
+      color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
+      padding:2px 6px; border-radius:4px;
+      transition: color .15s;
+      line-height:1;
+    }
+    .regen-btn:hover { color:var(--accent-text); }
+    .fork-btn {
+      background:none; border:none;
+      color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
+      padding:2px 6px; border-radius:4px;
+      transition: color .15s;
+      line-height:1;
+    }
+    .fork-btn:hover { color:var(--accent-text); }
+    .msg-action-btn {
+      background:none; border:none;
+      color:var(--muted, var(--color-muted-alt)); font-size:1.1rem; cursor:pointer;
+      padding:2px 6px; border-radius:4px;
+      transition: color .15s;
+      line-height:1;
+    }
+    .msg-action-btn:hover { color:var(--accent-text); }
+    .msg-action-btn[data-action="shorten"] {   font-size:1.25rem; }
+    .msg-delete-btn { position:relative; top:1px; }
+    .msg-delete-btn:hover { color:var(--accent-text); }
+    .msg-more-btn {
+      font-size:0.7rem; letter-spacing:0.5px;
+    }
+    .msg-overflow-menu {
+      position:fixed;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:6px;
+      padding:4px;
+      box-shadow:0 4px 16px rgba(0,0,0,0.4);
+      z-index:100;
+      min-width:150px;
+    }
+    .msg-overflow-item {
+      display:flex;
+      align-items:center;
+      gap:6px;
+      width:100%;
+      background:none;
+      border:none;
+      color:var(--fg);
+      font-size:0.8rem;
+      padding:5px 8px;
+      border-radius:4px;
+      cursor:pointer;
+      text-align:left;
+      font-family:inherit;
+      transition:background .1s;
+    }
+    .msg-overflow-item:last-child { border-bottom:none; }
+    .msg-overflow-item:hover {
+      background:color-mix(in srgb, var(--red) 8%, transparent);
+    }
+    .overflow-icon {
+      width:16px;
+      text-align:center;
+      flex-shrink:0;
+      font-size:1rem;
+    }
+    .variant-nav {
+      display:inline-flex;
+      align-items:center;
+      gap:0px;
+      margin-left:auto;
+      font-size:0.85em;
+      font-family:inherit;
+      opacity: 0.75;
+    }
+    .variant-divider {
+      opacity:0.25;
+      margin:0 4px 0 2px;
+    }
+    .variant-tag {
+      font-size:1.1em;
+      opacity:0.8;
+      margin-right:2px;
+      position:relative;
+      top:-1px;
+    }
+    .variant-tag-scissors {
+      top:-1px;
+    }
+    /* The ✂ "Rewrite shorter" action button glyph sits a touch low against the
+       other footer icons — nudge it up 2px. */
+    .msg-action-btn[data-action="shorten"] {
+      position: relative;
+      top: -2px;
+    }
+    /* The "?" Explain-simpler glyph also sits slightly low — nudge it up 1px. */
+    .msg-action-btn[data-action="explain"] {
+      position: relative;
+      top: -1px;
+    }
+    .variant-btn {
+      background:none;
+      border:none;
+      color:var(--fg);
+      cursor:pointer;
+      padding:4px 6px;
+      font-size:1em;
+      font-family:inherit;
+      opacity: 0.75;
+      line-height:1;
+    }
+    .variant-btn:hover { opacity:1; color:var(--fg); }
+    .variant-btn:disabled { opacity:0.3; cursor:default; }
+    .variant-num {
+      background:none;
+      border:none;
+      color:var(--fg);
+      cursor:pointer;
+      padding:4px 4px;
+      font-size:1em;
+      font-family:inherit;
+      opacity: 0.75;
+      line-height:1;
+    }
+    .variant-num:hover { opacity:1; color:var(--fg); }
+    .variant-num:disabled { opacity:0.5; cursor:default; }
+    .variant-slash {
+      opacity: 0.75;
+      font-size:1em;
+    }
+    .stopped-indicator {
+      color:var(--accent-text);
+      margin-top:8px;
+      font-size:0.85em;
+      opacity:0.8;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+
+    /* Message edit UI */
+    .msg-edit-textarea {
+      background:var(--bg);
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:6px;
+      padding:10px;
+      font-family:inherit;
+      font-size:inherit;
+      line-height:1.6;
+      resize:vertical;
+      box-sizing:border-box;
+    }
+    .msg-edit-textarea:focus { outline:1px solid var(--hl-function, #61afef); border-color:var(--hl-function, #61afef); }
+    .msg-edit-bar {
+      display:flex;
+      gap:8px;
+      margin-top:6px;
+    }
+    .msg-edit-save, .msg-edit-cancel {
+      background:var(--bg);
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:6px;
+      padding:4px 14px;
+      cursor:pointer;
+      font-size:0.85em;
+    }
+    .msg-edit-save:hover { border-color:var(--color-save-green, #4caf50); color:var(--color-save-green, #4caf50); }
+    .msg-edit-cancel:hover { border-color:var(--red); color:var(--accent-text); }
+
+    /* Edited indicator — similar to stopped-indicator */
+    .edited-indicator {
+      color:var(--fg);
+      margin-top:8px;
+      font-size:0.85em;
+      opacity: 0.75;
+      font-style:italic;
+    }
+    .continue-btn {
+      background:none;
+      border:none;
+      color:var(--fg);
+      opacity: 0.75;
+      cursor:pointer;
+      font-size:2.6em;
+      padding:2px 2px 0;
+      line-height:1;
+    }
+    .continue-btn:hover {
+      opacity:0.8;
+    }
+
+    /* Round-cap "Continue" affordance — a cohesive centered pill at the chat
+       bottom (not the bare red in-message stopped style). */
+    .rounds-exhausted {
+      justify-content:center;
+      gap:12px;
+      width:fit-content;
+      max-width:90%;
+      margin:14px auto 4px;
+      padding:7px 8px 7px 16px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      background:color-mix(in srgb, var(--fg) 4%, transparent);
+      opacity:1;
+    }
+    .rounds-exhausted .rounds-exhausted-label {
+      color:var(--fg-secondary);
+      font-size:0.95em;
+    }
+    .rounds-exhausted .continue-btn {
+      font-size:0.9em;
+      font-weight:600;
+      opacity:1;
+      color:var(--on-accent);
+      background:var(--accent, var(--red));
+      border-radius:999px;
+      padding:4px 14px;
+      line-height:1.3;
+    }
+    .rounds-exhausted .continue-btn:hover {
+      opacity:0.88;
+    }
+    .ctx-popup {
+      position:fixed;
+      z-index:250;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:10px 14px;
+      font-size:0.8rem;
+      color:var(--fg);
+      box-shadow:0 8px 24px rgba(0,0,0,0.4);
+      min-width:180px;
+      line-height:1.7;
+    }
+    .ctx-label {
+      display:inline-block;
+      width:60px;
+      color:var(--color-muted-alt);
+      font-size:0.75rem;
+    }
+    .edit-btn {
+      background:none; border:none;
+      color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
+      padding:2px 6px; border-radius:4px;
+      transition: color .15s;
+      line-height:1;
+    }
+    .edit-btn:hover { color:var(--accent-text); }
+    .edit-textarea {
+      width:100%; background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      padding:8px; font-family:inherit; font-size:0.95rem;
+      resize:vertical; outline:none;
+      min-height:80px;
+    }
+    .edit-textarea:focus { border-color:var(--red); }
+    .edit-save-btn, .edit-cancel-btn {
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      padding:4px 12px; cursor:pointer; font-size:0.8rem;
+    }
+    .edit-save-btn:hover { background:var(--panel); }
+    .edit-cancel-btn:hover { background:var(--panel); }
+    pre .copy-code {
+      position:absolute; right:6px;
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      width:28px; height:28px; padding:0; cursor:pointer;
+      opacity:0; transition: opacity .15s, color .15s, border-color .15s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    pre .copy-code { top:6px; }
+    pre .copy-code.bottom { top:auto; bottom:6px; }
+    pre .copy-code:hover { opacity:1; }
+    pre .copy-code.copied {
+      opacity: 1;
+      color: var(--color-save-green, #4caf50);
+      border-color: var(--color-save-green, #4caf50);
+      background: color-mix(in srgb, var(--color-save-green, #4caf50) 18%, var(--bg));
+      animation: code-copy-pulse 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes code-copy-pulse {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    /* Slim text-button variant: swap "Copy" → "✓ Copied" via the
+       ::before content while still inheriting the green flash + pulse. */
+
+    /* Edit code button — positioned left of copy button */
+    pre .edit-code {
+      position:absolute; right:42px; top:6px;
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      width:28px; height:28px; padding:0; cursor:pointer;
+      opacity:0; transition: opacity .15s, color .15s, border-color .15s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    pre .edit-code.bottom { top:auto; bottom:6px; }
+    pre .edit-code:hover { opacity:1; }
+    /* When the edit-code button is in "save" mode (checkmark), use the
+       theme accent so it matches the EDITING outline + label that are
+       also accent-coloured — clearer that this is the confirm action. */
+    pre .edit-code.active {
+      opacity: 1;
+      color: var(--accent-text);
+      border-color: var(--accent-primary, var(--red));
+      background: color-mix(in srgb, var(--accent-primary, var(--red)) 12%, var(--bg));
+    }
+    pre .use-code {
+      position:absolute; right:42px; top:6px;
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      width:28px; height:28px; padding:0; cursor:pointer;
+      opacity:0; transition: opacity .15s, color .15s, border-color .15s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    pre .use-code.bottom { top:auto; bottom:6px; }
+    pre .use-code:hover { opacity:1; }
+    pre .use-code.used {
+      opacity: 1;
+      color: var(--color-save-green, #4caf50);
+      border-color: var(--color-save-green, #4caf50);
+      background: color-mix(in srgb, var(--color-save-green, #4caf50) 18%, var(--bg));
+      animation: code-copy-pulse 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .setup-trigger-link, .setup-clickable-provider, .setup-clickable-code {
+      transition: color 0.15s ease, opacity 0.15s ease;
+    }
+    .setup-trigger-link:hover,
+    .setup-clickable-provider:hover,
+    .setup-clickable-code:hover {
+      color: var(--accent-text) !important;
+      opacity: 0.9;
+    }
+
+    /* Tapping the code body (not a button) toggles the overlay buttons off so
+       they stop covering the text on touch screens. Tap again to bring back. */
+    pre.buttons-hidden .copy-code,
+    pre.buttons-hidden .edit-code,
+    pre.buttons-hidden .run-code { opacity:0 !important; pointer-events:none !important; }
+
+    /* Editing state — subtle border on the code block */
+    /* Editing state: was a 1px subtle outline that was almost invisible on
+       mobile, so users couldn't tell their tap-to-edit had actually engaged.
+       Use the accent colour + a tinted background so it reads at a glance. */
+    pre.editing {
+      outline: 2px solid var(--accent-primary, var(--red));
+      outline-offset: -2px;
+    }
+    pre.editing code.editing { outline:none; cursor:text; }
+    pre.editing::before {
+      content: 'EDITING';
+      position: absolute; top: 0; left: 0;
+      padding: 2px 8px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      background: var(--accent-primary, var(--red));
+      color: #fff;
+      border-radius: 0 0 4px 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Run code button — positioned left of edit button */
+    pre .run-code {
+      position:absolute; right:78px; top:6px;
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      width:28px; height:28px; padding:0; cursor:pointer;
+      opacity:0; transition: opacity .15s, color .15s, border-color .15s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    pre .run-code.bottom { top:auto; bottom:6px; }
+    pre .run-code:hover { opacity:1; color:var(--hl-function, #61afef); border-color:var(--hl-function, #61afef); }
+
+    /* Compact (single-line) code blocks: slim buttons so the row doesn't
+       double the height of a 1-line bash. Copy is text ("Copy" → "✓ Copied"),
+       Run and Edit keep their icons but at smaller sizes. Edit swaps to
+       a "Save" text label when its .active state is on. */
+    pre.pre-compact { padding-right: 200px; min-height: 0; }
+    pre.pre-compact .copy-code,
+    pre.pre-compact .edit-code,
+    pre.pre-compact .run-code {
+      height: 20px;
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 20px;
+      top: 3px;
+    }
+    /* Copy: text-only, hide SVG */
+    pre.pre-compact .copy-code {
+      width: auto;
+      padding: 0 8px;
+      right: 6px;
+      gap: 0;
+    }
+    pre.pre-compact .copy-code svg { display: none; }
+    pre.pre-compact .copy-code::before { content: 'Copy'; }
+    pre.pre-compact .copy-code.copied::before { content: '✓ Copied'; }
+    /* Edit: icon + "Edit" label, swap to "Save" when editing */
+    pre.pre-compact .edit-code {
+      width: auto;
+      padding: 0 8px 0 6px;
+      gap: 3px;
+      right: 64px;
+    }
+    pre.pre-compact .edit-code svg { width: 12px; height: 12px; }
+    pre.pre-compact .edit-code::after { content: 'Edit'; }
+    pre.pre-compact .edit-code.active::after { content: 'Save'; }
+    /* Run: icon + "Run" label */
+    pre.pre-compact .run-code {
+      width: auto;
+      padding: 0 8px 0 6px;
+      gap: 3px;
+      right: 126px;
+    }
+    pre.pre-compact .run-code svg { width: 12px; height: 12px; }
+    pre.pre-compact .run-code::after { content: 'Run'; }
+    /* Bottom-positioned slim buttons (when pre is near the top of the
+       viewport, the existing JS toggles .bottom to flip them down). */
+    pre.pre-compact .copy-code.bottom,
+    pre.pre-compact .edit-code.bottom,
+    pre.pre-compact .run-code.bottom { top: auto; bottom: 3px; }
+
+    /* Touch devices: no hover, so always show copy/run/edit buttons */
+    @media (hover: none) {
+      pre .copy-code { opacity:0.7; }
+      pre .edit-code { opacity:0.7; }
+      pre .run-code { opacity:0.7; }
+    }
+
+    /* Code runner output panel */
+    .code-runner-output {
+      position:relative;
+      border:1px solid var(--border); border-top:2px solid var(--hl-function, #61afef);
+      border-radius:0 0 4px 4px;
+      background:var(--bg);
+      margin:-4px 0 8px 0;
+      padding:8px 12px;
+      max-height:400px;
+      overflow:auto;
+    }
+    .code-runner-pre {
+      margin:0; padding:0;
+      font-family:var(--font-mono);
+      font-size:0.9em; line-height:1.5;
+      white-space:pre-wrap; word-break:break-word;
+      color:var(--fg);
+      background:none !important;
+      border:none !important;
+    }
+    .code-runner-error { color:var(--accent-text); }
+    .code-runner-loading { font-style:italic; color:var(--accent-text); padding:4px 0; }
+    /* Labeled copy pill — pinned top-right INSIDE the run-output panel, not
+       in a separate footer. Panel is position:relative so absolute works. */
+    .code-runner-copy-inline {
+      position: absolute; top: 6px; right: 32px;  /* sits LEFT of the X close (top:4 right:4 ~24px wide) */
+      z-index: 2;
+      background: var(--panel); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 3px 10px; font-size: 11px; cursor: pointer;
+      display: inline-flex; align-items: center;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .code-runner-copy-inline:hover {
+      border-color: var(--accent-primary, var(--red));
+      color: var(--accent-text);
+    }
+    /* Reserve room on the right so the output text doesn't slide under
+       either the Copy pill or the Close X. Applies to both the chat run
+       panel AND the document panel (doc-run-output reuses the same children). */
+    .code-runner-output,
+    .doc-run-output { padding-right: 110px; }
+
+    .toast {
+      position:fixed;
+      top: 16px; right: 16px;
+      left: auto; bottom: auto;
+      
+      padding:8px 12px;   opacity:0;
+      /* Off-screen to the right by default; .show slides to 0;
+         removing .show transitions to -120% (off-screen left). */
+      transform: translateX(120%);
+      transition: opacity .35s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform .45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 9999; pointer-events: none;
+      max-width: min(360px, calc(100vw - 32px));
+      min-width: min(220px, calc(100vw - 32px));
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+    }
+    .toast.show { opacity:1;  }
+    .toast .toast-checkmark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-right: 7px;
+      color: var(--green, #50fa7b);
+      vertical-align: -3px;
+      transform: scale(0.65);
+      opacity: 0;
+      animation: toastCheckPop 360ms cubic-bezier(0.2, 0.9, 0.25, 1.25) forwards;
+    }
+    .toast .toast-checkmark svg polyline {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      animation: toastCheckDraw 420ms ease-out 120ms forwards;
+    }
+    @keyframes toastCheckPop {
+      0% { opacity: 0; transform: scale(0.65); }
+      65% { opacity: 1; transform: scale(1.16); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes toastCheckDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    .toast.exiting {
+      opacity: 0;
+    }
+    /* When the notes panel is docked to the right, the default top-right toast
+       sits directly over the Archive / View-toggle buttons in the panel header.
+       Flip it to the top-left so you can still reach the header after an
+       archive action. Mirror the slide direction too (enter from left, exit
+       to right) so the motion still reads naturally. */
+    body:has(.notes-pane.modal-right-docked) .toast {
+      right: auto;
+      left: 16px;
+      transform: translateX(-120%);
+    }
+    body:has(.notes-pane.modal-right-docked) .toast.show { transform: translateX(0); }
+    body:has(.notes-pane.modal-right-docked) .toast.exiting { transform: translateX(120%); }
+    @media (max-width: 768px) {
+      .toast {
+        top: 12px;
+        right: 12px;
+        max-width: calc(100vw - 24px);
+        /* Receive touches so the swipe-to-dismiss gesture works (desktop keeps
+           pointer-events:none so the toast never blocks clicks). Horizontal pan
+           only, so it doesn't fight page scroll. */
+        pointer-events: auto;
+        touch-action: pan-x;
+      }
+    }
+    .stop-btn {
+      position:absolute; top:2px; right:2px;
+      background:var(--panel);
+      color:var(--fg);
+      border:1px solid var(--fg);
+      font-family:inherit;
+      font-size:1em; line-height:1; padding:2px 5px;
+      cursor:pointer;
+    }
+}

@@ -120,7 +120,7 @@ export function showScoreboard() {
 
     if (sorted.length === 0) {
       const empty = document.createElement('p');
-      empty.style.cssText = 'color:color-mix(in srgb, var(--fg) 50%, transparent);text-align:center;padding:24px 0;';
+      empty.style.cssText = 'color:var(--fg-muted);text-align:center;padding:24px 0;';
       empty.textContent = 'No ' + activeMode + ' votes yet. Run a comparison and vote!';
       wrap.appendChild(empty);
     } else {
@@ -148,7 +148,7 @@ export function showScoreboard() {
     }
 
     const total = document.createElement('div');
-    total.style.cssText = 'font-size:0.8em;color:color-mix(in srgb, var(--fg) 40%, transparent);margin-top:12px;text-align:center;';
+    total.style.cssText = 'font-size:0.8em;color:var(--fg-muted);margin-top:12px;text-align:center;';
     total.textContent = filtered.length + ' vote' + (filtered.length !== 1 ? 's' : '') + ' recorded';
     wrap.appendChild(total);
 
@@ -179,7 +179,7 @@ export function showScoreboard() {
   const clearBtn = document.createElement('button');
   clearBtn.className = 'scoreboard-clear-btn';
   clearBtn.textContent = 'Clear History';
-  clearBtn.style.cssText = 'display:block;margin:16px 0 4px auto;padding:4px 12px;background:none;border:1px solid var(--border);color:var(--fg);border-radius:4px;cursor:pointer;font-size:11px;opacity:0.4;transition:opacity 0.15s;';
+  clearBtn.style.cssText = 'display:block;margin:16px 0 4px auto;padding:4px 12px;background:none;border:1px solid var(--border);color:var(--fg);border-radius:4px;cursor:pointer;font-size:11px;opacity:0.72;transition:opacity 0.15s;';
   clearBtn.addEventListener('mouseenter', () => { clearBtn.style.opacity = '1'; });
   clearBtn.addEventListener('mouseleave', () => { clearBtn.style.opacity = '0.6'; });
   clearBtn.addEventListener('click', () => {

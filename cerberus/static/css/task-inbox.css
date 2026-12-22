@@ -25,7 +25,7 @@
 }
 .task-inbox-item.is-unread { border-left: 3px solid var(--red); }
 .task-inbox-item.is-unread .task-inbox-name { font-weight: 700; }
-.task-inbox-failed { color: var(--red); }
+.task-inbox-failed { color: var(--accent-text); }
 .task-inbox-time { margin-left: auto; color: var(--color-muted); font-size: 11px; }
 .task-inbox-preview {
   flex: 1 0 100%;

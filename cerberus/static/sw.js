@@ -9,14 +9,52 @@
 //   - Other static assets (images/fonts/libs): cache-first with bg refresh.
 //   - API / non-GET: never cached.
 // Bump CACHE_NAME whenever the precache list or SW logic changes.
-const CACHE_NAME = 'cerberus-v361-full-motion';
+const CACHE_NAME = 'cerberus-v364-crimson';
 
 // Core shell precached on install so repeat opens are instant without any
 // network wait. Keep this list in sync with the <script type="module"> tags
 // and <link rel="stylesheet"> in index.html.
 const PRECACHE = [
   '/',
-  '/static/style.css',
+  '/static/css/fonts.css',
+  '/static/jarvis-v2/tokens.css',
+  '/static/css/app/01-base.css',
+  '/static/css/app/02-sidebar.css',
+  '/static/css/app/03-sidebar-sections.css',
+  '/static/css/app/04-welcome-composer.css',
+  '/static/css/app/05-composer-menus.css',
+  '/static/css/app/06-message-actions.css',
+  '/static/css/app/07-windows.css',
+  '/static/css/app/08-controls.css',
+  '/static/css/app/09-theme-picker.css',
+  '/static/css/app/10-compare.css',
+  '/static/css/app/11-messages.css',
+  '/static/css/app/12-agent-thread.css',
+  '/static/css/app/13-markdown-presets.css',
+  '/static/css/app/14-memory.css',
+  '/static/css/app/15-documents.css',
+  '/static/css/app/16-document-review.css',
+  '/static/css/app/17-admin.css',
+  '/static/css/app/18-library.css',
+  '/static/css/app/19-library-cards.css',
+  '/static/css/app/20-gallery.css',
+  '/static/css/app/21-cookbook.css',
+  '/static/css/app/22-cookbook-tasks.css',
+  '/static/css/app/23-cookbook-fit.css',
+  '/static/css/app/24-settings.css',
+  '/static/css/app/25-tasks.css',
+  '/static/css/app/26-admin-tools.css',
+  '/static/css/app/27-research-report.css',
+  '/static/css/app/28-gallery-editor.css',
+  '/static/css/app/29-gallery-editor-tools.css',
+  '/static/css/app/30-email.css',
+  '/static/css/app/31-email-threads.css',
+  '/static/css/app/32-notes.css',
+  '/static/css/app/33-notes-form.css',
+  '/static/css/app/34-calendar.css',
+  '/static/css/app/35-assistant.css',
+  '/static/css/app/36-research.css',
+  '/static/css/app/37-dialogs.css',
   '/static/app.js',
   '/static/js/storage.js',
   '/static/js/ui.js',

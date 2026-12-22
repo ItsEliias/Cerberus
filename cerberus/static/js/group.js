@@ -71,9 +71,9 @@ function _initGroupTab() {
       row.innerHTML = `
         <span style="flex:1;min-width:0;">
           <span style="font-size:12px;font-weight:500;">${uiModule.esc(label)}</span>
-          ${sublabel && sublabel !== label ? '<span style="font-size:10px;opacity:0.35;margin-left:4px;">' + uiModule.esc(sublabel) + '</span>' : ''}
+          ${sublabel && sublabel !== label ? '<span style="font-size:10px;opacity:0.72;margin-left:4px;">' + uiModule.esc(sublabel) + '</span>' : ''}
         </span>
-        <button style="background:none;border:none;color:var(--fg);opacity:0.5;cursor:pointer;font-size:16px;padding:0 4px;line-height:1;position:relative;top:-4px;" data-idx="${idx}" title="Remove">&times;</button>
+        <button style="background:none;border:none;color:var(--fg);opacity:0.72;cursor:pointer;font-size:16px;padding:0 4px;line-height:1;position:relative;top:-4px;" data-idx="${idx}" title="Remove">&times;</button>
       `;
       row.querySelector('button').addEventListener('click', () => { _groupParticipants.splice(idx, 1); _render(); });
       participantsEl.appendChild(row);
@@ -376,7 +376,7 @@ export async function showModelPicker() {
     const footer = document.createElement('div');
     footer.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-top:10px;';
     footer.innerHTML = `
-      <span id="group-selected-count" style="font-size:11px;opacity:0.5;">0 selected</span>
+      <span id="group-selected-count" style="font-size:11px;opacity:0.72;">0 selected</span>
       <button id="group-start-btn" class="btn-primary" disabled style="padding:6px 16px;font-size:12px;">Start Group Chat</button>
     `;
     body.appendChild(footer);
@@ -417,7 +417,7 @@ export async function showModelPicker() {
     }
 
     async function render(filter) {
-      list.innerHTML = '<div style="opacity:0.4;padding:8px;font-size:12px;">Loading models…</div>';
+      list.innerHTML = '<div style="opacity:0.72;padding:8px;font-size:12px;">Loading models…</div>';
       const all = await getAllModels();
       const q = (filter || '').toLowerCase();
       all.forEach(m => {
@@ -430,7 +430,7 @@ export async function showModelPicker() {
           <input type="checkbox" ${selected.has(m.mid) ? 'checked' : ''} style="margin-right:6px;">
           ${logo ? '<span style="opacity:0.5;margin-right:4px;">' + logo + '</span>' : ''}
           <span style="flex:1;font-size:12px;">${uiModule.esc(m.display)}</span>
-          <span style="font-size:10px;opacity:0.3;">${uiModule.esc(m.epName)}</span>
+          <span style="font-size:10px;opacity:0.72;">${uiModule.esc(m.epName)}</span>
         `;
         row.addEventListener('click', (e) => {
           if (e.target.tagName === 'INPUT') return;
@@ -469,7 +469,7 @@ export async function showModelPicker() {
       // Step 2: Character assignment
       body.innerHTML = '';
       const stepTitle = document.createElement('div');
-      stepTitle.style.cssText = 'font-size:12px;opacity:0.5;margin-bottom:8px;';
+      stepTitle.style.cssText = 'font-size:12px;opacity:0.72;margin-bottom:8px;';
       stepTitle.textContent = 'Assign characters (optional)';
       body.appendChild(stepTitle);
 
@@ -847,14 +847,14 @@ async function _streamToHolder(modelIdx, sessionId, msg, holderEl, abortCtrl) {
           else if (json.type === 'tool_start') {
             const toolDiv = document.createElement('div');
             toolDiv.className = 'agent-tool-event';
-            toolDiv.style.cssText = 'font-size:11px;opacity:0.5;padding:2px 0;font-family:monospace;';
+            toolDiv.style.cssText = 'font-size:11px;opacity:0.72;padding:2px 0;font-family:var(--font-mono);';
             toolDiv.textContent = `⚙ ${json.tool || 'tool'}${json.command ? ': ' + json.command.substring(0, 60) : ''}`;
             bodyEl.appendChild(toolDiv);
           }
           else if (json.type === 'tool_output') {
             const outDiv = document.createElement('div');
             outDiv.className = 'agent-tool-output';
-            outDiv.style.cssText = 'font-size:10px;opacity:0.4;padding:2px 0;font-family:monospace;max-height:60px;overflow:hidden;';
+            outDiv.style.cssText = 'font-size:10px;opacity:0.72;padding:2px 0;font-family:var(--font-mono);max-height:60px;overflow:hidden;';
             outDiv.textContent = (json.output || '').substring(0, 200);
             bodyEl.appendChild(outDiv);
           }

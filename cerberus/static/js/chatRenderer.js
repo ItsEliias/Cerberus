@@ -683,7 +683,7 @@ export function applyModelColor(roleEl, modelName) {
       if (isCostTrackedEndpoint(_epUrl)) {
         if (info && info.input != null) html += '<div><span class="ctx-label">Input</span> $' + info.input.toFixed(2) + ' / 1M</div>';
         if (info && info.output != null) html += '<div><span class="ctx-label">Output</span> $' + info.output.toFixed(2) + ' / 1M</div>';
-        if (!info) html += '<div style="opacity:0.4;font-size:0.85em;margin-top:4px;">No pricing data available</div>';
+        if (!info) html += '<div style="opacity:0.72;font-size:0.85em;margin-top:4px;">No pricing data available</div>';
       }
       popup.innerHTML = html;
       const rect = roleEl.getBoundingClientRect();
@@ -1786,7 +1786,7 @@ export function displayMetrics(messageElement, metrics) {
       ${ctxPct !== undefined && ctxPct > 0 ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
         <span class="ctx-label">Context</span> <span style="color:${ctxColor};font-weight:600;">${ctxPct}%</span> used
       </div>` : ''}
-      ${isReal ? '' : '<div style="margin-top:4px;font-size:0.8em;opacity:0.4;">~ estimated token count</div>'}
+      ${isReal ? '' : '<div style="margin-top:4px;font-size:0.8em;opacity:0.72;">~ estimated token count</div>'}
     `;
 
     const rect = metricsContainer.getBoundingClientRect();
@@ -1850,7 +1850,7 @@ export function displayMetrics(messageElement, metrics) {
         <div class="ctx-bar-wrap">
           <div class="ctx-bar-fill" style="width:${Math.min(ctxPct, 100)}%;background:${ctxColor};"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-top:4px;opacity:0.6;">
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-top:4px;opacity:0.72;">
           <span>${fmtNum(usedTokens)} used</span>
           <span>${fmtNum(totalCtx)} total</span>
         </div>
@@ -1927,7 +1927,7 @@ export function displayMetrics(messageElement, metrics) {
           } catch (err) {
             clearInterval(waveInterval);
             console.warn('compact failed:', err);
-            compactBody.innerHTML = '<span style="color:var(--red);">Compaction failed: ' + err.message + '</span>';
+            compactBody.innerHTML = '<span style="color:var(--accent-text);">Compaction failed: ' + err.message + '</span>';
           }
         });
       }
