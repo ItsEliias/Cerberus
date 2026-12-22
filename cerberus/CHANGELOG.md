@@ -15,12 +15,17 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 #### Security
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
+- Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
+
+#### Documents
+- Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network
 
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
 - i18n foundation — locale switching (EN/ES), `setLocale()` in `i18n.js` (PR #81)
 - Memory Timeline sub-panel in the ASSISTANT tab
+- Interactive panels: MCP servers that support MCP Apps can show a chart, form or board in the chat, in a locked-down frame ([docs](docs/MCP_PANELS.md))
 - Custom-persona badge on agent cards
 - Wake-word activation — configurable phrase, `cerberus.wake_word_enabled` pref
 - Agent skill assignment from the CC AGENTS tab
@@ -70,9 +75,12 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 #### Agents
 - 16 V4 tool-using agents: ARCHITECT, CODER, TESTER, RESEARCHER, REVIEWER, SECURITY, ORCHESTRATOR, DEVOPS, DATA-ANALYST, SCRIBE, DESIGNER, DEBUGGER, PLANNER, LIBRARIAN, OPTIMIZER, PROMPTSMITH
+- Per-model settings — reasoning effort, context size and native tool calling for each model on an endpoint (Settings → Add Models)
 - Per-agent invocation telemetry (`invocation_count`)
 - Git change summariser — auto-summarises commits on push
 - Thread summariser — condenses long agent threads on demand
+- Long chats reuse what the model has already read — tools stay the same from one message to the next, and Claude stores the conversation as well as the system prompt
+- Message Stats shows how many input tokens were reused, and the cost counts them at their lower price
 
 #### Mobile
 - `GET /api/mobile` — session summary, thread list, paginated thread messages
@@ -111,6 +119,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
 - Calendar changes from the gateway can no longer skip approval by using a short action name, a wrapper or a batch
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
+- Claude 5 and Opus 4.7+ over the API no longer fail with HTTP 400, because temperature is left out for them
 
 ### Changed
 

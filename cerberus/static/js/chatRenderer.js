@@ -8,6 +8,7 @@ import { providerLogo, providerLabel } from './providers.js';
 import settingsModule from './settings.js';
 import spinnerModule from './spinner.js';
 import { bindMenuDismiss } from './escMenuStack.js';
+import { mountPanel } from './mcpPanel.js';
 import { matchModelKey } from './model/matchKey.js';
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>';
@@ -683,7 +684,7 @@ export function applyModelColor(roleEl, modelName) {
       if (isCostTrackedEndpoint(_epUrl)) {
         if (info && info.input != null) html += '<div><span class="ctx-label">Input</span> $' + info.input.toFixed(2) + ' / 1M</div>';
         if (info && info.output != null) html += '<div><span class="ctx-label">Output</span> $' + info.output.toFixed(2) + ' / 1M</div>';
-        if (!info) html += '<div style="opacity:0.4;font-size:0.85em;margin-top:4px;">No pricing data available</div>';
+        if (!info) html += '<div style="opacity:0.72;font-size:0.85em;margin-top:4px;">No pricing data available</div>';
       }
       popup.innerHTML = html;
       const rect = roleEl.getBoundingClientRect();
@@ -1702,7 +1703,9 @@ export function displayMetrics(messageElement, metrics) {
   const isReal = metrics.usage_source === 'real';
   const ctxPct = metrics.context_percent;
   const model = metrics.model || 'Unknown';
-  const cost = _billableCost(model, inputTokens, outputTokens);
+  // Tokens the provider had stored are cheaper, so they count for less here.
+  const cost = _billableCost(model, metrics.cost_input_tokens ?? inputTokens, outputTokens);
+  const cachedTokens = metrics.cached_tokens || 0;
 
   // Nothing useful to show — bail out (only if ALL metrics are missing)
   if (!responseTime && !outputTokens && tps == null && !ctxPct) return;
@@ -1768,6 +1771,7 @@ export function displayMetrics(messageElement, metrics) {
       <div style="font-weight:600;margin-bottom:6px;color:var(--fg);">Message Stats</div>
       <div><span class="ctx-label">Model</span> ${model.split('/').pop()}</div>
       <div><span class="ctx-label">Input</span> ${inputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
+      ${cachedTokens ? `<div><span class="ctx-label">Reused</span> ${cachedTokens.toLocaleString()} tokens (${Math.round(100 * cachedTokens / inputTokens)}% of input)</div>` : ''}
       <div><span class="ctx-label">Output</span> ${outputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
       <div><span class="ctx-label">Total</span> ${totalTok.toLocaleString()} tokens</div>
       <div><span class="ctx-label">Speed</span> ${speedStr}</div>
@@ -1783,7 +1787,7 @@ export function displayMetrics(messageElement, metrics) {
       ${ctxPct !== undefined && ctxPct > 0 ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
         <span class="ctx-label">Context</span> <span style="color:${ctxColor};font-weight:600;">${ctxPct}%</span> used
       </div>` : ''}
-      ${isReal ? '' : '<div style="margin-top:4px;font-size:0.8em;opacity:0.4;">~ estimated token count</div>'}
+      ${isReal ? '' : '<div style="margin-top:4px;font-size:0.8em;opacity:0.72;">~ estimated token count</div>'}
     `;
 
     const rect = metricsContainer.getBoundingClientRect();
@@ -1847,7 +1851,7 @@ export function displayMetrics(messageElement, metrics) {
         <div class="ctx-bar-wrap">
           <div class="ctx-bar-fill" style="width:${Math.min(ctxPct, 100)}%;background:${ctxColor};"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-top:4px;opacity:0.6;">
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-top:4px;opacity:0.72;">
           <span>${fmtNum(usedTokens)} used</span>
           <span>${fmtNum(totalCtx)} total</span>
         </div>
@@ -1924,7 +1928,7 @@ export function displayMetrics(messageElement, metrics) {
           } catch (err) {
             clearInterval(waveInterval);
             console.warn('compact failed:', err);
-            compactBody.innerHTML = '<span style="color:var(--red);">Compaction failed: ' + err.message + '</span>';
+            compactBody.innerHTML = '<span style="color:var(--accent-text);">Compaction failed: ' + err.message + '</span>';
           }
         });
       }
@@ -2114,6 +2118,7 @@ export function addMessage(role, content, modelName, metadata) {
             if (ev.image_url) {
               box.appendChild(buildImageBubble(ev.image_url, ev.image_prompt, ev.image_model, ev.image_size, ev.image_quality, ev.image_id));
             }
+            if (ev.panel_id) mountPanel(box, ev.panel_id);
           }
         }
       }
