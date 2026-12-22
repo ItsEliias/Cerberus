@@ -9,6 +9,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, Tuple
 
+from src.task_retry import RETRY_DELAYS_S, TaskModelError, next_attempt, parse_error_event
+
 logger = logging.getLogger(__name__)
 
 
@@ -222,6 +224,16 @@ RETIRED_HOUSEKEEPING_ACTIONS = frozenset({
 })
 
 
+def _wants_result(task) -> bool:
+    """Whether the user is told how a run went. Built-in housekeeping is not
+    reported, and neither is a task whose notifications are switched off."""
+    return (
+        task is not None
+        and (task.task_type or "llm") in {"llm", "research"}
+        and getattr(task, "notifications_enabled", True) is not False
+    )
+
+
 def _digest_windows(now):
     """(label, start, end) buckets for the calendar check-in digest.
 
@@ -363,6 +375,10 @@ class TaskScheduler:
                 if stale:
                     now = _utcnow()
                     for r in stale:
+                        # A run that had started may have done part of its work,
+                        # so it isn't repeated. The inbox says what happened.
+                        if r.status == "running" and _wants_result(getattr(r, "task", None)):
+                            r.inbox_at = now
                         old_status = r.status or "running"
                         r.status = "aborted"
                         r.error = "Server restarted while task was " + old_status
@@ -706,6 +722,12 @@ class TaskScheduler:
 
             from src.builtin_actions import TaskDeferred, TaskNoop
 
+            # Used only to count automatic retries, so a run that gets past the
+            # model starts the count again.
+            attempts = getattr(task, "retry_count", 0) or 0
+            task.retry_count = 0
+            db.commit()
+
             # Cleared each run so an action task (no model) doesn't inherit a
             # previous llm/research run's model. The executors set it once the
             # model is resolved.
@@ -745,6 +767,25 @@ class TaskScheduler:
                 run_obj = db.query(TaskRun).filter(TaskRun.id == run_id).first()
                 if run_obj:
                     db.delete(run_obj)
+                task.next_run = when
+                db.commit()
+                return
+            except TaskModelError as exc:
+                when = self._retry_time(db, task, attempts) if exc.can_retry else None
+                if when is None:
+                    raise
+                number, total = attempts + 1, len(RETRY_DELAYS_S)
+                minutes = RETRY_DELAYS_S[attempts] // 60
+                logger.info("Task '%s' could not reach the model, retry %s of %s at %s: %s",
+                            task.name, number, total, when, exc)
+                # No notification and nothing in the inbox while a retry is due.
+                run.status = "error"
+                run.error = f"{exc}. Trying again in {minutes} minutes ({number} of {total})."
+                run.result = ""
+                run.finished_at = _utcnow()
+                run.model = getattr(self, "_last_run_model", None)
+                task.retry_count = number
+                task.last_run = _utcnow()
                 task.next_run = when
                 db.commit()
                 return
@@ -821,11 +862,10 @@ class TaskScheduler:
             # defaults to True at column level), but skip when the user has
             # explicitly turned them off for this task — quiets chatty
             # housekeeping cron tasks without disabling them entirely.
-            should_notify = (
-                (task.task_type or "llm") in {"llm", "research"}
-                and getattr(task, "notifications_enabled", True)
-            )
+            should_notify = _wants_result(task)
             if should_notify:
+                run.inbox_at = _utcnow()
+                db.commit()
                 self.add_notification(
                     task.name,
                     run.status,
@@ -867,17 +907,15 @@ class TaskScheduler:
             except Exception:
                 pass
             _should_notify_error = False
+            _name = f"Task {task_id}"
             try:
                 _t_for_notify = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
-                _should_notify_error = (
-                    bool(_t_for_notify)
-                    and (_t_for_notify.task_type or "llm") in {"llm", "research"}
-                    and getattr(_t_for_notify, "notifications_enabled", True)
-                )
+                _should_notify_error = _wants_result(_t_for_notify)
+                _name = getattr(_t_for_notify, "name", None) or _name
             except Exception:
                 _should_notify_error = False
             if _should_notify_error:
-                self.add_notification(f"Task {task_id}", "error", task_id, owner=_owner)
+                self.add_notification(_name, "error", task_id, owner=_owner)
             try:
                 # Persist the actual exception message so the UI can show it
                 err_text = f"{type(exec_exc).__name__}: {exec_exc}"
@@ -886,6 +924,12 @@ class TaskScheduler:
                     run_obj.status = "error"
                     run_obj.error = err_text[:2000]
                     run_obj.finished_at = _utcnow()
+                    if isinstance(exec_exc, TaskModelError):
+                        run_obj.error = str(exec_exc)[:2000]
+                        run_obj.result = exec_exc.partial
+                        run_obj.model = getattr(self, "_last_run_model", None)
+                    if _should_notify_error:
+                        run_obj.inbox_at = _utcnow()
                 # Advance next_run even on failure so a broken task doesn't
                 # busy-loop the scheduler every tick with a stale past date.
                 task_obj = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
@@ -974,6 +1018,18 @@ class TaskScheduler:
         "audit_skills",
         "consolidate_memory",
     })
+
+    def _retry_time(self, db, task, attempts: int):
+        regular = None
+        if (task.trigger_type or "schedule") == "schedule":
+            regular = compute_next_run(
+                task.schedule, task.scheduled_time,
+                task.scheduled_day, task.scheduled_date,
+                after=_utcnow(),
+                cron_expression=task.cron_expression,
+                tz_name=_resolve_task_timezone(db, task),
+            )
+        return next_attempt(attempts, _utcnow(), regular)
 
     def _task_needs_model_slot(self, task_id: str) -> bool:
         """Only LLM/research/model-backed actions should wait in the model
@@ -1392,6 +1448,11 @@ class TaskScheduler:
                 relevant_tools=relevant_tools,
             )
         except Exception as e:
+            # Asking again without tools helps when a model refuses them. It
+            # can't help when the model is out of reach, and once tools have run
+            # it would report on work it knows nothing about.
+            if isinstance(e, TaskModelError) and (e.can_retry or e.tools_ran):
+                raise
             logger.warning(f"Agent loop failed for task '{task.name}', falling back to simple call: {e}")
             from src.llm_core import llm_call_async
             messages = [
@@ -1619,6 +1680,8 @@ class TaskScheduler:
             pass
         full_text = ""
         tool_results = []
+        tools_ran = False
+        model_error = None
 
         # Honor per-task max_steps (defense against runaway agent loops).
         # Falls back to 20 if not set — the historical default.
@@ -1632,7 +1695,14 @@ class TaskScheduler:
             _task_fallbacks = resolve_utility_fallback_candidates(owner=task.owner or None)
         except Exception:
             _task_fallbacks = []
-        async for event_str in stream_agent_loop(
+        from src import agent_journal
+
+        def _logged_agent_loop(**kw):
+            return agent_journal.record(
+                stream_agent_loop(**kw), source="task", owner=task.owner, session_id=session_id,
+                request=task.name or task.prompt or "", model=model)
+
+        async for event_str in _logged_agent_loop(
             endpoint_url=endpoint_url,
             model=model,
             messages=messages,
@@ -1645,12 +1715,23 @@ class TaskScheduler:
             fallbacks=_task_fallbacks,
             approval_origin="task",
         ):
+            failure = parse_error_event(event_str)
+            if failure:
+                model_error = failure
+                continue
             if event_str.startswith("data: ") and not event_str.startswith("data: [DONE]"):
                 try:
                     data = json.loads(event_str[6:])
+                    # An action held for approval counts too: trying again would
+                    # hold it a second time, and the user could approve both.
+                    if data.get("type") in ("tool_start", "tool_approval_request"):
+                        tools_ran = True
+                        model_error = None      # the loop got past the error
                     # Capture text from all event types, not just delta
                     if "delta" in data:
-                        full_text += data["delta"]
+                        # After an error the loop adds a stock apology.
+                        if model_error is None:
+                            full_text += data["delta"]
                     elif data.get("type") == "tool_output":
                         # Tool results — capture summary so we have SOMETHING even
                         # if the model never produces a final text response
@@ -1659,6 +1740,12 @@ class TaskScheduler:
                             tool_results.append(f"[{data.get('tool', '?')}] {tool_summary[:500]}")
                 except (json.JSONDecodeError, KeyError):
                     pass
+
+        if model_error:
+            # The loop ends quietly after an error, which used to be saved as a
+            # successful run with no output.
+            status, message = model_error
+            raise TaskModelError(message, status=status, tools_ran=tools_ran, partial=full_text.strip())
 
         # Grace summarization — if the model exhausted rounds on tool calls
         # without producing a final text response, do one last LLM call
