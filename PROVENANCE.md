@@ -16,6 +16,7 @@ Audit date: 2026-06-11
 | License | AGPL-3.0 |
 | Pinned commit SHA | `d5603ee57551c00e59f9a6c7b4b07075fb66ef6f` |
 | Tag | `d5603ee` (no release tag; HEAD of default branch) |
+| Ideas used later: action log and recovery rules | Harness V2 (`src/agent_runtime/`) at `49d9072ede19d179e26df57f2d9ecdf6a15fc854` (2026-12-21) → `cerberus/src/agent_journal.py`, written for Cerberus |
 | Commit date | 2026-06-11 02:17:02 +0300 |
 | Clone date | 2026-06-11 |
 | Local path | `vendor/odysseus/` |
