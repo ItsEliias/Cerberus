@@ -13,6 +13,7 @@ Audit date: 2026-06-11
 |-------|-------|
 | Source | `https://github.com/pewdiepie-archdaemon/odysseus` |
 | Role | Backbone — chat, agent loop, UI, email, calendar, memory |
+| Adapted later: per-model settings | `src/model_customization.py` at `49d9072ede19d179e26df57f2d9ecdf6a15fc854` (2026-12-21) → `cerberus/src/model_settings.py` |
 | License | AGPL-3.0 |
 | Pinned commit SHA | `d5603ee57551c00e59f9a6c7b4b07075fb66ef6f` |
 | Tag | `d5603ee` (no release tag; HEAD of default branch) |
@@ -31,6 +32,7 @@ Audit date: 2026-06-11
 | License | MIT |
 | Pinned commit SHA | `d1383a6b1450c6c139720b1b01f8b99cc130453f` |
 | Tag | `v2026.6.5-572-gd1383a6b1` |
+| Ideas used later: prompt caching | `agent/prompt_caching.py`, `agent/prompt_cache_lifecycle` at `fc64a5dfb5feefe6da4071de57aaad6597a76502` (2026-12-21) → `cerberus/src/prompt_cache.py`, written for Cerberus |
 | Commit date | 2026-06-10 14:46:21 -0700 |
 | Clone date | 2026-06-11 |
 | Local path | `vendor/hermes-agent/` |
