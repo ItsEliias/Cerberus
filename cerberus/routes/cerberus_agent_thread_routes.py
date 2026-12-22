@@ -30,9 +30,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from core.database import AgentThread, AgentMessage, CerberusAgent, Session as DbSession, SessionLocal
-from core.middleware import require_person
 from src import agent_journal
 from src.auth_helpers import require_user
+from src.injection_guard import reject_agent_loopback
 
 logger = logging.getLogger(__name__)
 
@@ -849,8 +849,8 @@ def setup_agent_thread_routes() -> APIRouter:
     async def approve_tool(
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
-        require_person(request)
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -907,8 +907,8 @@ def setup_agent_thread_routes() -> APIRouter:
     def reject_tool(
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
-        require_person(request)
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -1093,8 +1093,8 @@ def setup_gateway_approval_routes() -> APIRouter:
     async def approve_gateway_tool(
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
-        require_person(request)
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:
@@ -1138,8 +1138,8 @@ def setup_gateway_approval_routes() -> APIRouter:
     def reject_gateway_tool(
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
-        require_person(request)
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:

@@ -27,6 +27,8 @@ import uuid
 from datetime import timedelta
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
+from src.injection_guard import is_outside_source, mark_session
+
 logger = logging.getLogger(__name__)
 
 BOOT_ID = uuid.uuid4().hex
@@ -103,6 +105,7 @@ class _Recorder:
         self.text = ""
         self.waiting = False
         self.failed = False
+        self.marks: set = set()
         self._broken = False
 
     def _write(self, work) -> None:
@@ -136,10 +139,11 @@ class _Recorder:
         )
         action_id = action.id
         partial = _short(self.text[-_MAX_PARTIAL:], _MAX_PARTIAL)
+        marks = ",".join(sorted(self.marks))
 
         def work(db):
             db.add(action)
-            db.query(AgentRun).filter(AgentRun.id == self.run_id).update({"partial": partial})
+            db.query(AgentRun).filter(AgentRun.id == self.run_id).update({"partial": partial, "marks": marks})
         self._write(work)
         return action_id
 
@@ -173,7 +177,11 @@ class _Recorder:
         kind = data.get("type")
         if isinstance(data.get("delta"), str) and not data.get("thinking"):
             self.text += data["delta"]
+        elif kind == "injection_warning":
+            self.mark_flagged()
         elif kind == "tool_start":
+            if is_outside_source(data.get("tool"), data.get("command")):
+                self.marks.add("outside")
             self.open_action = self.add_action(
                 str(data.get("tool") or ""), str(data.get("command") or ""), "started")
         elif kind == "tool_output":
@@ -184,6 +192,12 @@ class _Recorder:
                             "waiting", request_id=data.get("request_id"))
         elif kind == "ask_user":
             self.waiting = True
+
+    def mark_flagged(self) -> None:
+        from core.database import AgentRun
+        self.marks |= {"outside", "flagged"}
+        marks = ",".join(sorted(self.marks))
+        self._write(lambda db: db.query(AgentRun).filter(AgentRun.id == self.run_id).update({"marks": marks}))
 
     def finish(self, status: str) -> None:
         from core.database import AgentRun, utcnow_naive
@@ -349,6 +363,14 @@ def forget_session(session_id: str) -> None:
             db.close()
     except Exception as exc:
         logger.warning("Could not delete the action log of %s: %s", session_id, exc)
+
+
+def restore_marks(run) -> None:
+    """Keep the stricter approval rules when a turn that had read outside text
+    is carried on. Those marks are otherwise saved with the reply, and an
+    interrupted turn has none, yet its last words may echo what it read."""
+    if run.marks:
+        mark_session(run.session_id, flagged="flagged" in run.marks)
 
 
 def resume_message(run, actions) -> str:

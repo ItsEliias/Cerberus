@@ -23,6 +23,7 @@ import codeRunnerModule from './codeRunner.js';
 import slashCommands, { initSlashCommands, isCommand, handleSlashCommand, handleSetupInput, handleSetupWizard, typewriterInto } from './slashCommands.js';
 import createResearchSynapse from './researchSynapse.js';
 import { createStreamRenderer } from './streamingRenderer.js';
+import { showPendingApprovals } from './toolApproval.js';
 import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composerArrowUpRecall.js';
 
   const RESEARCH_TIMEOUT_MS = 360000;
@@ -2285,7 +2286,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                 if (_aq.question && _opts.length) {
                   const chatBox = document.getElementById('chat-history');
                   // Drop any prior unanswered card so only the latest shows.
-                  chatBox.querySelectorAll('.ask-user-card').forEach(n => n.remove());
+                  chatBox.querySelectorAll('.ask-user-card:not(.tool-approval-card)').forEach(n => n.remove());
                   const card = document.createElement('div');
                   card.className = 'ask-user-card';
                   const multi = !!_aq.multi;
@@ -2418,6 +2419,19 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                   // the question + choices when it appears.
                   try { card.focus(); } catch (_) {}
                 }
+
+              } else if (json.type === 'tool_approval_request') {
+                if (_isBg) continue;  // drawn when the user reopens that chat
+                _cancelThinkingTimer();
+                _removeThinkingSpinner();
+                showPendingApprovals(streamSessionId, {
+                  focus: true,
+                  isCurrent: () => sessionModule.getCurrentSessionId() === streamSessionId,
+                });
+
+              } else if (json.type === 'injection_warning') {
+                if (_isBg) continue;
+                uiModule.showToast(`Something the assistant read looked like an attack (${json.tool}). It's been told to ignore it, and more actions will wait for your OK.`);
 
               } else if (json.type === 'plan_update') {
                 if (_isBg) continue;

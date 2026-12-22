@@ -1644,6 +1644,7 @@ class TaskScheduler:
             disabled_tools=disabled_tools,
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
+            approval_origin="task",
         ), source="task", owner=task.owner, session_id=session_id,
                 request=task.name or task.prompt or "", model=model):
             if event_str.startswith("data: ") and not event_str.startswith("data: [DONE]"):

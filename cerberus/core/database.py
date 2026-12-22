@@ -958,6 +958,7 @@ class AgentRun(Base):
     request     = Column(Text, nullable=True)       # start of the message that began the turn
     partial     = Column(Text, nullable=True)       # reply text as of the last action
     status      = Column(String, nullable=False)    # running | done | waiting | stopped | error | interrupted
+    marks       = Column(String, nullable=False, default="")   # "outside,flagged": see src/injection_guard.py
     boot_id     = Column(String, nullable=False)    # which server process owns the turn
     started_at  = Column(DateTime, default=utcnow_naive)
     ended_at    = Column(DateTime, nullable=True)
@@ -997,7 +998,7 @@ class PendingApproval(Base):
     agent_id   = Column(String, nullable=False, default="")
     thread_id  = Column(String, nullable=False, default="")
     tool_name  = Column(String, nullable=False)
-    payload    = Column(EncryptedText, nullable=False)   # JSON {tool_args, preview}
+    payload    = Column(EncryptedText, nullable=False)   # JSON: see agent_approval._PAYLOAD_KEYS
     created_at = Column(Float, nullable=False)           # epoch seconds, same clock as the TTL
 
 

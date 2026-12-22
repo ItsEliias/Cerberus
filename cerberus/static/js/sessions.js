@@ -9,6 +9,7 @@ import { providerLogo } from './providers.js';
 import { initModelPicker, updateModelPicker } from './modelPicker.js';
 import themeModule from './theme.js';
 import spinnerModule from './spinner.js';
+import { showPendingApprovals } from './toolApproval.js';
 
 const API_BASE = window.location.origin;
 
@@ -1688,6 +1689,11 @@ export async function selectSession(id, { keepSidebar = false } = {}) {
     var _rChk = document.getElementById('research-toggle');
     if (_rBtn) _rBtn.style.display = 'none';
     if (_rChk) _rChk.checked = false;
+
+    // Actions still waiting for the user's OK in this chat
+    showPendingApprovals(id, {
+      isCurrent: () => navToken === _sessionNavToken && currentSessionId === id,
+    }).then((n) => { if (n) uiModule.scrollHistoryInstant(); });
 
     // Check for pending/completed research that survived a page refresh
     if (window.chatModule && window.chatModule.checkPendingResearch) {

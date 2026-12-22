@@ -263,6 +263,26 @@ def test_no_offer_after_a_plain_chat_message(db, client):
     assert client.get("/api/agent-runs/interrupted?session_id=s1").json()["run"] is None
 
 
+@pytest.mark.parametrize("events,marks", [
+    ([sse(type="tool_start", tool="bash", command="ls")], set()),
+    ([sse(type="tool_start", tool="web_fetch", command="https://a.test")], {"outside"}),
+    ([sse(type="tool_start", tool="read_file", command="notes.txt"),
+      sse(type="tool_output", tool="read_file", output="x", exit_code=0),
+      sse(type="injection_warning", tool="read_file")], {"outside", "flagged"}),
+])
+def test_carrying_on_keeps_the_stricter_approval_rules(db, client, monkeypatch, events, marks):
+    """The crashed turn never saved its reply, which is where the marks live."""
+    from src import injection_guard
+    monkeypatch.setattr(injection_guard, "_state", {})
+    rec = journal._open("chat", "ada", "s1", None, "look this up", "m")
+    for event in events:
+        rec.observe(event)
+    monkeypatch.setattr(journal, "BOOT_ID", "next start")
+    assert journal.recover_interrupted() == 1
+    assert client.post(f"/api/agent-runs/{rec.run_id}/resume").status_code == 200
+    assert injection_guard.session_marks("s1") == marks
+
+
 def test_other_users_see_nothing(db, client):
     crashed_run(db)
     journal.recover_interrupted()
@@ -330,6 +350,19 @@ def test_expiry_is_not_reset_by_a_restart(db):
     assert aa.approve(rid) is None
 
 
+def test_a_task_request_waits_a_day_across_a_restart(db):
+    rid = aa.store_pending(agent_id="", thread_id="s1", tool_name="bash", tool_args={"content": "ls"},
+                           preview="ls", owner="ada", origin="task", reason="why", ttl=86400)
+    aa._store[rid]["created_at"] -= 7200
+    with db() as s:
+        s.query(cdb.PendingApproval).update({"created_at": aa._store[rid]["created_at"]})
+        s.commit()
+    assert restart() == 1
+    entry = aa.get_pending(rid)
+    assert (entry["origin"], entry["reason"], entry["ttl"]) == ("task", "why", 86400)
+    assert [e["request_id"] for e in aa.list_pending_for_owner("ada", "s1")] == [rid]
+
+
 def test_expired_request_cannot_be_approved(db):
     rid = ask()
     aa._store[rid]["created_at"] -= aa._TTL_SECONDS + 1
@@ -386,7 +419,7 @@ def test_an_agent_cannot_approve_its_own_request(db, monkeypatch):
     for url in (f"/api/agents/a1/thread/approve/{rid}", f"/api/gateway/approve/{rid}"):
         for method in ("PATCH", "DELETE"):
             r = c.request(method, url, headers={INTERNAL_TOOL_HEADER: INTERNAL_TOOL_TOKEN})
-            assert r.status_code == 403 and "person" in r.json()["detail"]
+            assert r.status_code == 403 and "Only the user" in r.json()["detail"]
     assert aa.get_pending(rid)["status"] == "pending"
 
 

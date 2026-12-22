@@ -109,13 +109,14 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
                 "request_id": e.get("request_id") or "",
                 "tool": e.get("tool_name") or "",
                 "preview": preview,
+                "origin": e.get("origin") or "",
+                "reason": e.get("reason") or "",
                 "created_at": iso,
                 "expires_at": (
-                    _dt.datetime.utcfromtimestamp(ts + _aa._TTL_SECONDS).isoformat() + "Z"
+                    _dt.datetime.utcfromtimestamp(ts + (e.get("ttl") or _aa._TTL_SECONDS)).isoformat() + "Z"
                     if ts else ""
                 ),
-                # Empty for a request from the gateway. An agent's request is
-                # decided at /api/agents/{agent_id}/thread/approve/{request_id}.
+                # Together with `origin`, says which endpoint decides this one.
                 "agent_id": e.get("agent_id") or "",
                 "details": describe(e.get("tool_name") or "", content),
             })

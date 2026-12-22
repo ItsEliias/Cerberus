@@ -10,12 +10,13 @@ const BASE = '';
 const _MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const _esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => _MAP[c]);
 
-/** Agent requests and gateway requests are decided at different addresses. */
+/** Chat, task and skill actions, agent threads and gateway sessions each have
+ *  their own endpoint, because each checks different things before running. */
 export function approvalUrl(item) {
   const id = encodeURIComponent(item.request_id || '');
-  return item.agent_id
-    ? `${BASE}/api/agents/${encodeURIComponent(item.agent_id)}/thread/approve/${id}`
-    : `${BASE}/api/gateway/approve/${id}`;
+  if (item.agent_id) return `${BASE}/api/agents/${encodeURIComponent(item.agent_id)}/thread/approve/${id}`;
+  if (item.origin && item.origin !== 'gateway') return `${BASE}/api/approvals/${id}`;
+  return `${BASE}/api/gateway/approve/${id}`;
 }
 
 export function timeLeft(expiresAt, now = Date.now()) {
@@ -23,7 +24,9 @@ export function timeLeft(expiresAt, now = Date.now()) {
   if (Number.isNaN(ms)) return '';
   if (ms <= 0) return 'expired';
   const mins = Math.ceil(ms / 60000);
-  return mins >= 60 ? 'expires in 1 hour' : `expires in ${mins} minute${mins === 1 ? '' : 's'}`;
+  const hours = Math.round(mins / 60);
+  if (mins >= 60) return `expires in ${hours} hour${hours === 1 ? '' : 's'}`;
+  return `expires in ${mins} minute${mins === 1 ? '' : 's'}`;
 }
 
 export function buildApprovalCard(item) {
@@ -35,9 +38,10 @@ export function buildApprovalCard(item) {
     ? `<div class="cc-approval-cut">${_esc(d.hidden_chars)} more characters are not shown here.</div>` : '';
   const left = timeLeft(item.expires_at);
   return `
-    <div class="cc-gw-approval-card" data-id="${rid}" data-agent-id="${_esc(item.agent_id || '')}">
+    <div class="cc-gw-approval-card" data-id="${rid}" data-agent-id="${_esc(item.agent_id || '')}" data-origin="${_esc(item.origin || '')}">
       <div class="cc-gw-approval-tool">${_esc(d.title)}</div>
       <div class="cc-approval-effect">${_esc(d.effect)}</div>
+      ${item.reason ? `<div class="cc-approval-effect">${_esc(item.reason)}</div>` : ''}
       ${fields}
       ${d.body ? `<div class="cc-gw-approval-preview" tabindex="0">${_esc(d.body)}</div>` : ''}
       ${cut}
@@ -53,7 +57,7 @@ export function buildApprovalCard(item) {
 /** What to say once a decision came back. A tool can run and still fail. */
 export function outcomeText(action, reply) {
   if (action === 'reject') return { ok: true, text: '// REJECTED. Nothing was run.' };
-  if (reply && reply.failed) return { ok: false, text: `// APPROVED, BUT IT FAILED: ${reply.message || 'no reason given'}` };
+  if (reply && (reply.failed || reply.ok === false)) return { ok: false, text: `// APPROVED, BUT IT FAILED: ${reply.message || reply.error || 'no reason given'}` };
   return { ok: true, text: '// APPROVED AND DONE' };
 }
 
@@ -77,7 +81,7 @@ export async function decideApproval(card, action) {
   };
   buttons.forEach((b) => { b.disabled = true; });
   show('// WAITING…');
-  const url = approvalUrl({ request_id: card.dataset.id, agent_id: card.dataset.agentId });
+  const url = approvalUrl({ request_id: card.dataset.id, agent_id: card.dataset.agentId, origin: card.dataset.origin });
   try {
     const res = await fetch(url, { method: action === 'approve' ? 'PATCH' : 'DELETE', credentials: 'same-origin' });
     if (!res.ok) {

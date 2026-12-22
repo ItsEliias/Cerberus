@@ -814,6 +814,9 @@ app.include_router(setup_agent_run_routes())
 # Gateway dashboard — GET /api/gateway/status snapshot for the CC HUD.
 from routes.gateway_status_routes import setup_gateway_status_routes
 app.include_router(setup_gateway_status_routes())
+# Approve/reject actions held in chats and scheduled tasks.
+from routes.approval_routes import setup_approval_routes
+app.include_router(setup_approval_routes())
 
 # Mobile-optimised endpoints for the CerberusAndroid client.
 from routes.mobile_routes import setup_mobile_routes

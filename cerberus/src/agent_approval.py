@@ -1,6 +1,7 @@
 """In-process approval store for Phase 3 agent write-file gates.
 
-When the agent loop intercepts an approval-gated tool call (write_file, edit_file),
+When the agent loop intercepts a tool call that needs approval (src/tool_policy.py,
+src/injection_guard.py),
 it stores a pending approval here and emits a `tool_approval_request` SSE event.
 The user approves or rejects via the thread/approve endpoint.  On approval the
 tool is executed immediately and the result stored; on the next send_message the
@@ -39,8 +40,17 @@ def store_pending(
     tool_name: str,
     tool_args: dict,
     preview: str,
-    owner: str = "",
+    owner: Optional[str] = None,
+    origin: str = "",
+    reason: str = "",
+    ttl: Optional[float] = None,
 ) -> str:
+    """Queue a tool call for the user's decision and return its request id.
+
+    ``origin`` says where the call came from (``chat``, ``task``, ``skill``,
+    ``agent`` or ``gateway``) so the UI and the endpoints can tell them apart.
+    ``ttl`` overrides the default lifetime for runs nobody is watching.
+    """
     request_id = str(uuid.uuid4())
     entry = {
         "request_id": request_id,
@@ -50,6 +60,9 @@ def store_pending(
         "tool_name": tool_name,
         "tool_args": tool_args,
         "preview": preview,
+        "origin": origin or ("agent" if agent_id else "gateway"),
+        "reason": reason,
+        "ttl": ttl,
         "status": "pending",
         "result": None,
         "created_at": time.time(),
@@ -61,32 +74,32 @@ def store_pending(
     # approval when they're away from the desktop. Resolution + dispatch
     # are wrapped — every failure path is swallowed so the approval store
     # write (the only thing the caller actually needs) never breaks.
-    _notify_owner_of_pending_approval(agent_id, tool_name, preview)
+    _notify_owner_of_pending_approval(agent_id, tool_name, preview, owner)
     return request_id
 
 
 def _notify_owner_of_pending_approval(
-    agent_id: str, tool_name: str, preview: str,
+    agent_id: str, tool_name: str, preview: str, owner: Optional[str] = None,
 ) -> None:
     try:
         from core.database import CerberusAgent, SessionLocal
         from src.push_notifications import send_push_notification
 
-        owner = None
-        db = SessionLocal()
-        try:
-            agent = (
-                db.query(CerberusAgent)
-                .filter(CerberusAgent.id == agent_id)
-                .first()
-            )
-            if agent is not None:
-                owner = agent.owner
-        finally:
+        if not owner:
+            db = SessionLocal()
             try:
-                db.close()
-            except Exception:
-                pass
+                agent = (
+                    db.query(CerberusAgent)
+                    .filter(CerberusAgent.id == agent_id)
+                    .first()
+                )
+                if agent is not None:
+                    owner = agent.owner
+            finally:
+                try:
+                    db.close()
+                except Exception:
+                    pass
         if not owner:
             return
         body_preview = (preview or "").strip()
@@ -105,12 +118,17 @@ def _notify_owner_of_pending_approval(
         pass
 
 
+def _expired(entry: dict, now: float) -> bool:
+    ttl = entry.get("ttl") or _TTL_SECONDS
+    return now - entry["created_at"] > ttl
+
+
 def get_pending(request_id: str) -> Optional[dict]:
     with _lock:
         entry = _store.get(request_id)
         if entry is None:
             return None
-        if time.time() - entry["created_at"] > _TTL_SECONDS:
+        if _expired(entry, time.time()):
             del _store[request_id]
             return None
         return dict(entry)
@@ -125,7 +143,7 @@ def approve(request_id: str) -> Optional[dict]:
         entry = _store.get(request_id)
         if not entry or entry["status"] != "pending":
             return None
-        if time.time() - entry["created_at"] > _TTL_SECONDS:
+        if _expired(entry, time.time()):
             return None
         if not _delete_rows([request_id]):
             raise RuntimeError("The decision could not be saved, so nothing was run")
@@ -155,15 +173,51 @@ def set_result(request_id: str, result: dict) -> None:
     _log_outcome(request_id, "failed" if failed else "ok", message)
 
 
-def outcome_of(result: dict) -> tuple:
+def outcome_of(stored: dict) -> tuple:
     """(failed, message) for a stored result, so a tool that ran and reported an
     error isn't shown as a success."""
-    outer = result if isinstance(result, dict) else {}
+    outer = stored if isinstance(stored, dict) else {}
     inner = outer.get("result") if isinstance(outer.get("result"), dict) else {}
-    error = outer.get("error") or inner.get("error")
-    failed = bool(error) or inner.get("success") is False or inner.get("exit_code") not in (0, None)
-    text = error or inner.get("output") or inner.get("stdout") or inner.get("stderr") or ""
-    return failed, str(text)[:500]
+    text = str(inner.get("output") or inner.get("stdout") or inner.get("stderr") or "")
+    error = failure_text(outer) or failure_text(inner)
+    return bool(error), (error or text)[:500]
+
+
+def failure_text(result: dict) -> str:
+    """The error text if a tool result is a failure, else "".
+
+    MCP servers often report a failure as ordinary text with exit code 0, so
+    the text is checked too. Saying "done" about an unsent email is worse
+    than an occasional false alarm.
+    """
+    text = str(result.get("output") or result.get("stdout") or result.get("stderr") or "").strip()
+    if result.get("error"):
+        return str(result["error"])
+    if result.get("exit_code") not in (None, 0):
+        return text or f"exit code {result['exit_code']}"
+    if result.get("success") is False:
+        return text or "the tool reported a failure"
+    if text.lower().startswith(("error", "failed", "failure")) or '"success": false' in text.lower():
+        return text
+    return ""
+
+
+def take_chat_results(session_id: str) -> list:
+    """Executed chat approvals whose result the model hasn't seen yet.
+
+    Entries stay in the store (recent activity reads them) but are handed
+    out only once."""
+    with _lock:
+        fresh = [
+            e for e in _store.values()
+            if e["thread_id"] == session_id
+            and e["status"] == "executed"
+            and e.get("origin") not in ("agent", "gateway")
+            and not e.get("delivered")
+        ]
+        for entry in fresh:
+            entry["delivered"] = True
+        return [dict(e) for e in fresh]
 
 
 def pop_executed(agent_id: str, thread_id: str) -> Optional[dict]:
@@ -188,8 +242,20 @@ def list_pending_for_agent(agent_id: str) -> list:
             dict(e) for e in _store.values()
             if e["agent_id"] == agent_id
             and e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
         ]
+
+
+def list_pending_for_owner(owner: str, session_id: str = "") -> list:
+    """Pending approvals this user may decide on, newest first.
+
+    An entry with no recorded owner predates owner tracking or comes from
+    single-user mode, so only a caller without a username sees it."""
+    return [
+        e for e in list_all_pending()
+        if (e.get("owner") or "") == (owner or "")
+        and (not session_id or e["thread_id"] == session_id)
+    ]
 
 
 def _visible(entry: dict, owner: Optional[str]) -> bool:
@@ -212,7 +278,7 @@ def list_all_pending(owner: Optional[str] = None) -> list:
         pending = [
             dict(e) for e in _store.values()
             if e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
             and _visible(e, owner)
         ]
     pending.sort(key=lambda e: e["created_at"], reverse=True)
@@ -224,13 +290,18 @@ def _cleanup_expired() -> None:
     with _lock:
         expired = [
             rid for rid, e in _store.items()
-            if now - e["created_at"] > _TTL_SECONDS
+            if _expired(e, now)
         ]
         for rid in expired:
             del _store[rid]
 
 
 # ── Kept across a restart ────────────────────────────────────────────────────
+
+# An unreadable request is dropped after a day, the longest any request waits.
+_MAX_KEEP_SECONDS = 86400.0
+_PAYLOAD_KEYS = ("tool_args", "preview", "origin", "reason", "ttl")
+
 
 def _save_row(entry: dict) -> None:
     """Best effort: without the row the request still works until a restart."""
@@ -242,7 +313,7 @@ def _save_row(entry: dict) -> None:
                 request_id=entry["request_id"], owner=entry["owner"],
                 agent_id=entry["agent_id"], thread_id=entry["thread_id"],
                 tool_name=entry["tool_name"], created_at=entry["created_at"],
-                payload=json.dumps({"tool_args": entry["tool_args"], "preview": entry["preview"]}),
+                payload=json.dumps({k: entry[k] for k in _PAYLOAD_KEYS}),
             ))
             # Set first: a decision made while this commits must still delete it.
             entry["saved"] = True
@@ -278,30 +349,36 @@ def restore_pending() -> int:
     """Load the requests still waiting when Cerberus stopped. Call at startup."""
     try:
         from core.database import PendingApproval, SessionLocal
-        cutoff = time.time() - _TTL_SECONDS
+        now = time.time()
+        restored: Dict[str, dict] = {}
+        expired: list = []
         db = SessionLocal()
         try:
-            expired = [r.request_id for r in db.query(PendingApproval.request_id).filter(
-                PendingApproval.created_at < cutoff)]
-            if expired:
-                db.query(PendingApproval).filter(
-                    PendingApproval.request_id.in_(expired)).delete(synchronize_session=False)
-                db.commit()
-            restored = {}
             for row in db.query(PendingApproval).all():
                 try:
                     payload = json.loads(row.payload)
-                    restored[row.request_id] = {
+                    entry = {
                         "request_id": row.request_id, "owner": row.owner,
                         "agent_id": row.agent_id, "thread_id": row.thread_id,
-                        "tool_name": row.tool_name, "tool_args": payload["tool_args"],
-                        "preview": payload["preview"], "status": "pending",
+                        "tool_name": row.tool_name, "status": "pending",
                         "result": None, "created_at": row.created_at, "saved": True,
+                        **{k: payload[k] for k in _PAYLOAD_KEYS},
                     }
                 except (ValueError, KeyError, TypeError):
                     # Unreadable (for example the encryption key changed), so
                     # nobody could check what they would be approving.
                     logger.warning("Skipped an unreadable approval request")
+                    if now - row.created_at > _MAX_KEEP_SECONDS:
+                        expired.append(row.request_id)
+                    continue
+                if _expired(entry, now):
+                    expired.append(row.request_id)
+                else:
+                    restored[row.request_id] = entry
+            if expired:
+                db.query(PendingApproval).filter(
+                    PendingApproval.request_id.in_(expired)).delete(synchronize_session=False)
+                db.commit()
         finally:
             db.close()
         with _lock:
@@ -355,7 +432,7 @@ def count_pending(owner: Optional[str] = None) -> int:
             1
             for e in _store.values()
             if e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
             and _visible(e, owner)
         )
 

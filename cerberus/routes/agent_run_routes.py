@@ -12,17 +12,15 @@ Everything is limited to the caller's own turns. See src/agent_journal.py.
 
 from __future__ import annotations
 
-import time
-from datetime import timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from core.database import AgentAction, AgentMessage, AgentRun, ChatMessage, SessionLocal, utcnow_naive
-from core.middleware import require_person
 from src import agent_journal
-from src.agent_approval import _TTL_SECONDS
+from src.agent_approval import get_pending
 from src.auth_helpers import require_user
+from src.injection_guard import reject_agent_loopback
 
 
 def _iso(value) -> Optional[str]:
@@ -42,10 +40,8 @@ def _run_dict(run: AgentRun, counts: Dict[str, int]) -> Dict[str, Any]:
 
 def _action_status(action: AgentAction) -> str:
     # Nobody writes a row when a request simply times out, so work it out here.
-    if action.status == "waiting" and action.started_at:
-        asked = action.started_at.replace(tzinfo=timezone.utc).timestamp()
-        if time.time() - asked > _TTL_SECONDS:
-            return "expired"
+    if action.status == "waiting" and get_pending(action.request_id or "") is None:
+        return "expired"
     return action.status
 
 
@@ -156,7 +152,7 @@ def setup_agent_run_routes() -> APIRouter:
     def resume(run_id: str, request: Request) -> Dict[str, Any]:
         """Return the message that carries the turn on. The browser sends it as
         an ordinary message, so it goes through every usual check and approval."""
-        require_person(request)
+        reject_agent_loopback(request)
         owner = require_user(request)
         db = SessionLocal()
         try:
@@ -164,13 +160,14 @@ def setup_agent_run_routes() -> APIRouter:
             message = agent_journal.resume_message(run, _actions(db, run.id))
             if not _resolve(db, run_id, owner):
                 raise HTTPException(409, "This turn was already carried on or dismissed")
+            agent_journal.restore_marks(run)
             return {"message": message, "session_id": run.session_id, "agent_id": run.agent_id}
         finally:
             db.close()
 
     @router.post("/{run_id}/dismiss")
     def dismiss(run_id: str, request: Request) -> Dict[str, Any]:
-        require_person(request)
+        reject_agent_loopback(request)
         owner = require_user(request)
         db = SessionLocal()
         try:
@@ -181,7 +178,7 @@ def setup_agent_run_routes() -> APIRouter:
 
     @router.delete("")
     def clear(request: Request) -> Dict[str, Any]:
-        require_person(request)
+        reject_agent_loopback(request)
         owner = require_user(request)
         db = SessionLocal()
         try:
