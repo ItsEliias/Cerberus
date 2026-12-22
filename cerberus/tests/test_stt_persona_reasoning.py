@@ -9,16 +9,6 @@ import types
 from unittest.mock import MagicMock
 import pytest
 
-# ── Stub numpy and rag chain before any services.* import ────────────────────
-for _mod in ("numpy", "src.rag_vector", "src.rag_manager"):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()  # type: ignore
-
-# Also stub services.docs and services.research which import rag_manager
-for _mod in ("services.docs", "services.research", "services.memory", "services.shell", "services.search"):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()  # type: ignore
-
 
 # ── Issue 1: STT unavailable_reason ──────────────────────────────────────────
 

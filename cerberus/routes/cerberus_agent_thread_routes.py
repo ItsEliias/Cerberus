@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from core.database import AgentThread, AgentMessage, CerberusAgent, Session as DbSession, SessionLocal
 from src.auth_helpers import require_user
+from src.injection_guard import reject_agent_loopback
 
 logger = logging.getLogger(__name__)
 
@@ -773,10 +774,8 @@ def setup_agent_thread_routes() -> APIRouter:
         async def _generate():
             from src.agent_loop import stream_agent_loop
             if not url or not model:
-                yield (
-                    f'event: error\ndata: {json.dumps({"error": "No LLM provider configured."
-                    " Add a model in Settings → Add Models.", "status": 503})}\n\n'
-                )
+                message = "No LLM provider configured. Add a model in Settings → Add Models."
+                yield f'event: error\ndata: {json.dumps({"error": message, "status": 503})}\n\n'
                 return
 
             parts: list[str] = []
@@ -844,6 +843,7 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -892,6 +892,7 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -1076,6 +1077,7 @@ def setup_gateway_approval_routes() -> APIRouter:
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:
@@ -1111,6 +1113,7 @@ def setup_gateway_approval_routes() -> APIRouter:
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:

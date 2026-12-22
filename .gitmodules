@@ -1,0 +1,9 @@
+[submodule "vendor/odysseus"]
+	path = vendor/odysseus
+	url = https://github.com/pewdiepie-archdaemon/odysseus
+[submodule "vendor/hermes-agent"]
+	path = vendor/hermes-agent
+	url = https://github.com/NousResearch/hermes-agent
+[submodule "vendor/OpenSandbox"]
+	path = vendor/OpenSandbox
+	url = https://github.com/opensandbox-group/OpenSandbox

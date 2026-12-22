@@ -1,0 +1,73 @@
+# Top-level runtime dependencies for Cerberus.
+# Edit this file, then regenerate the pinned lockfile (requirements.txt):
+#   uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
+# Test tools live in requirements-dev.txt.
+
+fastapi
+uvicorn
+python-multipart
+python-dotenv
+httpx
+pydantic>=2.0
+pydantic-settings>=2.0
+SQLAlchemy
+pypdf
+beautifulsoup4
+charset-normalizer
+numpy
+# Vector store + local embeddings for RAG, semantic memory, and tool
+# selection. Used on core agent paths, so installed by default — the app
+# still degrades to keyword fallback if they're ever missing.
+# chromadb-client is the lightweight HTTP client (talks to a standalone
+# ChromaDB service); fastembed runs local ONNX embeddings.
+chromadb-client
+fastembed
+youtube-transcript-api
+# Markdown rendering for research reports (src/visual_report.py).
+# Imported at module-top so it's a hard core dep, not optional.
+markdown
+# HTML sanitizer for rendered research reports (src/visual_report.py). Report
+# content is untrusted (LLM output over crawled pages) and report pages run
+# under a relaxed CSP, so the rendered HTML is allowlist-sanitized.
+nh3
+# Calendar .ics import/export (routes/calendar_routes.py).
+icalendar
+# Recurrence rule expansion for calendar events (routes/calendar_routes.py).
+# Imported directly as dateutil.rrule — make it explicit even though caldav
+# pulls it in transitively.
+python-dateutil
+# CalDAV sync (src/caldav_sync.py). Handles PROPFIND discovery + REPORT
+# fetch across Radicale, Nextcloud, Apple, Fastmail; we'd be reinventing
+# the protocol without it.
+caldav
+cryptography
+bcrypt
+mcp>=1.2,<2  # 2.x removed Server.list_tools(); built-in MCP servers crash on import
+pyotp
+qrcode[pil]
+croniter
+# OpenSandbox secure execution SDK (Phase 2)
+opensandbox==0.1.16
+# Telegram Bot API adapter (Phase 3 gateway)
+python-telegram-bot>=20.0
+# Discord adapter (Phase 3 gateway)
+discord.py>=2.0
+# PTY process management for TerminalLink native app (CyberOS migration).
+# Provides PtyProcess.spawn() — a clean cross-platform PTY wrapper that
+# lives entirely inside the Cerberus FastAPI process (no Node sidecar needed).
+ptyprocess
+# System metrics for Operations overview panel (CPU/RAM/disk).
+# Optional — Operations degrades gracefully to stdlib/resource if missing.
+psutil
+# Microsoft MarkItDown — converts DOCX/XLSX/PPTX/CSV/EPUB/IPYNB/MSG/HTML/ZIP
+# (and YouTube URLs) to Markdown for the CC document import endpoint.
+# Wrapped by services/docs/markitdown_converter.py with lazy init so the
+# heavy optional deps load only on first use.
+markitdown>=0.1.5
+# LLMLingua-2 token compression for tool outputs and RAG chunks.
+# Pulls in PyTorch — large install; operators can skip and the fallback
+# identity path keeps everything working without it.
+llmlingua
+# Local prompt-injection detector (src/injection_scan.py). Apache-2.0; ships
+# its small ONNX model in the wheel, so nothing is downloaded or sent out.
+stackone-defender[onnx]
