@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 from src.llm_core import stream_llm, stream_llm_with_fallback, _is_ollama_native_url
 from src.model_context import estimate_tokens
 from src.settings import get_setting
+from src import injection_guard, injection_scan
 from src.prompt_security import untrusted_context_message
 from src.tool_security import (
     blocked_tools_for_owner,
@@ -1576,9 +1577,10 @@ _VERIFIER_MAX_ROUNDS = 2  # cap re-verify cycles per turn — never loop forever
 # Tools whose output contains externally-sourced content that must be wrapped
 # with untrusted_context_message() before being fed back to the LLM.  Prevents
 # a malicious page / file from injecting instructions into the agent's context.
-_EXTERNALLY_SOURCED_TOOLS = frozenset({
-    "web_fetch", "web_search", "read_file", "grep",
-})
+# MCP tools are matched by prefix, so ask injection_guard.wraps_as_untrusted().
+_EXTERNALLY_SOURCED_TOOLS = injection_guard.UNTRUSTED_RESULT_TOOLS
+# Scheduled runs have nobody watching, so their approvals wait a day.
+_APPROVAL_TTL_SECONDS = 86400.0
 
 
 def _build_actions_snapshot(tool_events: list, limit: int = 8000) -> str:
@@ -1755,8 +1757,14 @@ async def stream_agent_loop(
     _is_teacher_run: bool = False,
     agent_id: Optional[str] = None,
     always_include: Optional[frozenset] = None,
+    approval_origin: str = "chat",
 ) -> AsyncGenerator[str, None]:
     """Streaming agent loop generator.
+
+    ``approval_origin`` says who is behind this run: ``chat``, ``gateway``,
+    ``skill`` or ``task``. A ``task`` run is unattended, which changes what
+    waits for approval (see src/injection_guard.py) and lets the run carry on
+    past a held action instead of ending the turn.
 
     Yields SSE events:
       - data: {"delta": "text"}                             (text chunks)
@@ -2070,6 +2078,23 @@ async def stream_agent_loop(
     time_to_first_token = None
     first_token_received = False
     tool_events = []   # Persist tool executions for history reload
+    if agent_id:
+        approval_origin = "agent"
+    if session_id and approval_origin == "chat":
+        # Results of actions the user approved since the last turn.
+        from src import agent_approval
+        for _done in agent_approval.take_chat_results(session_id):
+            _res = _done.get("result") or {}
+            _content = _done["tool_args"].get("content", "")
+            messages.insert(max(len(messages) - 1, 0), untrusted_context_message(
+                f"approved action {_done['tool_name']}",
+                format_tool_result(_res.get("desc") or "", _res.get("result") or {})[:8000],
+            ))
+            if injection_guard.is_outside_source(_done["tool_name"], _content):
+                injection_guard.mark_session(session_id)
+    _unattended = approval_origin == "task"
+    _untrusted_marks = injection_guard.session_marks(session_id, messages)
+    _held_calls = set()  # unattended runs: don't queue the same call twice
     round_texts = []   # Cleaned text per round for history reload
     # Completion-verifier state (mechanism 3a). _effectful_used flips on when
     # a tool that produces a checkable artifact runs; the verifier only fires
@@ -2647,6 +2672,19 @@ async def stream_agent_loop(
             else:
                 cmd_display = block.content.strip()
 
+            _hold_reason = None
+            if not (tool_policy and tool_policy.blocks(block.tool_type)):
+                _hold_reason = injection_guard.approval_reason(
+                    block.tool_type, block.content,
+                    marks=_untrusted_marks, unattended=_unattended, owner=owner,
+                )
+                if not _hold_reason and tool_policy and tool_policy.approval_gated_tools and (
+                    block.tool_type in tool_policy.approval_gated_tools
+                    or _effective_approval_name(block.tool_type, block.content)
+                    in tool_policy.approval_gated_tools
+                ):
+                    _hold_reason = "This action needs your OK."
+
             if tool_policy and tool_policy.blocks(block.tool_type):
                 desc = f"{block.tool_type}: BLOCKED"
                 result = {
@@ -2655,15 +2693,12 @@ async def stream_agent_loop(
                     "blocked": True,
                 }
                 logger.info("Tool blocked before start by policy: %s", block.tool_type)
-            elif (
-                tool_policy
-                and tool_policy.approval_gated_tools
-                and (
-                    block.tool_type in tool_policy.approval_gated_tools
-                    or _effective_approval_name(block.tool_type, block.content)
-                    in tool_policy.approval_gated_tools
-                )
-            ):
+            elif _hold_reason and (block.tool_type, block.content) in _held_calls:
+                _hold_note = "Already waiting for the user's approval. Do not call it again."
+                tool_results.append(_hold_note)
+                tool_result_texts.append(_hold_note)
+                continue
+            elif _hold_reason:
                 from src import agent_approval as _aa
                 _preview = block.content.strip()[:2000]
                 # V4 Phase 4a: store with the ORIGINAL tool name so the
@@ -2677,12 +2712,41 @@ async def stream_agent_loop(
                     tool_name=block.tool_type,
                     tool_args={"content": block.content},
                     preview=_preview,
+                    owner=owner,
+                    origin=approval_origin,
+                    reason=_hold_reason,
+                    ttl=None if approval_origin in ("gateway", "agent") else _APPROVAL_TTL_SECONDS,
                 )
                 logger.info("Approval gate: %s request_id=%s", block.tool_type, _req_id)
-                yield (
-                    f'data: {json.dumps({"type": "tool_approval_request", "request_id": _req_id, "tool": block.tool_type, "preview": _preview})}\n\n'
-                )
-                _awaiting_user = True
+                yield 'data: ' + json.dumps({
+                    "type": "tool_approval_request",
+                    "request_id": _req_id,
+                    "tool": block.tool_type,
+                    "preview": _preview,
+                    "reason": _hold_reason,
+                    "origin": approval_origin,
+                }) + '\n\n'
+                if approval_origin != "gateway":
+                    # Only role+content is replayed next turn, so say it in the
+                    # reply or the model won't know the action is still waiting.
+                    _hold_line = (
+                        ("\n\n" if full_response.strip() else "")
+                        + "Waiting for your approval: "
+                        + injection_guard.describe_action(block.tool_type, block.content)
+                    )
+                    full_response += _hold_line
+                    yield 'data: ' + json.dumps({"delta": _hold_line}) + '\n\n'
+                if _unattended:
+                    _held_calls.add((block.tool_type, block.content))
+                    _hold_note = (
+                        "NOT DONE. This action is queued for the user's approval. "
+                        "Do not retry it or look for another way to do it. Finish the "
+                        "rest of the task and say that this step is waiting."
+                    )
+                    tool_results.append(_hold_note)
+                    tool_result_texts.append(_hold_note)
+                else:
+                    _awaiting_user = True
                 continue
             else:
                 yield (
@@ -2914,13 +2978,33 @@ async def stream_agent_loop(
             # this the diff shows live but vanishes from saved history.
             if result.get("diff"):
                 tool_event["diff"] = result["diff"]
+            formatted = format_tool_result(desc, result)
+            if injection_guard.wraps_as_untrusted(block.tool_type):
+                _outside = injection_guard.is_outside_source(block.tool_type)
+                _flagged = await asyncio.to_thread(
+                    injection_scan.looks_like_injection, formatted, block.tool_type,
+                )
+                formatted = untrusted_context_message(block.tool_type, formatted)["content"]
+                if _flagged:
+                    logger.warning("Possible prompt injection in %s result", block.tool_type)
+                    tool_event["injection_warning"] = True
+                    formatted = f"{injection_scan.FLAG_NOTICE}\n{formatted}"
+                    yield 'data: ' + json.dumps({
+                        "type": "injection_warning", "tool": block.tool_type,
+                    }) + '\n\n'
+                if _outside or _flagged:
+                    # A flagged local file makes the session careful, but only
+                    # flagged outside content triggers the strictest rules.
+                    _untrusted_marks |= {"outside", "flagged"} if _outside and _flagged else {"outside"}
+                    injection_guard.mark_session(session_id, flagged=_outside and _flagged)
+            elif injection_guard.is_outside_source(block.tool_type, block.content):
+                _untrusted_marks.add("outside")
+                injection_guard.mark_session(session_id)
+
             tool_events.append(tool_event)
             if block.tool_type in _VERIFIER_EFFECTFUL_TOOLS:
                 _effectful_used = True
 
-            formatted = format_tool_result(desc, result)
-            if block.tool_type in _EXTERNALLY_SOURCED_TOOLS:
-                formatted = untrusted_context_message(block.tool_type, formatted)["content"]
             tool_results.append(formatted)
             tool_result_texts.append(formatted)
 
@@ -2998,6 +3082,7 @@ async def stream_agent_loop(
                 student_tool_events=tool_events,
                 student_reply=full_response,
                 owner=owner,
+                session_id=session_id,
             ):
                 yield evt
         except Exception as _esc_err:

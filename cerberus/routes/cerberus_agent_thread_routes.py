@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from core.database import AgentThread, AgentMessage, CerberusAgent, Session as DbSession, SessionLocal
 from src.auth_helpers import require_user
+from src.injection_guard import reject_agent_loopback
 
 logger = logging.getLogger(__name__)
 
@@ -844,6 +845,7 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -892,6 +894,7 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         db = SessionLocal()
         try:
             agent = (
@@ -1076,6 +1079,7 @@ def setup_gateway_approval_routes() -> APIRouter:
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:
@@ -1111,6 +1115,7 @@ def setup_gateway_approval_routes() -> APIRouter:
         request_id: str, request: Request,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_agent_loopback(request)
         import src.agent_approval as _aa
         pending = _aa.get_pending(request_id)
         if not pending:

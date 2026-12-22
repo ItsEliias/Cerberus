@@ -1164,6 +1164,7 @@ def setup_chat_routes(
                         plan_mode=plan_mode,
                         approved_plan=approved_plan or None,
                         always_include=ASSISTANT_ALWAYS_AVAILABLE if _is_gateway else None,
+                        approval_origin="gateway" if _is_gateway else "chat",
                     ):
                         if chunk.startswith("data: ") and not chunk.startswith("data: [DONE]"):
                             try:
@@ -1185,6 +1186,8 @@ def setup_chat_routes(
                                     "doc_update", "doc_suggestions", "ui_control",
                                     "rounds_exhausted",
                                     "ask_user",
+                                    "tool_approval_request",
+                                    "injection_warning",
                                     "plan_update",
                                 ):
                                     if data.get("type") == "agent_step":
