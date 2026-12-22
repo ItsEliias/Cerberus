@@ -179,7 +179,12 @@ def _require_auth(request: Request) -> str:
     caller on a half-configured deploy. Now: anonymous callers in
     unconfigured mode are only honoured if they're coming from
     localhost; everyone else gets 401.
+
+    Bearer API tokens are refused here. Routes a token may call use one of the
+    scoped dependencies below instead.
     """
+    if getattr(request.state, "api_token", False):
+        raise HTTPException(403, "API tokens must use a scope-aware API route")
     u = get_current_user(request)
     if u:
         return u
@@ -211,6 +216,48 @@ def require_user(request: Request) -> str:
     """Auth-only dependency for routes where `account_id` is a path param
     or absent. Avoids `require_owner`'s Query collision with path params."""
     return _require_auth(request)
+
+
+# A wider mail scope includes the narrower ones, as in routes/codex_routes.py.
+_EMAIL_TOKEN_SCOPES = {
+    "email:read": {"email:read", "email:draft", "email:send"},
+    "email:draft": {"email:draft", "email:send"},
+    "email:send": {"email:send"},
+}
+
+
+def _require_email_scope(request: Request, scope: str, account_id: str | None) -> str:
+    """Authenticate a session, or an API token that carries `scope`.
+
+    A token acts as the user it belongs to. Its scope is checked before any
+    account lookup, so a token without it learns nothing about accounts."""
+    if getattr(request.state, "api_token", False):
+        scopes = set(getattr(request.state, "api_token_scopes", None) or [])
+        if not scopes & _EMAIL_TOKEN_SCOPES[scope]:
+            raise HTTPException(403, f"API token missing required scope: {scope}")
+        owner = getattr(request.state, "api_token_owner", None)
+        if not owner:
+            raise HTTPException(403, "API token has no owner")
+    else:
+        owner = _require_auth(request)
+    if account_id:
+        _assert_owns_account(account_id, owner)
+    return owner
+
+
+def require_email_read(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:read."""
+    return _require_email_scope(request, "email:read", account_id)
+
+
+def require_email_draft(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:draft."""
+    return _require_email_scope(request, "email:draft", account_id)
+
+
+def require_email_send(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:send."""
+    return _require_email_scope(request, "email:send", account_id)
 
 
 def _assert_owns_account(account_id: str, owner: str) -> None:

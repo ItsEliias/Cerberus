@@ -39,6 +39,7 @@ from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTE
 
 from routes.email_helpers import (
     _strip_think, _extract_reply, _apply_email_style_mechanics, require_owner, require_user, _assert_owns_account,
+    require_email_read, require_email_draft, require_email_send,
     _q, _attach_compose_uploads, _cleanup_compose_uploads,
     _load_settings, _save_settings, _get_email_config, _blank_email_config, EmailNotConfiguredError,
     _send_smtp_message, _smtp_security_mode,
@@ -988,7 +989,7 @@ def setup_email_routes():
         account_id: str | None = Query(None),
         has_attachments: int = Query(0),
         cache_bust: str | None = Query(None, alias="_"),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """List emails. Uses an 8s in-memory cache + offloads blocking IMAP
         calls to a worker thread so the event loop never stalls."""
@@ -1035,7 +1036,7 @@ def setup_email_routes():
     async def list_contacts(
         q: str = Query(""),
         limit: int = Query(20),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Distinct name/address pairs aggregated from the email_tags table
         — used by the from-sender sidebar's autocomplete to convert typed
@@ -1082,7 +1083,7 @@ def setup_email_routes():
         folder: str = Query("INBOX"),
         limit: int = Query(50),
         account_id: str | None = Query(None),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Search emails server-side via IMAP SEARCH. Matches subject, from, or body text."""
         if not q or len(q) < 2:
@@ -1344,7 +1345,7 @@ def setup_email_routes():
         folder: str = Query("INBOX"),
         account_id: str | None = Query(None),
         mark_seen: bool = Query(True),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Read email body. Cached for 30m, sync IMAP work runs in a thread."""
         ck = _read_cache_key(account_id, folder, uid, owner=owner)
@@ -1413,7 +1414,7 @@ def setup_email_routes():
             pass
 
     @router.get("/attachments/{uid}")
-    async def list_attachments(uid: str, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def list_attachments(uid: str, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """List attachments for an email."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1430,7 +1431,7 @@ def setup_email_routes():
             return {"attachments": [], "error": "Mail operation failed"}
 
     @router.get("/attachment/{uid}/{index}")
-    async def download_attachment(uid: str, index: int, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def download_attachment(uid: str, index: int, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """Download a specific attachment by email UID and attachment index. Saves to local disk and returns the file."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1856,7 +1857,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/folders")
-    async def list_folders(account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def list_folders(account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """List IMAP folders."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1982,7 +1983,7 @@ def setup_email_routes():
         _cleanup_compose_uploads(attachments)
 
     @router.post("/schedule")
-    async def schedule_email(req: dict, owner: str = Depends(require_owner)):
+    async def schedule_email(req: dict, owner: str = Depends(require_email_send)):
         """Schedule an email to be sent at a specific time. ISO8601 UTC."""
         import sqlite3
         import uuid as _uuid
@@ -2048,7 +2049,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/scheduled")
-    async def list_scheduled(owner: str = Depends(require_owner)):
+    async def list_scheduled(owner: str = Depends(require_email_read)):
         """List all scheduled (pending) emails."""
         import sqlite3
         try:
@@ -2071,7 +2072,7 @@ def setup_email_routes():
             return {"scheduled": [], "error": "Mail operation failed"}
 
     @router.delete("/scheduled/{sid}")
-    async def cancel_scheduled(sid: str, owner: str = Depends(require_owner)):
+    async def cancel_scheduled(sid: str, owner: str = Depends(require_email_send)):
         """Cancel a scheduled email."""
         import sqlite3
         try:
@@ -2088,7 +2089,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/resolve-contact")
-    async def resolve_contact(name: str = Query(..., description="Name to search for"), owner: str = Depends(require_owner)):
+    async def resolve_contact(name: str = Query(..., description="Name to search for"), owner: str = Depends(require_email_read)):
         """Search Sent folder for a contact by name. Returns matching email addresses."""
         try:
             with _imap(owner=owner) as conn:
@@ -2136,7 +2137,7 @@ def setup_email_routes():
             return {"contacts": [], "error": "Mail operation failed"}
 
     @router.post("/send")
-    async def send_email(req: SendEmailRequest, background_tasks: BackgroundTasks, owner: str = Depends(require_owner)):
+    async def send_email(req: SendEmailRequest, background_tasks: BackgroundTasks, owner: str = Depends(require_email_send)):
         """Queue an email for SMTP delivery. Returns immediately; send runs in background.
 
         Uses req.account_id to pick the sending account (falls back to default)."""
@@ -2313,7 +2314,7 @@ def setup_email_routes():
         }
 
     @router.post("/draft")
-    async def save_draft(req: SendEmailRequest, owner: str = Depends(require_owner)):
+    async def save_draft(req: SendEmailRequest, owner: str = Depends(require_email_draft)):
         """Save email as draft in IMAP Drafts folder.
 
         IMAP append is sync; offload via asyncio.to_thread so the event loop
@@ -2471,7 +2472,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.post("/summarize")
-    async def summarize_email(data: dict, owner: str = Depends(require_owner)):
+    async def summarize_email(data: dict, owner: str = Depends(require_email_read)):
         """Generate a quick AI summary of an email body."""
         try:
             from src.endpoint_resolver import resolve_endpoint
@@ -2589,7 +2590,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.post("/ai-reply")
-    async def ai_reply(data: dict, owner: str = Depends(require_owner)):
+    async def ai_reply(data: dict, owner: str = Depends(require_email_draft)):
         """Generate an AI-drafted reply to an email using the user's writing style."""
         try:
             from src.endpoint_resolver import resolve_endpoint
