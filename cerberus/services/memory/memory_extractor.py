@@ -17,6 +17,9 @@ import os
 import re
 from typing import Optional
 
+from src.text_helpers import strip_closed_think
+from src.text_scanning import fenced_body
+
 logger = logging.getLogger(__name__)
 
 
@@ -570,7 +573,7 @@ async def audit_memories(
         # markdown fences, leading prose, and trailing commas.
         import re as _re
         text = (raw or "").strip()
-        text = _re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', text, flags=_re.I).strip()
+        text = strip_closed_think(text).strip()
 
         def _loads_list(s):
             if not s:
@@ -586,9 +589,7 @@ async def audit_memories(
 
         cleaned = _loads_list(text)
         if cleaned is None:
-            _m = _re.search(r'```(?:json)?\s*\n?([\s\S]*?)```', text)
-            if _m:
-                cleaned = _loads_list(_m.group(1).strip())
+            cleaned = _loads_list(fenced_body(text))
         if cleaned is None:
             _a, _b = text.find('['), text.rfind(']')
             if _a >= 0 and _b > _a:

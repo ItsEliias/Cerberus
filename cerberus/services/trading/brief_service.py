@@ -32,6 +32,7 @@ from datetime import datetime
 from typing import Any
 
 from src.prompt_security import untrusted_context_message
+from src.text_scanning import outer_span
 from src.llm_core import llm_call_async
 from src.endpoint_resolver import resolve_endpoint, resolve_utility_fallback_candidates
 from services.trading.kalshi_data import get_filtered_markets, enrich_with_timestamp
@@ -200,11 +201,10 @@ async def generate_brief(
         synthesis = json.loads(synthesis_raw)
     except json.JSONDecodeError:
         # Attempt to extract JSON from a fenced block
-        import re
-        m = re.search(r"\{.*\}", synthesis_raw, re.DOTALL)
-        if m:
+        object_text = outer_span(synthesis_raw, "{", "}")
+        if object_text:
             try:
-                synthesis = json.loads(m.group())
+                synthesis = json.loads(object_text)
             except Exception:
                 pass
         if not synthesis:

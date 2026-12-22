@@ -51,7 +51,7 @@ def _split_multi_part(query: str) -> List[str]:
     """Split a query into sub-queries on common conjunctions."""
     if not isinstance(query, str):
         return []
-    parts = re.split(r"\s+and\s+|\s+or\s+|;", query, flags=re.I)
+    parts = re.split(r"(?<!\s)\s+and\s+|(?<!\s)\s+or\s+|;", query, flags=re.I)
     return [p.strip() for p in parts if p.strip()]
 
 

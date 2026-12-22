@@ -685,6 +685,28 @@ def accumulate_token_usage(session_id: str, metrics: dict):
         db.close()
 
 
+_THINK_OPEN_RE = re.compile(r"<think(?:ing)?>", re.IGNORECASE)
+_TRAILING_THINK_CLOSE_RE = re.compile(r"</think(?:ing)?>$", re.IGNORECASE)
+_QUOTE_OPEN_RE = re.compile("[\"\u201c]")
+_QUOTE_CLOSE_RE = re.compile("[\"\u201d]")
+
+
+def _last_quoted(text: str) -> str | None:
+    """The last quotation of ten or more characters in ``text``."""
+    found = None
+    pos = 0
+    while True:
+        om = _QUOTE_OPEN_RE.search(text, pos)
+        cm = _QUOTE_CLOSE_RE.search(text, om.end()) if om else None
+        if cm is None:
+            return found
+        if cm.start() - om.end() >= 10:
+            found = text[om.end():cm.start()]
+            pos = cm.end()
+        else:
+            pos = om.end()
+
+
 def _normalize_thinking(text: str) -> str:
     """Wrap inline thinking patterns in <think> tags so they persist on reload.
 
@@ -706,13 +728,10 @@ def _normalize_thinking(text: str) -> str:
 
     # Handle garbled <think> tags: reasoning text followed by <think> as separator
     # e.g. "The user said...I should respond.\n<think>Hey! What's up?"
-    garbled = re.match(
-        r'^([\s\S]+?)\n*<think(?:ing)?>\s*([\s\S]*?)(?:</think(?:ing)?>)?\s*$',
-        text, re.IGNORECASE
-    )
+    garbled = _THINK_OPEN_RE.search(text, 1)
     if garbled:
-        before = garbled.group(1).strip()
-        after = garbled.group(2).strip()
+        before = text[:garbled.start()].strip()
+        after = _TRAILING_THINK_CLOSE_RE.sub('', text[garbled.end():].strip()).strip()
         # Only treat as garbled if the part before <think> looks like reasoning
         reasoning_starts = (
             'The user ', 'I need ', 'I should ', 'I will ',
@@ -748,9 +767,9 @@ def _normalize_thinking(text: str) -> str:
                 return '<think>' + think + '</think>\n\n' + reply
         # Last resort: look for a quoted final response inside the thinking
         # Qwen often drafts the reply as "Option: ..." or * "reply text"
-        last_quote = re.findall(r'["\u201c]([^"\u201d]{10,})["\u201d]', text)
+        last_quote = _last_quoted(text)
         if last_quote:
-            reply = last_quote[-1].strip()
+            reply = last_quote.strip()
             think = thinking_prefix_re.sub('', text).strip()
             return '<think>' + think + '</think>\n\n' + reply
         # Truly no reply found

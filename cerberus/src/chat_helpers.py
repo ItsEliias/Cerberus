@@ -29,10 +29,14 @@ def extract_urls(text: str) -> List[str]:
         # ".../Python_(programming_language)". A ')' is only dropped when it is
         # unbalanced (more ')' than '('), which is the prose-glued case such as
         # "(see https://example.com)".
-        url = re.sub(r'[.,;:!?]+$', '', url)
-        while url.endswith(')') and url.count(')') > url.count('('):
-            url = re.sub(r'[.,;:!?]+$', '', url[:-1])
-        cleaned_urls.append(url)
+        end = len(url.rstrip('.,;:!?'))
+        unbalanced = url.count(')') - url.count('(')
+        while unbalanced > 0 and url[end - 1] == ')':
+            unbalanced -= 1
+            end -= 1
+            while url[end - 1] in '.,;:!?':
+                end -= 1
+        cleaned_urls.append(url[:end])
     return cleaned_urls
 
 

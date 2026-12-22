@@ -12,6 +12,8 @@ from core.models import ChatMessage
 from src.request_models import SessionResponse
 from core.database import Session as DbSession, SessionLocal, Document, GalleryImage, utcnow_naive
 from src.auth_helpers import get_current_user, effective_user, _auth_disabled, owner_filter
+from src.text_helpers import strip_closed_think
+from src.text_scanning import fenced_body
 from src.session_actions import is_session_recently_active
 
 
@@ -1269,7 +1271,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
             text = raw.strip()
             # Reasoning models emit <think>…</think> (often containing { } that
             # would derail the brace scan) before the answer — drop it first.
-            text = re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', text, flags=re.I).strip()
+            text = strip_closed_think(text).strip()
 
             def _loads_lenient(s):
                 """Parse JSON, retrying once with trailing commas stripped."""
@@ -1285,9 +1287,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
             result = _loads_lenient(text)
             # Markdown code fence
             if result is None:
-                fence_match = re.search(r'```(?:json)?\s*\n?([\s\S]*?)```', text)
-                if fence_match:
-                    result = _loads_lenient(fence_match.group(1).strip())
+                result = _loads_lenient(fenced_body(text))
             # First { … last } block
             if result is None:
                 brace_start = text.find('{')

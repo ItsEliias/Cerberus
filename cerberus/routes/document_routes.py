@@ -711,7 +711,7 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
 
             # Preserve everything up through the title (front-matter marker +
             # first H1) and replace the rest with the freshly extracted text.
-            head_re = re.compile(r'^(<!--[^>]+-->\s*\n+#[^\n]*\n+)', re.MULTILINE)
+            head_re = re.compile(r'^(<!--[^>]+-->\s*\n#[^\n]*\n+)', re.MULTILINE)
             head_match = head_re.match(content)
             head = head_match.group(1) if head_match else (content.splitlines()[0] + "\n\n# " + (doc.title or "PDF") + "\n\n")
             doc.current_content = head + body_text.strip() + "\n"
@@ -1170,13 +1170,13 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
             )
 
             # Parse verdicts
-            import re
-            match = re.search(r'\[.*?\]', response, re.DOTALL)
-            if not match:
+            start = response.find('[')
+            end = response.find(']', start)
+            if start < 0 or end < 0:
                 raise HTTPException(500, "AI returned invalid response")
 
             import json as _json
-            verdicts = _json.loads(match.group())
+            verdicts = _json.loads(response[start:end + 1])
 
             deleted = 0
             reviewed = 0

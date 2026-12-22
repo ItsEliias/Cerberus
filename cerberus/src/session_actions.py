@@ -7,8 +7,9 @@ and the task scheduler / builtin actions system.
 
 import json
 import logging
-import re
 from datetime import datetime, timedelta, timezone
+
+from src.text_scanning import fenced_body
 
 logger = logging.getLogger(__name__)
 
@@ -197,10 +198,10 @@ async def run_auto_sort(owner: str, skip_llm: bool = False, delete_throwaway: bo
         except json.JSONDecodeError:
             pass
         if result is None:
-            fence_match = re.search(r'```(?:json)?\s*\n?([\s\S]*?)```', text)
-            if fence_match:
+            fenced = fenced_body(text)
+            if fenced is not None:
                 try:
-                    result = json.loads(fence_match.group(1).strip())
+                    result = json.loads(fenced)
                 except json.JSONDecodeError:
                     pass
         if result is None:

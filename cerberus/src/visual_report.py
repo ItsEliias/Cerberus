@@ -108,7 +108,8 @@ def _extract_headings(md_text: str) -> List[Dict[str, str]]:
     seen_slugs: Dict[str, int] = {}
 
     def _plain_heading_text(text: str) -> str:
-        text = text.strip().rstrip("#").strip()
+        # Nobody writes a heading this long, and the patterns below are quadratic.
+        text = text.strip().rstrip("#").strip()[:2000]
         text = re.sub(r'!\[([^\]]*)\]\([^)]+\)', r'\1', text)
         text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
         text = re.sub(r'\[([^\]]+)\]\[[^\]]+\]', r'\1', text)

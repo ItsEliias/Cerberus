@@ -14,6 +14,7 @@ from core.database import SessionLocal, ScheduledTask, TaskRun
 from core.constants import internal_api_base
 from src.auth_helpers import get_current_user
 from src.constants import DATA_DIR, EMAIL_URGENCY_CACHE_DIR
+from src.text_scanning import outer_span
 from src.task_scheduler import compute_next_run, HOUSEKEEPING_DEFAULTS
 from routes.prefs_routes import _load_for_user, _save_for_user
 
@@ -1147,8 +1148,7 @@ def setup_task_routes(task_scheduler) -> APIRouter:
                 if text.lower().startswith("json"):
                     text = text[4:].lstrip()
             # Pull the first {...} block in case the model added stray text.
-            m = _re.search(r"\{.*\}", text, _re.S)
-            draft = _json.loads(m.group(0) if m else text)
+            draft = _json.loads(outer_span(text, "{", "}") or text)
             if not isinstance(draft, dict):
                 raise ValueError("not an object")
             # Whitelist + light validation so the frontend gets clean fields.

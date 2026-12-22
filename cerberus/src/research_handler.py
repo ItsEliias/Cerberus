@@ -17,6 +17,7 @@ from typing import Optional, Dict
 
 from src.research_utils import strip_thinking, is_low_quality
 from src.constants import DEEP_RESEARCH_DIR
+from src.text_scanning import outer_span
 
 logger = logging.getLogger(__name__)
 
@@ -199,11 +200,9 @@ class ResearchHandler:
                 _clean = response.strip()
                 if _clean.startswith("```"):
                     _clean = re.sub(r'^```(?:json)?\s*', '', _clean)
-                    _clean = re.sub(r'\s*```$', '', _clean)
-                import re as _re
-                _match = _re.search(r'\{[\s\S]*\}', _clean)
-                if _match:
-                    parsed = _json.loads(_match.group())
+                _object = outer_span(_clean, '{', '}')
+                if _object:
+                    parsed = _json.loads(_object)
             except Exception:
                 pass
 

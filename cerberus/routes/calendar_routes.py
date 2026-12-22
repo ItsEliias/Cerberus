@@ -13,6 +13,7 @@ from dateutil.rrule import rrulestr
 
 from core.database import SessionLocal, CalendarCal, CalendarEvent
 from src.auth_helpers import require_user
+from src.text_scanning import drop_fence_markers, outer_span
 from src.upload_limits import read_upload_limited, ICS_MAX_BYTES
 
 logger = logging.getLogger(__name__)
@@ -232,7 +233,8 @@ def parse_due_for_user(s: str) -> str:
     # we re-implement the small natural-language phrases here against user_now
     # so the result is naturally in the user's tz.
     import re as _re
-    lower = s.lower().strip()
+    # One space between words, so no pattern below can backtrack over a long run.
+    lower = " ".join(s.lower().split())
 
     def _parse_time(t):
         t = _re.sub(r'\b([ap])\s*\.?\s*m\.?\b', r'\1m', t.strip(), flags=_re.IGNORECASE)
@@ -352,7 +354,8 @@ def _parse_dt(s: str) -> datetime:
 
     now = datetime.now()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    lower = s.lower().strip()
+    # One space between words, so no pattern below can backtrack over a long run.
+    lower = " ".join(s.lower().split())
 
     def _parse_time(t: str):
         """Return (hour, minute) from '1pm', '1:30 PM', '13:00', etc., or None."""
@@ -1435,12 +1438,12 @@ def setup_calendar_routes() -> APIRouter:
             return {"ok": False, "error": f"LLM call failed: {e}"}
 
         cleaned = strip_think(raw or "", prose=False, prompt_echo=True)
-        cleaned = _re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=_re.MULTILINE).strip()
-        m = _re.search(r"\{[\s\S]*\}", cleaned)
-        if not m:
+        cleaned = drop_fence_markers(cleaned)
+        object_text = outer_span(cleaned, "{", "}")
+        if object_text is None:
             return {"ok": False, "error": "Could not extract JSON", "raw": cleaned[:400]}
         try:
-            parsed = _json.loads(m.group())
+            parsed = _json.loads(object_text)
         except Exception as e:
             return {"ok": False, "error": f"Invalid JSON: {e}", "raw": cleaned[:400]}
 
