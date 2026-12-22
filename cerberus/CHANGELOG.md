@@ -92,6 +92,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Fixed
 
+- Opening Home in a new browser no longer erases calendar events, goals and personal finance entries
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
 
