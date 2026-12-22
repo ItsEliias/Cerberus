@@ -138,7 +138,11 @@ async def test_the_check_in_settings_passes():
     """Test the sandbox: both sandboxes start, open a page and stay off the
     home network. Run from outside Docker, as start-macos.sh does."""
     checks = await check_all([_gateway()])
-    assert len(checks) == 8 and all(c["ok"] for c in checks), checks
+    exposed = os.environ.get("CERBERUS_SANDBOX_EXPOSED") == "1"
+    failed = [c["name"] for c in checks if not c["ok"]]
+    assert len(checks) == 9
+    # With the server's default, other devices can reach a sandbox, and it says so.
+    assert failed == (["Other devices can't reach the sandbox"] if exposed else []), checks
 
 
 async def test_private_addresses_are_blocked(sandbox, host_service):

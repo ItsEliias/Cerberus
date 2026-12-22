@@ -111,13 +111,8 @@ class AgentSandbox:
         """
         import httpx
 
-        config = self._sandbox.connection_config
-        url = f"{config.protocol}://{config.domain}/v1/sandboxes/{self.id}/networkpolicy"
         try:
-            async with httpx.AsyncClient(timeout=20) as client:
-                reply = await client.get(url, headers={"OPEN-SANDBOX-API-KEY": config.api_key or ""})
-                reply.raise_for_status()
-                status = reply.json()
+            status = await self._ask_server("networkpolicy")
             mode = status.get("enforcementMode")
             denied = {
                 rule.get("target") for rule in (status.get("policy") or {}).get("egress") or []
@@ -132,6 +127,26 @@ class AgentSandbox:
                 "The sandbox server doesn't block private addresses. It needs OpenSandbox 1.3 "
                 'with [egress] mode = "dns+nft", as in this repo\'s docker-compose.yml.'
             )
+
+    async def _ask_server(self, path: str) -> dict:
+        import httpx
+
+        config = self._sandbox.connection_config
+        url = f"{config.protocol}://{config.domain}/v1/sandboxes/{self.id}/{path}"
+        async with httpx.AsyncClient(timeout=20) as client:
+            reply = await client.get(url, headers={"OPEN-SANDBOX-API-KEY": config.api_key or ""})
+            reply.raise_for_status()
+            return reply.json()
+
+    async def published_port(self) -> int:
+        """The port on this computer that leads to the sandbox's command service."""
+        import httpx
+
+        try:
+            address = (await self._ask_server("endpoints/44772"))["endpoint"]
+            return int(address.split("/")[0].rpartition(":")[2])
+        except (httpx.HTTPError, KeyError, ValueError, AttributeError) as exc:
+            raise SandboxUnavailableError(f"The sandbox's port could not be found: {_reason(exc)}") from exc
 
     @classmethod
     async def attach(cls, sandbox_id: str) -> "AgentSandbox":

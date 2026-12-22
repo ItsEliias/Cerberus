@@ -74,8 +74,9 @@ The delta in attack surface per-tier:
 - **Lifecycle bound**: `SANDBOX_TIMEOUT_S` (default 300 s); `sandbox.kill()` is called in
   the `finally` block regardless of outcome.
 - **Known gap, sandbox ports**: Docker publishes each sandbox's control port on every host
-  interface without a login. On Linux, set `SANDBOX_PUBLISH_HOST` to the Docker bridge gateway.
-  On Docker Desktop, rely on the host firewall.
+  interface without a login unless `SANDBOX_PUBLISH_HOST` is set. `start-macos.sh` sets it to
+  `127.0.0.1`. On Linux, set it to the Docker bridge gateway. **Test the sandbox** in Settings
+  tries the port from the computer's own network addresses and fails if it answers.
 - **CPU-only on Mac host**: no CUDA paths; Docker image default `python:3.11-slim`.
 
 ### 2.2 Sandbox URL and API key

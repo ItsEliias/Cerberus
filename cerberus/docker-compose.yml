@@ -272,9 +272,10 @@ configs:
       [docker]
       network_mode = "bridge"
       host_ip = "host.docker.internal"
-      # Sandbox ports have no login of their own. On a Linux host, set
-      # SANDBOX_PUBLISH_HOST to Docker's bridge gateway (usually 172.17.0.1) to
-      # keep them off the LAN. Docker Desktop needs the default.
+      # Sandbox ports have no login of their own, and the default opens them to
+      # your network. Set SANDBOX_PUBLISH_HOST in .env to close them: 127.0.0.1
+      # with Docker Desktop (start-macos.sh does this for you), or Docker's bridge
+      # gateway (usually 172.17.0.1) on a Linux host.
       publish_host = "${SANDBOX_PUBLISH_HOST:-0.0.0.0}"
       drop_capabilities = ["AUDIT_WRITE", "MKNOD", "NET_ADMIN", "NET_RAW", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_TIME", "SYS_TTY_CONFIG"]
       no_new_privileges = true

@@ -56,6 +56,9 @@ jobs:
         run: |
           docker compose up -d opensandbox-server
           for i in $(seq 60); do curl -fs http://127.0.0.1:8090/health && break; sleep 1; done
+        env:
+          # Docker's bridge address, as docs/CLAUDE_AGENT_MODE.md advises on Linux.
+          SANDBOX_PUBLISH_HOST: 172.17.0.1
       - run: pip install -r requirements-dev.txt
       - name: Install the Claude Code version the Dockerfile pins
         run: npm install -g "$(grep -o '@anthropic-ai/claude-code@[0-9.]*' Dockerfile)"
@@ -63,6 +66,14 @@ jobs:
       - run: python -m pytest -v tests/test_agent_sandbox_live.py
         env:
           CERBERUS_SANDBOX_LIVE: "1"
+      - name: The check notices sandbox ports that are open to the network
+        run: |
+          docker compose up -d --force-recreate opensandbox-server
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8090/health && break; sleep 1; done
+          python -m pytest -v tests/test_agent_sandbox_live.py -k check_in_settings
+        env:
+          CERBERUS_SANDBOX_LIVE: "1"
+          CERBERUS_SANDBOX_EXPOSED: "1"
       - name: Server log
         if: failure()
         run: docker compose logs --tail 200 opensandbox-server; docker ps -a

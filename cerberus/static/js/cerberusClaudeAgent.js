@@ -73,8 +73,8 @@ async function _check() {
     const result = await _request('POST', `${API}/check`);
     for (const c of result.checks) {
       const row = document.createElement('li');
-      row.textContent = `${c.ok ? '✓' : '✗'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`;
-      row.style.color = c.ok ? 'inherit' : 'var(--color-error)';
+      row.textContent = `${c.ok ? '✓' : c.ok === null ? '–' : '✗'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`;
+      row.style.color = c.ok === false ? 'var(--color-error)' : 'inherit';
       row.style.overflowWrap = 'anywhere';
       list.append(row);
     }

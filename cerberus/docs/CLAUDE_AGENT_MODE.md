@@ -45,7 +45,8 @@ Run these from `cerberus/` on the computer that runs Cerberus.
 5. In a chat, pick a Claude (Subscription) model and Agent mode.
 
 The test starts the sandboxes for real. It opens a public page in each, tries to
-reach your computer and home network, and passes only if nothing there answers.
+reach your computer and home network, and passes only if nothing there answers. It
+also checks that other devices on your network can't reach the sandbox.
 To add an address of your own, such as your router's:
 
 ```bash
@@ -82,6 +83,10 @@ browser that other agents use too.
 - **Your network** is blocked at packet level: private, link-local and cloud
   metadata addresses, all of IPv6, and the mail ports. The rules are read back
   from the server before each task. The task doesn't start if they aren't in force.
+- **Other devices.** A sandbox's control port has no login, so it mustn't be open
+  to your network. `start-macos.sh` closes it by putting
+  `SANDBOX_PUBLISH_HOST=127.0.0.1` in `.env`. On Linux, or if you run Cerberus in
+  Docker, set it yourself as `.env.example` explains.
 - **No host fallback.** With no sandbox, there is no task.
 - **Only you.** An admin turns it on in their own browser session, for their own
   account. API tokens, gateway chats (Discord, Telegram, Slack), scheduled jobs,

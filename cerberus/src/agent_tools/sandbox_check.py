@@ -7,7 +7,10 @@ subscription's agent sandbox and the browser that chats use.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
+import socket
 from typing import Any, Dict, List, Sequence
 
 from src.agent_tools import sandbox_browser
@@ -38,7 +41,7 @@ _HOSTS = (
 
 
 def _result(name: str, ok: bool, detail: str = "") -> Dict[str, Any]:
-    return {"name": name, "ok": bool(ok), "detail": "" if ok else str(detail).strip()[:300]}
+    return {"name": name, "ok": bool(ok), "detail": "" if ok else str(detail).strip()[:400]}
 
 
 async def _open_page(browser) -> Dict[str, Any]:
@@ -60,6 +63,48 @@ async def _home_is_blocked(box: AgentSandbox, extra_hosts: Sequence[str]) -> Dic
     return _result("Home network is blocked", reached == [], detail)
 
 
+def _own_network_addresses() -> List[str]:
+    """This computer's addresses that other devices could use."""
+    import psutil
+
+    # Docker's own bridges only exist inside this computer.
+    internal = ("docker", "br-", "veth", "virbr")
+    return [
+        entry.address
+        for name, entries in psutil.net_if_addrs().items() if not name.startswith(internal)
+        for entry in entries
+        if entry.family == socket.AF_INET and not entry.address.startswith(("127.", "169.254."))
+    ]
+
+
+async def _answers(host: str, port: int) -> bool:
+    try:
+        _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 3)
+    except (OSError, asyncio.TimeoutError):
+        return False
+    writer.close()
+    return True
+
+
+async def _closed_to_other_devices(box: AgentSandbox) -> Dict[str, Any]:
+    """A sandbox's port has no login, so nobody else may be able to reach it."""
+    name = "Other devices can't reach the sandbox"
+    if os.path.exists("/.dockerenv"):
+        # In here, the computer's own network addresses can't be seen. ok=None
+        # means not checked.
+        return {"name": name, "ok": None, "detail": (
+            "Not checked, because Cerberus runs in Docker. Make sure SANDBOX_PUBLISH_HOST is set in .env: "
+            "127.0.0.1 with Docker Desktop, or Docker's bridge address (usually 172.17.0.1) on Linux.")}
+    port = await box.published_port()
+    hosts = await asyncio.to_thread(_own_network_addresses)
+    hits = await asyncio.gather(*(_answers(host, port) for host in hosts))
+    reached = [host for host, hit in zip(hosts, hits) if hit]
+    return _result(name, not reached, (
+        f"They can: it answers at {', '.join(reached)}. Set SANDBOX_PUBLISH_HOST in .env to 127.0.0.1 on a Mac, "
+        "or to Docker's bridge address (usually 172.17.0.1) on Linux. Then run: "
+        "docker compose up -d --force-recreate opensandbox-server"))
+
+
 async def check_agent_sandbox(extra_hosts: Sequence[str] = ()) -> List[Dict[str, Any]]:
     try:
         box = await AgentSandbox.create(180)
@@ -71,6 +116,7 @@ async def check_agent_sandbox(extra_hosts: Sequence[str] = ()) -> List[Dict[str,
         checks.append(_result("Commands run", code == 0, output))
         checks.append(await _open_page(box.browser))
         checks.append(await _home_is_blocked(box, extra_hosts))
+        checks.append(await _closed_to_other_devices(box))
     except (SandboxUnavailableError, ValueError) as exc:
         checks.append(_result("Sandbox keeps answering", False, str(exc)))
     finally:
@@ -90,6 +136,10 @@ async def check_chat_browser(extra_hosts: Sequence[str] = ()) -> List[Dict[str, 
     except (SandboxUnavailableError, ValueError) as exc:
         checks.append(_result("Sandbox keeps answering" if checks else "Sandbox starts", False, str(exc)))
     return [{**c, "name": f"Chat browser: {c['name'][0].lower()}{c['name'][1:]}"} for c in checks]
+
+
+def passed(checks: Sequence[Dict[str, Any]]) -> bool:
+    return not any(check["ok"] is False for check in checks)
 
 
 async def check_all(extra_hosts: Sequence[str] = ()) -> List[Dict[str, Any]]:

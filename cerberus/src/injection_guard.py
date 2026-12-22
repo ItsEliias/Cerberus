@@ -111,7 +111,9 @@ def wraps_as_untrusted(tool: Optional[str]) -> bool:
 def is_outside_source(tool: Optional[str], content: Any = "") -> bool:
     """True when this tool returns content a third party could have written."""
     name = str(tool or "")
-    if name in ("bash", "python"):
+    if name.startswith("sandbox_browser_"):  # the Claude sandbox agent's browser
+        return True
+    if name in ("bash", "python", "sandbox_run"):
         return bool(_FETCHING_CODE.search(str(content or "")))
     if name.startswith(_EMAIL_PREFIX):
         return base_name(name) in _EMAIL_READ_TOOLS

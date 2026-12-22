@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core.middleware import require_admin
 from src import claude_agent
 from src.agent_tools.agent_sandbox import IMAGE
-from src.agent_tools.sandbox_check import check_all
+from src.agent_tools.sandbox_check import check_all, passed
 from src.auth_helpers import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -76,6 +76,6 @@ def setup_claude_agent_routes() -> APIRouter:
         """Do the sandboxes start here, with a browser and working walls?"""
         _require_person(request)
         checks = await check_all()
-        return {"ok": all(c["ok"] for c in checks), "checks": checks}
+        return {"ok": passed(checks), "checks": checks}
 
     return router

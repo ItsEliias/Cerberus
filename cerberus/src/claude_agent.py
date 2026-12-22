@@ -524,7 +524,6 @@ class _Turn:
         self._queue: List[Dict[str, Any]] = []
         self._results: Dict[str, Dict[str, Any]] = {}
         self._after_tools = False
-        self.marks: set = set()  # for the approval guard, see _note_outside_content
 
     async def handle(self, event: Dict[str, Any]) -> AsyncGenerator[str, None]:
         kind = event.get("type")
@@ -626,13 +625,10 @@ class _Turn:
         attack.
         """
         command = (block.get("input") or {}).get("command")
-        outside = name.startswith("browser_") or (
-            name == "run" and injection_guard.is_outside_source("bash", command)
-        )
+        outside = injection_guard.is_outside_source(self._label(name), command)
         if not outside:
             return False
         flagged = await asyncio.to_thread(injection_scan.looks_like_injection, for_display(text), name)
-        self.marks |= {"outside", "flagged"} if flagged else {"outside"}
         injection_guard.mark_session(self.session.chat_id, flagged=flagged)
         return flagged
 
@@ -657,8 +653,6 @@ class _Turn:
                 event.pop("screenshot")
             data["tool_events"] = self.tool_events
             data["round_texts"] = self.round_texts
-        if self.marks:
-            data["untrusted_marks"] = sorted(self.marks)
         return data
 
 

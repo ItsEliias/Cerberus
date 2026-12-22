@@ -309,6 +309,16 @@ Cerberus checks it each time and refuses to start the browser without it.
 Your network's own public address is still public. If your router's admin page
 answers there, turn that off on the router.
 
+A sandbox's own control port has no login. Set `SANDBOX_PUBLISH_HOST` in `.env` so
+other devices on your network can't reach it: `127.0.0.1` with Docker Desktop, or
+Docker's bridge address, usually `172.17.0.1`, on Linux. Then restart the server:
+
+```bash
+docker compose up -d --force-recreate opensandbox-server
+```
+
+`start-macos.sh` does both for you.
+
 ---
 
 ## Your Claude login in Docker

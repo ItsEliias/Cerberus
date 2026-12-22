@@ -9,9 +9,12 @@ import asyncio
 import base64
 import json
 import os
+import socket
 import stat
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -22,7 +25,7 @@ import routes.claude_agent_routes as routes
 import src.claude_agent as ca
 from core.middleware import INTERNAL_TOOL_HEADER
 from mcp_servers import agent_sandbox_server
-from src.agent_tools import agent_sandbox
+from src.agent_tools import agent_sandbox, sandbox_check
 from src.agent_tools.sandbox_backend import SandboxUnavailableError
 from src.claude_subscription import CLAUDE_SUBSCRIPTION_SENTINEL_URL as SENTINEL
 from src.prompt_security import untrusted_context_message
@@ -546,8 +549,69 @@ async def test_reading_the_web_makes_later_actions_in_the_chat_wait(agent, monke
     assert ca.injection_guard.session_marks("chat-1", history=()) == expected
     # Saved with the message, so it survives a restart.
     metrics = next(e["data"] for e in events if e.get("type") == "metrics")
-    assert set(metrics["untrusted_marks"]) == expected
+    assert ca.injection_guard.session_marks(None, history=[{"metadata": metrics}]) == expected
     assert any(e.get("type") == "injection_warning" for e in events) is attack
     assert ca.injection_guard.approval_reason(
         "manage_settings", '{"action": "set"}', marks=expected, unattended=False, owner="o")
     await ca.shutdown()
+
+
+# ── Test the sandbox ─────────────────────────────────────────────────────────
+
+@pytest.fixture
+def listener():
+    """A port on this computer, open to every address."""
+    with socket.create_server(("0.0.0.0", 0)) as server:
+        yield server.getsockname()[1]
+
+
+class _PortBox:
+    def __init__(self, port):
+        self.port = port
+
+    async def published_port(self):
+        return self.port
+
+
+async def test_the_check_says_when_the_network_can_reach_a_sandbox(monkeypatch, listener):
+    monkeypatch.setattr(sandbox_check.os.path, "exists", lambda path: False)
+    # A second loopback address stands in for the one other devices use.
+    monkeypatch.setattr(sandbox_check, "_own_network_addresses", lambda: ["127.0.0.2"])
+    result = await sandbox_check._closed_to_other_devices(_PortBox(listener))
+    assert result["ok"] is False
+    assert "127.0.0.2" in result["detail"] and "SANDBOX_PUBLISH_HOST" in result["detail"]
+    with socket.create_server(("127.0.0.1", 0)) as local:
+        result = await sandbox_check._closed_to_other_devices(_PortBox(local.getsockname()[1]))
+    assert result["ok"] is True
+
+
+async def test_the_check_admits_what_it_cannot_see_from_docker(monkeypatch):
+    monkeypatch.setattr(sandbox_check.os.path, "exists", lambda path: path == "/.dockerenv")
+    result = await sandbox_check._closed_to_other_devices(_PortBox(1))
+    assert result["ok"] is None and "Not checked" in result["detail"]
+    assert sandbox_check.passed([result, {"ok": True}])
+    assert not sandbox_check.passed([result, {"ok": False}])
+
+
+@pytest.mark.parametrize("before,shell,after", [
+    ("A=1", None, "127.0.0.1"),
+    ("SANDBOX_PUBLISH_HOST=0.0.0.0", None, "0.0.0.0"),  # the owner's choice stands
+    ("# SANDBOX_PUBLISH_HOST=172.17.0.1", None, "127.0.0.1"),
+    ("A=1", "0.0.0.0", None),
+])
+def test_start_macos_closes_sandbox_ports_once(tmp_path, before, shell, after):
+    script = (Path(ca.__file__).parent.parent / "start-macos.sh").read_text()
+    part = script[script.index("# A sandbox's ports"):script.index("# Local provider bootstrap.")]
+    (tmp_path / ".env").write_text(before)
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/sh\necho "$@" >> docker.log\n')
+    docker.chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin"}
+    if shell:
+        env["SANDBOX_PUBLISH_HOST"] = shell
+    for _ in range(2):
+        subprocess.run(["bash", "-ec", part], cwd=tmp_path, env=env, check=True, capture_output=True)
+    lines = [l for l in (tmp_path / ".env").read_text().splitlines() if l.startswith("SANDBOX_PUBLISH_HOST=")]
+    assert lines == ([f"SANDBOX_PUBLISH_HOST={after}"] if after else [])
+    restarted = (tmp_path / "docker.log").exists() and "--force-recreate" in (tmp_path / "docker.log").read_text()
+    assert restarted is (after == "127.0.0.1")
