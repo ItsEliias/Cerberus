@@ -778,7 +778,7 @@ export function openEmailLibrary(opts = {}) {
           </svg>
           Email
           <span id="email-lib-unread-badge" class="email-lib-unread-badge" role="button" tabindex="0" title="Show unread emails" style="display:none"></span>
-          <span id="email-lib-stats" class="memory-count" style="font-size:0.6em;opacity:0.72;font-weight:normal;margin-left:8px;position:relative;top:-2px"></span>
+          <span id="email-lib-stats" class="memory-count" style="font-size:11px;letter-spacing:0;opacity:0.72;font-weight:normal;margin-left:8px;position:relative;top:-2px"></span>
         </h4>
         <div class="email-lib-header-actions" style="display:flex;align-items:center;gap:8px;">
           <button class="close-btn" id="email-lib-close">\u2716</button>

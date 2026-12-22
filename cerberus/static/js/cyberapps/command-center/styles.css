@@ -1560,7 +1560,7 @@ html.cc-paused *, html.cc-paused *::before, html.cc-paused *::after {
   color: var(--accent-text); letter-spacing: .08em;
   transition: background .15s, color .15s;
 }
-.cc-ag-edit-form .cc-ag-save-btn:hover { background: rgba(192,57,43,.22); color: #f06b5a; }
+.cc-ag-edit-form .cc-ag-save-btn:hover { background: color-mix(in srgb, var(--red) 22%, transparent); color: var(--accent-text); }
 .cc-ag-edit-form .cc-ag-discard-btn {
   -webkit-appearance: none; appearance: none;
   font-family: var(--font-mono);

@@ -33,6 +33,7 @@
   --accent-text: #ec685b;
   --focus-ring:  #ec685b;
   --on-accent:   #fff;
+  --chat-code-bg:     rgba(0, 0, 0, 0.28);
 
   --accent:         var(--red);
   --accent-primary: var(--red);
@@ -202,7 +203,12 @@
   }
 }
 :root.light {
-  --accent-text: color-mix(in srgb, var(--red) 62%, black);
+  --accent-text: color-mix(in srgb, var(--red) 55%, black);
+  --fg-secondary: color-mix(in srgb, var(--fg) 94%, transparent);
+  --fg-muted:     color-mix(in srgb, var(--fg) 86%, transparent);
+  --chat-code-bg:     color-mix(in srgb, var(--fg) 9%, transparent);
+  --jx2-crimson-200: var(--accent-text);
+  --jx2-crimson-300: var(--accent-text);
   --focus-ring:  var(--accent-text);
   --jx2-status-active:     #15803d;
   --jx2-status-idle:       #a16207;

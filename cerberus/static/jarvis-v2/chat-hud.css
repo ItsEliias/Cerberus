@@ -155,7 +155,7 @@ body.jx2-active .msg .body code:not(pre > code) {
 @layer app {
   body.jx2-active .msg .body code:not(pre > code) {
     font-size:     12px !important;
-    background:    rgba(0,0,0,0.28) !important;
+    background:    var(--chat-code-bg) !important;
   }
 }
 
@@ -169,7 +169,7 @@ body.jx2-active .msg .body pre {
 @layer app {
   body.jx2-active .msg .body pre {
     font-size:     12px !important;
-    background:    rgba(0,0,0,0.28) !important;
+    background:    var(--chat-code-bg) !important;
   }
 }
 
