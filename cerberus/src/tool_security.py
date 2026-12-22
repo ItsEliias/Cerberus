@@ -51,12 +51,63 @@ NON_ADMIN_BLOCKED_TOOLS = {
 }
 
 
+# Built-in MCP servers whose tools the app also knows by a bare name.
+_BUILTIN_MCP_SERVERS = frozenset({"email", "memory", "image_gen", "rag"})
+
+BUILTIN_EMAIL_TOOLS = frozenset({
+    "list_email_accounts", "list_emails", "search_emails", "read_email",
+    "send_email", "reply_to_email", "draft_email", "draft_email_reply",
+    "ai_draft_email_reply", "archive_email", "delete_email",
+    "mark_email_read", "bulk_email", "download_attachment",
+})
+
+
+def tool_policy_names(tool_name: str) -> Set[str]:
+    """Every name a policy entry may use for this tool.
+
+    One built-in tool can be reached under two names: Settings > Agent Tools
+    lists ``send_email`` while the model calls ``mcp__email__send_email``, and
+    the browser is switched off as ``builtin_browser`` but called as
+    ``mcp__builtin_browser__*``. Policy checks must match either spelling.
+    """
+    names = {tool_name}
+    parts = tool_name.split("__", 2)
+    if len(parts) == 3 and parts[0] == "mcp":
+        if parts[1] in _BUILTIN_MCP_SERVERS:
+            names.add(parts[2])
+        elif parts[1].startswith("builtin_"):
+            names.add(parts[1])
+    elif tool_name in BUILTIN_EMAIL_TOOLS:
+        names.add(f"mcp__email__{tool_name}")
+    return names
+
+
+def tool_in(tool_name: Optional[str], names) -> bool:
+    """True when ``names`` holds this tool under any of its policy names."""
+    if not names or not isinstance(tool_name, str):
+        return False
+    return not tool_policy_names(tool_name).isdisjoint(names)
+
+
+def globally_disabled_tools() -> Set[str]:
+    """Tools an admin switched off in Settings > Agent Tools."""
+    try:
+        from src.settings import get_setting
+
+        disabled = get_setting("disabled_tools", [])
+    except Exception as exc:
+        logger.warning("Unable to read the disabled tool list: %s", exc)
+        return set()
+    return {t for t in disabled if isinstance(t, str)} if isinstance(disabled, list) else set()
+
+
 # ── V4 Phase 4a: gateway tool policy ──────────────────────────────────────────
 # Flat policy across Discord/Telegram/Slack — same tier for every gateway
 # platform (owner decision; see docs/V4_PHASE4_GATEWAY_THREATMODEL.md §7 Q4).
 #
-# The agent-loop tool gate is a DENYLIST. `build_effective_tool_policy` accepts
-# an `agent_allowlist` parameter that it inverts into the equivalent denylist —
+# `build_effective_tool_policy` accepts an `agent_allowlist` parameter. It is
+# inverted into a denylist for prompt hiding, and kept on the policy as
+# `allowed_tools` so names nobody can enumerate (MCP servers) are blocked too —
 # so Tier A ∪ Tier B IS the entire set of tool names a gateway session is
 # permitted to invoke. Everything else (bash, python, write_file,
 # manage_webhooks, vault_*, the full NON_ADMIN_BLOCKED_TOOLS set, every other

@@ -445,6 +445,13 @@ class McpManager:
         if not session:
             return {"error": f"MCP server not connected: {server_id}", "exit_code": 1}
 
+        # The prompt and schemas leave out disabled tools, but a model can name
+        # one anyway, so the saved policy is checked again on every call.
+        blocked = self._dispatch_block_reason(server_id, tool_name)
+        if blocked:
+            logger.info("Blocked MCP tool dispatch (%s): %s", blocked, qualified_name)
+            return {"error": blocked, "exit_code": 1}
+
         try:
             result = await self._do_call(session, tool_name, arguments)
         except Exception as e:
@@ -470,6 +477,35 @@ class McpManager:
                 return {"error": str(e), "exit_code": 1}
 
         return result
+
+    def _dispatch_block_reason(self, server_id: str, tool_name: str) -> Optional[str]:
+        """Why this call must not run under the saved server policy, or None.
+
+        Fails closed: if the policy can't be read, the call is refused.
+        Built-in servers have no row and no per-server policy.
+        """
+        from src.database import McpServer, SessionLocal
+
+        qualified = f"mcp__{server_id}__{tool_name}"
+        try:
+            db = SessionLocal()
+            try:
+                srv = db.query(McpServer).filter(McpServer.id == server_id).first()
+                if srv is None:
+                    return None
+                if not srv.is_enabled:
+                    return f"MCP server is disabled: {server_id}"
+                disabled = json.loads(srv.disabled_tools) if srv.disabled_tools else []
+                if not isinstance(disabled, list):
+                    raise ValueError("disabled_tools must be a JSON list")
+            finally:
+                db.close()
+        except Exception as exc:
+            logger.warning("Failed to read the tool policy of MCP server %s: %s", server_id, exc)
+            return f"MCP tool blocked because its policy could not be verified: {qualified}"
+        if tool_name in disabled or qualified in disabled:
+            return f"MCP tool is disabled: {qualified}"
+        return None
 
     async def _do_call(self, session, tool_name: str, arguments: Dict) -> Dict:
         """Execute a single MCP tool call and return result dict."""
