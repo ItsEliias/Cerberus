@@ -3,13 +3,8 @@ can't be converted (e.g. a hyphenated/namespaced tool name that _XML_INVOKE_RE's
 \\w+ won't match, or an unknown tool) must NOT fall through and ship the raw XML
 to the code executor as if it were python/bash.
 """
-import sys
-
-for mod in ['src.agent_tools', 'src.tool_parsing', 'src.tool_schemas', 'src.tool_execution']:
-    sys.modules.pop(mod, None)
-
-import src.agent_tools  # noqa: E402, F401
-from src.tool_parsing import parse_tool_blocks  # noqa: E402
+import src.agent_tools  # noqa: F401
+from src.tool_parsing import parse_tool_blocks
 
 
 def test_unconvertible_invoke_in_fence_is_not_executed_as_code():
