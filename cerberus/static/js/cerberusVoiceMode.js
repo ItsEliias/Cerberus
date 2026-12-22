@@ -3,6 +3,7 @@
 import { prepareSpeechText } from './cerberusVoiceTts.js';
 import cerberusPersonality from './cerberusPersonality.js';
 import { normalizeSubmitResult, cmdDebug } from './cerberusCommandResult.js';
+import { getPrivateWakePhrase, startPrivateWake, stopPrivateWake } from './privateWakeWord.js';
 import {
   ACTIVATION_PHRASES,
   findActivationPhrase,
@@ -49,6 +50,7 @@ let _recognition = null;
 let _listenMode = null;
 let _wakeModeEnabled = false;
 let _passiveWakeActive = false;
+let _privateWake = false;
 let _conversationActive = false;
 let _speakReplies = true;
 let _hudInterim = '';
@@ -411,7 +413,9 @@ function _updatePrivacyText() {
   if (_conversationActive) {
     el.textContent = "Conversation Mode is on. Say your command, or 'Cerberus standby' to stop.";
   } else if (_passiveWakeActive) {
-    el.textContent = "Passive wake listening is on. Say 'Hey Cerberus' to activate — no clap detection.";
+    el.textContent = _privateWake
+      ? `Private wake is on. Say '${getPrivateWakePhrase()}'. Until then, no audio leaves this computer. What you say next uses your browser's speech service.`
+      : "Passive wake listening is on. Say 'Hey Cerberus' to activate — no clap detection.";
   } else {
     el.textContent = 'Microphone is off until you open Home or start listening.';
   }
@@ -806,6 +810,7 @@ function _stopRecognition({ keepMode = false } = {}) {
   _clearWakeRestartTimer();
   _clearNoTranscriptTimer();
   _recognitionActive = false;
+  stopPrivateWake('home');
   if (_recognition) {
     try { _recognition.stop(); } catch (_) {}
     _recognition.onresult = null;
@@ -1182,7 +1187,40 @@ function _bindRecognitionHandlers(rec, { conversation = false } = {}) {
   };
 }
 
+// The on-device listener takes the place of browser speech while waiting for the
+// wake word. If it fails, Cerberus stops listening: it never switches to cloud.
+function _startPrivateWakeListening() {
+  _stopRecognition({ keepMode: true });
+  _listenMode = 'wake';
+  _setStatus('idle');
+  _syncControlState();
+  const waiting = () => _privateWake && _listenMode === 'wake' && !_conversationActive;
+  startPrivateWake('home', {
+    onState: (state) => {
+      window.cerberusVoiceService?.setPrivateWakeState?.(state, getPrivateWakePhrase());
+      if (state === 'listening' && waiting()) _setStatus('wake-listening');
+    },
+    onWake: (phrase) => {
+      if (waiting()) _onWakeDetected(phrase.toLowerCase());
+    },
+    onError: (code, message) => {
+      window.cerberusVoiceService?.setPrivateWakeState?.('error');
+      if (!waiting()) return;
+      _listenMode = null;
+      _diag.lastError = `private-wake: ${code}`;
+      _showRecognitionDebug(code, message);
+      _setStatus('error');
+      _syncControlState();
+      if (_deps.showToast) _deps.showToast(message);
+    },
+  });
+}
+
 function _startRecognition({ mode = 'command', conversation = false } = {}) {
+  if (mode === 'wake' && _privateWake) {
+    _startPrivateWakeListening();
+    return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
   if (_diag.testMode) _stopTestRecognition();
@@ -1909,6 +1947,7 @@ export function applySettings(s = {}) {
   if (typeof s.passive_wake_enabled === 'boolean') {
     _passiveWakeActive = s.passive_wake_enabled;
   }
+  _privateWake = s.private_wake_enabled === true;
 }
 
 export function startPassiveWakeListening() {
@@ -1919,7 +1958,7 @@ export function startPassiveWakeListening() {
   _refreshMicPermission();
   if (!_conversationActive && _speechSupported() && !_micPaused && !_submitting) {
     _startWakeListening();
-    updateVoiceHud({ status: 'wake-listening', label: 'Passive wake' });
+    if (!_privateWake) updateVoiceHud({ status: 'wake-listening', label: 'Passive wake' });
   }
 }
 
