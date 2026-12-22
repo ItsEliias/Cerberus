@@ -38,6 +38,9 @@ def auth(monkeypatch):
     class FakeAuth:
         is_configured = True
 
+        def account_gone(self, _user):
+            return False
+
         def is_admin(self, user):
             return user == "root"
 

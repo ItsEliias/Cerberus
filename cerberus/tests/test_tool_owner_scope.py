@@ -19,6 +19,9 @@ def auth(monkeypatch):
     class FakeAuth:
         is_configured = True
 
+        def get_privileges(self, _user):
+            return {}
+
         def is_admin(self, user):
             return user == "root"
 
