@@ -93,3 +93,35 @@ def test_sandbox_backend_reads_api_key_env_var():
     assert 'os.environ.get("SANDBOX_API_KEY"' in src, (
         "sandbox_backend.py must read SANDBOX_API_KEY from environment"
     )
+
+
+# ── Client, server, execd and egress move together ───────────────────────────
+
+def _sdk_pin() -> str:
+    for line in (ROOT / "requirements.txt").read_text().splitlines():
+        if line.startswith("opensandbox=="):
+            return line.split("==", 1)[1].split()[0]
+    raise AssertionError("opensandbox is not pinned in requirements.txt")
+
+
+@pytest.mark.parametrize("compose_path", COMPOSE_FILES, ids=lambda p: p.name)
+def test_opensandbox_images_match_the_pinned_sdk(compose_path):
+    data = yaml.safe_load(compose_path.read_text())
+    config = data["configs"]["opensandbox-config"]["content"]
+    tag = f"release-{_sdk_pin()}"
+    assert data["services"]["opensandbox-server"]["image"] == f"opensandbox/server:{tag}"
+    assert f'execd_image = "opensandbox/execd:{tag}"' in config
+    assert f'image = "opensandbox/egress:{tag}"' in config
+
+
+@pytest.mark.parametrize("compose_path", COMPOSE_FILES, ids=lambda p: p.name)
+def test_egress_is_enforced_at_packet_level(compose_path):
+    data = yaml.safe_load(compose_path.read_text())
+    assert 'mode = "dns+nft"' in data["configs"]["opensandbox-config"]["content"]
+
+
+def test_sandboxes_are_reached_through_the_server():
+    """The server's own address for a sandbox only exists inside Docker."""
+    pytest.importorskip("opensandbox.config")
+    from src.agent_tools import sandbox_backend
+    assert sandbox_backend._build_connection_config().use_server_proxy is True

@@ -63,9 +63,19 @@ The delta in attack surface per-tier:
   context manager that creates and tears down on completion — no persistent pools).
 - **Egress deny-by-default**: `NetworkPolicy(defaultAction="deny", egress=[...])` — outbound
   connections are only permitted to hosts explicitly listed in `SANDBOX_EGRESS_ALLOWLIST`
-  (env var; default: empty = no egress).
+  (env var; default: empty = no egress) and to hosts an enabled sandbox credential is bound to.
+  The compose files run the egress sidecar in `dns+nft` mode, so a bare IP is blocked as well as
+  an unlisted name.
+- **Credentials stay outside**: secrets from Settings → Sandbox are written to the egress
+  sidecar, which adds them to matching HTTPS requests. The sandbox holds a placeholder, and
+  output is scrubbed in case a server echoes the header back. If a credential can't be attached,
+  the command doesn't run. Agents can still *use* an enabled credential within its host, methods
+  and paths, so bind read-only keys where possible. Agent tool calls can't manage credentials.
 - **Lifecycle bound**: `SANDBOX_TIMEOUT_S` (default 300 s); `sandbox.kill()` is called in
   the `finally` block regardless of outcome.
+- **Known gap, sandbox ports**: Docker publishes each sandbox's control port on every host
+  interface without a login. On Linux, set `SANDBOX_PUBLISH_HOST` to the Docker bridge gateway.
+  On Docker Desktop, rely on the host firewall.
 - **CPU-only on Mac host**: no CUDA paths; Docker image default `python:3.11-slim`.
 
 ### 2.2 Sandbox URL and API key
