@@ -20,13 +20,20 @@ INTERNAL_TOOL_TOKEN = secrets.token_hex(32)
 INTERNAL_TOOL_HEADER = "X-Cerberus-Internal-Token"
 
 
-def get_application_route_path(scope) -> str:
-    """The path Starlette matches routes on, without a mount prefix.
+def is_internal_tool_request(request: Request) -> bool:
+    """True when the request came from the agent tool layer's loopback client.
 
-    Under an ASGI ``root_path`` the request URL carries the prefix, so access
-    rules written for "/api/..." would not see the same path the router does.
+    Checks the token rather than request.state.current_user: owner
+    impersonation stamps a real (possibly admin) username on these requests.
     """
-    return get_route_path(scope)
+    hdr = (getattr(request, "headers", None) or {}).get(INTERNAL_TOOL_HEADER)
+    return bool(hdr) and secrets.compare_digest(hdr.encode(), INTERNAL_TOOL_TOKEN.encode())
+
+
+def reject_internal_tool_request(request: Request) -> None:
+    """Refuse a route to the agent's loopback: its effect is a person's to decide."""
+    if is_internal_tool_request(request):
+        raise HTTPException(403, "This can't be done from chat. Use the app.")
 
 
 def is_cors_preflight(method: str, headers) -> bool:
@@ -36,6 +43,15 @@ def is_cors_preflight(method: str, headers) -> bool:
     401s the preflight and breaks every cross-origin browser/WebView client.
     Pure so it can be unit-tested without standing up the app."""
     return method == "OPTIONS" and "access-control-request-method" in headers
+
+
+def get_application_route_path(scope) -> str:
+    """The path Starlette matches routes on, without a mount prefix.
+
+    Under an ASGI ``root_path`` the request URL carries the prefix, so access
+    rules written for "/api/..." would not see the same path the router does.
+    """
+    return get_route_path(scope)
 
 
 def require_admin(request: Request):

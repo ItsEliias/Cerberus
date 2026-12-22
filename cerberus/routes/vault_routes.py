@@ -12,10 +12,10 @@ import shutil
 import asyncio
 from pathlib import Path
 from datetime import datetime
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from core.middleware import require_admin
+from core.middleware import reject_internal_tool_request, require_admin
 from core.platform_compat import IS_WINDOWS, safe_chmod, which_tool
 from src.constants import VAULT_FILE as _VAULT_FILE
 
@@ -124,7 +124,8 @@ class VaultLoginRequest(BaseModel):
 
 
 def setup_vault_routes():
-    router = APIRouter(prefix="/api/vault", tags=["vault"])
+    router = APIRouter(prefix="/api/vault", tags=["vault"],
+                       dependencies=[Depends(reject_internal_tool_request)])
 
     @router.get("/config")
     async def get_config(request: Request):

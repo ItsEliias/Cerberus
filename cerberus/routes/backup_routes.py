@@ -4,8 +4,8 @@ import json
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from core.middleware import require_admin
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from core.middleware import reject_internal_tool_request, require_admin
 from src.auth_helpers import get_current_user
 from src.settings import load_settings, save_settings, load_features, save_features
 
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def setup_backup_routes(memory_manager, preset_manager, skills_manager) -> APIRouter:
-    router = APIRouter(tags=["backup"])
+    router = APIRouter(tags=["backup"], dependencies=[Depends(reject_internal_tool_request)])
 
     @router.get("/api/export")
     async def export_data(request: Request):
