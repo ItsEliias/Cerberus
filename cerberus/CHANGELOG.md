@@ -25,12 +25,17 @@ Check these before updating. Your data is upgraded in place.
 #### Security
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
+- Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
+
+#### Documents
+- Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network
 
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
 - i18n foundation — locale switching (EN/ES), `setLocale()` in `i18n.js` (PR #81)
 - Memory Timeline sub-panel in the ASSISTANT tab
+- Interactive panels: MCP servers that support MCP Apps can show a chart, form or board in the chat, in a locked-down frame ([docs](docs/MCP_PANELS.md))
 - Custom-persona badge on agent cards
 - Wake-word activation — configurable phrase, `cerberus.wake_word_enabled` pref
 - Agent skill assignment from the CC AGENTS tab

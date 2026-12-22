@@ -4,6 +4,13 @@ import cerberusVoiceNavigation from './cerberusVoiceNavigation.js';
 
 let _inited = false;
 let _desktopBridgeLabel = '—';
+let _privateWakeLabel = '';
+
+const PRIVATE_WAKE_LABELS = {
+  loading: 'STARTING…',
+  'needs-click': 'CLICK THE PAGE TO START',
+  error: 'NOT LISTENING',
+};
 let _settings = {};
 
 const cerberusVoiceService = {
@@ -85,6 +92,15 @@ const cerberusVoiceService = {
       passive.dataset.on = on ? 'true' : 'false';
       passive.disabled = false;
     }
+    const priv = document.getElementById('cerberus-status-private-wake');
+    if (priv) {
+      const on = _settings.private_wake_enabled === true;
+      const waiting = on && !paused && _settings.passive_wake_enabled !== false
+        && !_settings.conversation_mode_enabled;
+      priv.textContent = `Private Wake: ${on ? (waiting && _privateWakeLabel) || 'ON' : 'OFF'}`;
+      priv.dataset.on = on ? 'true' : 'false';
+      priv.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
     if (conv) {
       const on = !!_settings.conversation_mode_enabled && !paused;
       conv.textContent = `Conversation: ${on ? 'ON' : 'OFF'}`;
@@ -96,6 +112,11 @@ const cerberusVoiceService = {
       speak.dataset.on = on ? 'true' : 'false';
     }
     if (bridge) bridge.textContent = _desktopBridgeLabel;
+  },
+
+  setPrivateWakeState(state, phrase = '') {
+    _privateWakeLabel = state === 'listening' ? `SAY “${phrase}”` : PRIVATE_WAKE_LABELS[state] || '';
+    this.updateHudMeta();
   },
 
   setListeningLabel(label) {

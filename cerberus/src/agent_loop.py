@@ -2988,6 +2988,9 @@ async def stream_agent_loop(
             if result.get("images"):
                 img = result["images"][0]
                 tool_output_data["screenshot"] = f"data:{img['mimeType']};base64,{img['data']}"
+            # An interactive panel from an MCP server (routes/mcp_panel_routes.py)
+            if result.get("panel_id"):
+                tool_output_data["panel_id"] = result["panel_id"]
             # Forward a file-write diff for inline before/after rendering
             if "diff" in result:
                 tool_output_data["diff"] = result["diff"]
@@ -3050,6 +3053,8 @@ async def stream_agent_loop(
             # this the diff shows live but vanishes from saved history.
             if result.get("diff"):
                 tool_event["diff"] = result["diff"]
+            if result.get("panel_id"):
+                tool_event["panel_id"] = result["panel_id"]
             formatted = format_tool_result(desc, result)
             if injection_guard.wraps_as_untrusted(block.tool_type):
                 _outside = injection_guard.is_outside_source(block.tool_type)
