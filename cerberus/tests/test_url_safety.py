@@ -127,3 +127,13 @@ def test_shared_address_space_blocked_in_strict_mode():
 def test_unparseable_resolution_fails_closed():
     ok, reason = check_outbound_url("http://h.example/", resolver=_one("not-an-ip"))
     assert ok is False and "resolve" in reason
+
+
+def test_retired_site_local_ipv6_counts_as_private():
+    import ipaddress
+    from src.webhook_manager import _judge_address
+    ip = ipaddress.ip_address("fec0::1")
+    assert check_outbound_url("http://[fec0::1]/", block_private=True)[0] is False
+    assert check_outbound_url("http://[fec0::1]/", block_private=False)[0] is True
+    assert _judge_address(ip)
+    assert _judge_address(ipaddress.ip_address("2606:4700::1111")) is None
