@@ -628,11 +628,12 @@ async def audit_memories(
         # should never wipe out half the store in one pass — if the model
         # returned far fewer entries than it was given (over-consolidation, a
         # dropped/truncated list, or it ignored ids), treat it as a misfire and
-        # DON'T save. Better to no-op than to silently lose memories.
-        if before_count >= 8 and after_count < before_count * 0.5:
+        # DON'T save. Better to no-op than to silently lose memories. Small
+        # stores may shrink by more than half, but never to nothing.
+        if after_count == 0 or (before_count >= 8 and after_count < before_count * 0.5):
             logger.warning(
                 f"Memory audit would cut {before_count} -> {after_count} "
-                f"(>50% removed) — refusing as unsafe, keeping originals"
+                f"— refusing as unsafe, keeping originals"
             )
             return {"before": before_count, "after": before_count, "error": "unsafe_removal"}
 

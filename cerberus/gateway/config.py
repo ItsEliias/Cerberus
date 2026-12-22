@@ -15,6 +15,8 @@ Environment variables:
                             Default: gateway
   CERBERUS_SESSION_MODEL  — Model to use for gateway-created sessions
                             Default: (empty — Cerberus picks the default)
+  CERBERUS_GATEWAY_ENDPOINT_ID — Pin a specific model endpoint
+                            Default: (empty — auto-discover)
 
   TELEGRAM_BOT_TOKEN      — Telegram Bot API token (from @BotFather)
                             Leave empty to disable Telegram.
@@ -60,7 +62,8 @@ class CerberusConfig:
     token: str
     username: str
     session_model: str
-    endpoint_id: str
+    # Empty = auto-discover from GET /api/models.
+    endpoint_id: str = ""
 
     @classmethod
     def from_env(cls) -> "CerberusConfig":

@@ -3,24 +3,11 @@
 All tests run in the fast lane (no 'slow' marker needed; unmarked = fast).
 """
 
-import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch, call
 
-# ---------------------------------------------------------------------------
-# Stub heavy optional deps before loading tts_service
-# ---------------------------------------------------------------------------
-
-for _mod in ["torch", "kokoro", "soundfile", "httpx"]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
-
-# src.settings is imported lazily inside _load_settings; stub it module-level
-# so we can control load_settings() return value in each test.
-if "src.settings" not in sys.modules:
-    sys.modules["src.settings"] = MagicMock()
-
+import src.settings as _settings_mod
 from services.tts.tts_service import TTSService, KOKORO_VOICES, get_tts_service
 import services.tts.tts_service as _tts_mod
 
@@ -43,7 +30,7 @@ def _make_service(kokoro_available: bool = True):
 
 def _patch_load_settings(settings_dict: dict):
     """Patch src.settings.load_settings to return settings_dict."""
-    return patch.object(sys.modules["src.settings"], "load_settings", return_value=settings_dict)
+    return patch.object(_settings_mod, "load_settings", return_value=settings_dict)
 
 
 # ---------------------------------------------------------------------------

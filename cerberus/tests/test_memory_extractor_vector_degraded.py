@@ -20,7 +20,8 @@ import tempfile
 import src.llm_core
 import src.event_bus
 from src.memory import MemoryManager
-from services.memory.memory_extractor import extract_and_store
+from services.memory import memory_extractor
+from services.memory.memory_extractor import audit_memories, extract_and_store
 
 
 class _FakeSession:
@@ -64,6 +65,8 @@ def test_extraction_persists_facts_when_vector_store_fails_at_runtime(monkeypatc
     monkeypatch.setattr(src.llm_core, "llm_call_async", _fake_llm)
     # fire_event touches an async event loop / disk — neutralize it.
     monkeypatch.setattr(src.event_bus, "fire_event", lambda *a, **k: None)
+    # The periodic audit counts across sessions; keep it out of this test.
+    monkeypatch.setattr(memory_extractor, "_extractions_since_audit", 0)
 
     with tempfile.TemporaryDirectory() as data_dir:
         mgr = MemoryManager(data_dir)
@@ -123,3 +126,25 @@ def test_healthy_vector_store_still_dedups_normally(monkeypatch):
         # The new fact was deduped against alice's own memory, so only the
         # seeded entry remains (no duplicate added).
         assert [e["text"] for e in mgr.load(owner="alice")] == ["Alice's home city is Lisbon"]
+
+
+def test_audit_refuses_to_wipe_a_small_store(monkeypatch, tmp_path):
+    """A model that ignores the ids it was given must not empty the store.
+    The >50% guard only covered stores of 8+ memories, so a smaller store was
+    saved back empty."""
+
+    async def _fake_llm(url, model, messages, **kwargs):
+        return '[{"text": "Alice lives in Lisbon", "category": "fact"}]'
+
+    monkeypatch.setattr(src.llm_core, "llm_call_async", _fake_llm)
+
+    mgr = MemoryManager(str(tmp_path))
+    mgr.save([
+        mgr.add_entry("Alice lives in Lisbon", source="auto", category="fact", owner="alice"),
+        mgr.add_entry("Alice prefers tea", source="auto", category="preference", owner="alice"),
+    ])
+
+    result = _run(audit_memories(mgr, None, endpoint_url="http://x", model="m", owner="alice"))
+
+    assert result["error"] == "unsafe_removal"
+    assert len(mgr.load(owner="alice")) == 2

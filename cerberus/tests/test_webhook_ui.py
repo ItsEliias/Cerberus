@@ -34,15 +34,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
-# The conftest installs a partial fake `src.database` that only carries
-# SessionLocal + ModelEndpoint. webhook_routes → src.webhook_manager →
-# `from src.database import Webhook`, which fails against that stub.
-# Evict the stub and force a fresh import of the real shim (which re-exports
-# core.database, including Webhook) before pulling routes.webhook_routes.
-sys.modules.pop("src.webhook_manager", None)
-sys.modules.pop("src.database", None)
-import src.database  # noqa: F401, E402 — real shim now resolves
-
 import core.database as cdb  # noqa: E402
 import routes.webhook_routes as webhook_routes  # noqa: E402
 from core.database import Webhook  # noqa: E402

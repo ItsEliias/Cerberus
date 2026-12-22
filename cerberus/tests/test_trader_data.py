@@ -12,33 +12,10 @@ Phase 1 invariant: no order code, no trading key, no paper execution.
 """
 
 import json
-import sys
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
 import pytest
-
-# ── Stub heavy deps before any import ────────────────────────────────────────
-
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext",
-    "sqlalchemy.ext.declarative", "sqlalchemy.sql",
-    "src.auth_helpers",
-    "src.llm_core", "src.endpoint_resolver", "src.prompt_security",
-    "src.settings",
-    # services.__init__ pulls in docs/research/memory/shell which need numpy/cryptography
-    "numpy", "cryptography",
-    "services.docs", "services.research", "services.memory", "services.shell",
-    "services.search", "src.rag_manager", "src.rag_vector",
-    "services.docs.service", "services.research.service",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
-
-# Stub prompt_security.untrusted_context_message to return a simple dict
-sys.modules["src.prompt_security"].untrusted_context_message = (
-    lambda label, content: {"role": "user", "content": f"[UNTRUSTED:{label}] {content}"}
-)
 
 # ── kalshi_data tests ─────────────────────────────────────────────────────────
 

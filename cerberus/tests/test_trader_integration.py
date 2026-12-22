@@ -15,31 +15,10 @@ Phase 2 invariants:
 """
 
 import json
-import sys
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from unittest.mock import AsyncMock, MagicMock, call
 import pytest
-
-# ── Stub heavy deps ───────────────────────────────────────────────────────────
-
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext",
-    "sqlalchemy.ext.declarative", "sqlalchemy.sql",
-    "src.auth_helpers",
-    "src.llm_core", "src.endpoint_resolver", "src.prompt_security",
-    "src.settings", "src.constants",
-    "numpy", "cryptography",
-    "services.docs", "services.research", "services.memory", "services.shell",
-    "services.search", "src.rag_manager", "src.rag_vector",
-    "services.docs.service", "services.research.service",
-    "core.middleware",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
-
-sys.modules["src.constants"].DATA_DIR = "/tmp/cerberus-test"
-
 
 # ── Candidate surfacing tests ─────────────────────────────────────────────────
 

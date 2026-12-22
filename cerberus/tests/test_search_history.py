@@ -1,34 +1,11 @@
 """Tests for the search-history + saved-search API + recording helper."""
 
-import sys
 import uuid
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
-
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
-
-# search_routes imports several heavy modules at import-time (services.search,
-# core.middleware, etc.). Stub the ones not present in the test env so the
-# module loads cleanly under the SQLAlchemy stub.
-for _mod, _shape in [
-    ("services.search", {"get_search_config": lambda: {}, "comprehensive_web_search": None, "PROVIDER_INFO": {}}),
-    ("services.search.core", {"_call_provider": None}),
-    ("services.search.providers", {"_get_provider_key": None, "_get_search_instance": None}),
-]:
-    if _mod not in sys.modules:
-        mod = MagicMock()
-        for k, v in _shape.items():
-            setattr(mod, k, v)
-        sys.modules[_mod] = mod
 
 import routes.search_routes as sr
 from routes.search_routes import setup_search_routes, SavedSearchCreate

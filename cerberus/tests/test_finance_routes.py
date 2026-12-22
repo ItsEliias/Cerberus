@@ -3,22 +3,13 @@
 Fast-lane (pytest -m "not slow"). Heavy deps are stubbed at module level
 using the same pattern as test_activity_stats.py.
 """
-import sys
 import os
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext",
-    "sqlalchemy.ext.declarative", "sqlalchemy.ext.hybrid",
-    "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "core.database", "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 # Must happen after stubs so imports inside finance_routes resolve.
 import importlib
