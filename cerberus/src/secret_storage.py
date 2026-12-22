@@ -270,6 +270,21 @@ def can_decrypt(value: Any) -> bool:
         return False
 
 
+def readable_part(value: Any) -> tuple[Any, bool]:
+    """A copy of JSON data without the encrypted values this key can't open,
+    and whether any were left out. Such values come from another install: they
+    are useless here, and would look like this install had lost its key."""
+    if isinstance(value, dict):
+        parts = {k: readable_part(v) for k, v in value.items()}
+        return {k: v for k, (v, _) in parts.items()}, any(d for _, d in parts.values())
+    if isinstance(value, list):
+        items = [readable_part(v) for v in value]
+        return [v for v, _ in items], any(d for _, d in items)
+    if isinstance(value, str) and is_fernet_shaped(value) and not can_decrypt(value):
+        return "", True
+    return value, False
+
+
 def is_encrypted(value: str) -> bool:
     return isinstance(value, str) and value.startswith(_PREFIX)
 

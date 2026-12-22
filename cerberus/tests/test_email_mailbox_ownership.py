@@ -114,3 +114,14 @@ def test_signed_reply_reads_the_source_mail_as_its_owner_and_by_uid():
     src = Path(eh.__file__).with_name("document_routes.py").read_text(encoding="utf-8")
     assert '_imap(doc.source_email_account_id or None, owner=user or "")' in src
     assert "conn.fetch(doc.source_email_uid" not in src
+
+
+def test_admin_without_an_own_mailbox_falls_back_to_an_unowned_one(mail_db):
+    """Briefs name no account. Mailboxes added while auth was off have no owner."""
+    assert eh._get_email_config(owner="root")["account_id"] == "a-legacy"
+    mail_db.add("a-root", "root", "root@example.com")
+    assert eh._get_email_config(owner="root")["account_id"] == "a-root"
+    for user, own in (("alice", "a-alice"), ("bob", "a-bob")):
+        assert eh._get_email_config(owner=user)["account_id"] == own
+    with pytest.raises(eh.EmailNotConfiguredError):
+        eh._get_email_config(owner="dave")

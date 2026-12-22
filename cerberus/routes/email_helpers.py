@@ -784,6 +784,12 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
                 q = db.query(_EA).filter(_EA.enabled == True)  # noqa: E712
                 q = _owner_or_matching_legacy_account(q)
                 row = q.order_by(_EA.created_at.asc()).first()
+            if row is None and owner:
+                # An admin with no mailbox of their own keeps the ones added
+                # while auth was off, as in the mail screens.
+                q = db.query(_EA).filter(_EA.enabled == True)  # noqa: E712
+                rows = q.order_by(_EA.is_default.desc(), _EA.created_at.asc()).all()
+                row = next((r for r in rows if _account_visible_to_owner(r, owner)), None)
             if row is not None:
                 resolved_id = row.id
                 cfg = {
