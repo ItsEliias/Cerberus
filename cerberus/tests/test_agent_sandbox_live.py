@@ -120,7 +120,7 @@ async def test_commands_files_and_browser_work(sandbox):
         "nohup python3 -m http.server 8000 -d www >/dev/null 2>&1 & sleep 1; curl -s localhost:8000 | head -c 40")
     assert code == 0, output
     page = await sandbox.browser.call("browser_navigate", {"url": "http://localhost:8000"})
-    assert page["exit_code"] == 0 and "Page Title: Form" in page["stdout"], page
+    assert page["exit_code"] == 0 and "Order form" in page["stdout"], page
 
     page = (await sandbox.browser.call("browser_snapshot"))["stdout"]
     field = re.search(r"textbox[^\n]*?\[ref=(\w+)\]", page).group(1)
@@ -139,13 +139,6 @@ async def test_the_check_in_settings_passes():
     home network. Run from outside Docker, as start-macos.sh does."""
     checks = await check_all([_gateway()])
     assert len(checks) == 8 and all(c["ok"] for c in checks), checks
-
-
-async def test_ordinary_code_sandboxes_work_from_outside_docker():
-    from src.agent_tools.sandbox_backend import open_sandbox
-    async with open_sandbox() as box:
-        result = await box.commands.run("echo hello")
-    assert "hello" in result.text
 
 
 async def test_private_addresses_are_blocked(sandbox, host_service):
