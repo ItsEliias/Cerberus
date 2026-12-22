@@ -6,6 +6,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Added
 
+#### Sandbox
+- Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
+
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
@@ -88,11 +91,15 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Fixed
 
+- Sandboxed Python containing quotes no longer breaks before it runs
+- A sandbox without a network policy is refused instead of started with open egress
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
 
 ### Changed
 
+- OpenSandbox 0.1.16 → 1.3.1, with client, server, execd and egress pinned to one release
+- Sandbox egress is enforced at packet level (`dns+nft`), so bare IPs are blocked too
 - Rebrand: odysseus → Cerberus; C3/H2/H3 hardening applied (Phase 1)
 - Security audit Phase 0: `AUTH_ENABLED` hardcoded, `LOCALHOST_BYPASS` removed, internal token unpredictable, `shlex.quote()` on tmux `cmd`
 - Vendor pins locked in `PROVENANCE.md`

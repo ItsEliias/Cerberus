@@ -168,7 +168,7 @@ the Chromebook's Docker.
 1. In Crostini, run just the sandbox and publish its port:
    ```bash
    docker run -d -p 8090:8090 -e OPENSANDBOX_SERVER_API_KEY=<key> \
-     -v /var/run/docker.sock:/var/run/docker.sock opensandbox/server:latest
+     -v /var/run/docker.sock:/var/run/docker.sock opensandbox/server:release-1.3.1
    ```
 2. Forward TCP `8090` to ChromeOS (Setup 2, step 4).
 3. In **Settings → Sandbox**: set **Sandbox server URL** to
@@ -222,6 +222,34 @@ public exposure. Do not use `tailscale funnel`, which publishes to the
 internet.
 
 To stop sharing: `sudo tailscale serve --https=443 off` (or `=8443`).
+
+---
+
+## Sandbox credentials
+
+**Settings → Sandbox → Sandbox credentials** lets agent code call an API without
+seeing the key. Give it a name, one host such as `api.github.com`, and the key.
+Agent code gets a placeholder, and the real key is added to matching HTTPS
+requests on their way out of the sandbox.
+
+- New credentials are off, and allow `GET` only, until you change that.
+- Every agent that runs code can use an enabled credential, so prefer a
+  read-only key.
+- It needs the server settings in this repo's `docker-compose.yml`
+  (`[egress] mode = "dns+nft"`). A bare `docker run` server doesn't have them.
+- While a credential is enabled, HTTPS from the sandbox is decrypted by the
+  egress container beside it, so tools that pin certificates won't connect.
+
+## Upgrading from OpenSandbox 0.x
+
+Pull and recreate the containers so the client and server match:
+
+```bash
+docker compose pull opensandbox-server
+docker compose up -d --build
+```
+
+The first sandbox after that is slower while Docker downloads the new images.
 
 ---
 

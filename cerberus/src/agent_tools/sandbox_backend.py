@@ -10,8 +10,11 @@ Design constraints:
   permitted.  The list is intentionally conservative — operators extend it via
   the SANDBOX_EGRESS_ALLOWLIST env var.
 - The server URL is internal-only (localhost / compose network).
-- When the sandbox server is unavailable, SandboxUnavailableError is raised so
-  the caller can decide whether to fail hard or fall back.
+- Fails closed: when the server is unreachable, the network policy can't be
+  built or a credential can't be attached, SandboxUnavailableError is raised and
+  nothing runs. Callers must never fall back to the host.
+- Credentials an admin enabled (sandbox_credentials.py) are written to the
+  egress sidecar's Credential Vault, never into the sandbox itself.
 
 Environment variables read at import time:
   SANDBOX_URL      — base URL of the opensandbox server
@@ -33,7 +36,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from typing import AsyncIterator, List, Optional
+from typing import AsyncIterator, Iterable, List, Optional
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
@@ -156,19 +159,23 @@ def _build_connection_config():
     )
 
 
-def _build_network_policy():
+def _build_network_policy(extra_hosts: Iterable[str] = ()):
     """
-    Return a deny-by-default NetworkPolicy that allows only EGRESS_ALLOWLIST hosts.
+    Return a deny-by-default NetworkPolicy that allows only EGRESS_ALLOWLIST hosts
+    plus ``extra_hosts`` (the hosts enabled credentials are bound to).
     An empty allowlist produces a completely isolated policy.
     """
     try:
         from opensandbox.models.sandboxes import NetworkPolicy, NetworkRule
-    except ImportError:
-        return None
+    except ImportError as exc:
+        # Without a policy the server would start the sandbox with open egress.
+        raise SandboxUnavailableError(
+            "opensandbox network policy models are not available"
+        ) from exc
 
     rules = [
         NetworkRule(action="allow", target=host)
-        for host in EGRESS_ALLOWLIST
+        for host in dict.fromkeys([*EGRESS_ALLOWLIST, *extra_hosts])
     ]
     return NetworkPolicy(defaultAction="deny", egress=rules)
 
@@ -178,6 +185,7 @@ async def open_sandbox(
     *,
     image: Optional[str] = None,
     env: Optional[dict] = None,
+    vault=None,
 ) -> AsyncIterator:
     """
     Async context manager that creates a sandbox, yields it, and tears it down.
@@ -199,9 +207,23 @@ async def open_sandbox(
         ) from exc
 
     config = _build_connection_config()
-    policy = _build_network_policy()
+    if vault is None:
+        vault = _load_vault()
+    policy = _build_network_policy(vault.hosts)
     _image = image or SANDBOX_IMAGE
     _timeout = timedelta(seconds=SANDBOX_TIMEOUT_S)
+
+    # Only passed when needed, so sandboxes without credentials don't get their
+    # HTTPS traffic decrypted by the sidecar.
+    vault_args = {}
+    if vault:
+        try:
+            from opensandbox.models.sandboxes import CredentialProxyConfig
+        except ImportError as exc:
+            raise SandboxUnavailableError(
+                "sandbox credentials need opensandbox 1.1 or newer"
+            ) from exc
+        vault_args["credential_proxy"] = CredentialProxyConfig(enabled=True)
 
     logger.debug(
         "sandbox: creating sandbox image=%s timeout=%ss egress=%s",
@@ -213,8 +235,9 @@ async def open_sandbox(
             _image,
             connection_config=config,
             timeout=_timeout,
-            env=env or {},
+            env={**vault.env, **(env or {})},
             network_policy=policy,
+            **vault_args,
         )
     except SandboxException as exc:
         raise SandboxUnavailableError(
@@ -228,16 +251,58 @@ async def open_sandbox(
             "Settings → Sandbox (SANDBOX_URL)."
         ) from exc
 
-    try:
-        async with sandbox:
-            yield sandbox
-    finally:
-        # kill() terminates the remote container immediately; close() closes the
-        # local HTTP session.  Both are best-effort on teardown.
+    # Leaving `async with sandbox` closes the SDK's HTTP client, so the remote
+    # container has to be killed before that or the call can't be sent.
+    async with sandbox:
         try:
-            await sandbox.kill()
-        except Exception:
-            pass
+            if vault:
+                await _attach_vault(sandbox, vault)
+            yield sandbox
+        finally:
+            try:
+                await sandbox.kill()
+            except Exception as exc:
+                logger.warning(
+                    "sandbox: kill failed, the server will expire it in %ss: %s",
+                    SANDBOX_TIMEOUT_S, exc,
+                )
+
+
+def _load_vault():
+    """Enabled credentials as a VaultPayload, or fail closed."""
+    from src.agent_tools.sandbox_credentials import (
+        SandboxCredentialError, build_vault_payload,
+    )
+    try:
+        return build_vault_payload()
+    except SandboxCredentialError as exc:
+        raise SandboxUnavailableError(f"sandbox credentials: {exc}") from exc
+
+
+async def _attach_vault(sandbox, vault) -> None:
+    """Write the credentials to the egress sidecar before any code runs."""
+    try:
+        await sandbox.credential_vault.create(
+            credentials=vault.credentials, bindings=vault.bindings,
+        )
+    except Exception as exc:
+        # Name the error type only: a validation error can quote its input.
+        raise SandboxUnavailableError(
+            "sandbox: the server could not attach the stored credentials "
+            f"({type(exc).__name__}). It needs OpenSandbox 1.1 or newer with "
+            '[egress] mode = "dns+nft".'
+        ) from None
+
+
+def _join_output(chunks: List[str]) -> str:
+    """Join output events. Newer servers keep each line's own ending, older
+    ones strip it, so add a newline only where one is missing."""
+    out: List[str] = []
+    for chunk in chunks:
+        if out and out[-1] and not out[-1].endswith(("\n", "\r")):
+            out.append("\n")
+        out.append(chunk)
+    return "".join(out).replace("\r\n", "\n")
 
 
 async def run_in_sandbox(
@@ -259,6 +324,7 @@ async def run_in_sandbox(
     stderr_lines: list[str] = []
 
     try:
+        from opensandbox.exceptions import SandboxException
         from opensandbox.models.execd import ExecutionHandlers
     except ImportError as exc:
         raise SandboxUnavailableError("opensandbox not installed") from exc
@@ -274,24 +340,33 @@ async def run_in_sandbox(
         on_stderr=_on_stderr,
     )
 
+    from src.agent_tools.sandbox_credentials import redact
+    vault = _load_vault()
+
     timed_out = False
     exit_code = 0
 
-    async with open_sandbox(image=image, env=env) as sbx:
+    async with open_sandbox(image=image, env=env, vault=vault) as sbx:
         try:
             result = await asyncio.wait_for(
                 sbx.commands.run(command, handlers=handlers),
                 timeout=timeout,
             )
-            # SDK may expose exit_code on the result object
-            exit_code = getattr(result, "exit_code", 0) or 0
+            # No exit code means the run never reported a clean finish.
+            exit_code = result.exit_code
+            if exit_code is None:
+                exit_code = 1
         except asyncio.TimeoutError:
             timed_out = True
             exit_code = 124
+        except SandboxException as exc:
+            raise SandboxUnavailableError(
+                f"sandbox: lost the sandbox while the command ran — {exc}"
+            ) from exc
 
     return {
-        "stdout": "\n".join(stdout_lines),
-        "stderr": "\n".join(stderr_lines),
+        "stdout": redact(_join_output(stdout_lines), vault.secrets),
+        "stderr": redact(_join_output(stderr_lines), vault.secrets),
         "exit_code": exit_code,
         "timed_out": timed_out,
     }
@@ -304,77 +379,13 @@ async def run_python_in_sandbox(
     timeout: float = float(SANDBOX_TIMEOUT_S),
 ) -> dict:
     """
-    Execute Python code inside an isolated sandbox using the CodeInterpreter
-    high-level API when available, falling back to `python3 -c '<code>'` inside
-    a fresh sandbox.
+    Execute Python code inside a fresh sandbox with `python3 -c`.
 
     Returns a dict with keys: stdout, stderr, exit_code, timed_out.
     """
-    import asyncio
     import shlex
 
-    # Try CodeInterpreter first (higher-level, more robust for notebooks/REPL)
-    try:
-        from opensandbox.code_interpreter import CodeInterpreter  # type: ignore
-        return await _run_via_code_interpreter(code, env=env, timeout=timeout)
-    except (ImportError, AttributeError):
-        pass
-
-    # Fall back: write the code to a temp file and exec with python3
-    safe_code = code.replace("\\", "\\\\").replace("'", "\\'")
-    command = f"python3 -c '{safe_code}'"
-    return await run_in_sandbox(command, image=SANDBOX_IMAGE, env=env, timeout=timeout)
-
-
-async def _run_via_code_interpreter(
-    code: str,
-    *,
-    env: Optional[dict] = None,
-    timeout: float = float(SANDBOX_TIMEOUT_S),
-) -> dict:
-    """Execute Python code via the CodeInterpreter SDK class."""
-    import asyncio
-
-    try:
-        from opensandbox.code_interpreter import CodeInterpreter  # type: ignore
-        from opensandbox.config import ConnectionConfig
-    except ImportError as exc:
-        raise SandboxUnavailableError("CodeInterpreter not available") from exc
-
-    config = _build_connection_config()
-    stdout_lines: list[str] = []
-    stderr_lines: list[str] = []
-    timed_out = False
-    exit_code = 0
-
-    try:
-        async with CodeInterpreter.create(connection_config=config) as ci:
-            try:
-                result = await asyncio.wait_for(
-                    ci.notebook.exec_cell(code),
-                    timeout=timeout,
-                )
-                # Collect stdout/stderr from cell outputs
-                for out in getattr(result, "results", []):
-                    text = getattr(out, "text", None) or getattr(out, "stdout", None)
-                    if text:
-                        stdout_lines.append(str(text))
-                for err in getattr(result, "logs", []):
-                    text = getattr(err, "stderr", None) or getattr(err, "text", None)
-                    if text:
-                        stderr_lines.append(str(text))
-                exit_code = getattr(result, "exit_code", 0) or 0
-            except asyncio.TimeoutError:
-                timed_out = True
-                exit_code = 124
-    except Exception as exc:
-        raise SandboxUnavailableError(
-            f"CodeInterpreter error: {exc}"
-        ) from exc
-
-    return {
-        "stdout": "\n".join(stdout_lines),
-        "stderr": "\n".join(stderr_lines),
-        "exit_code": exit_code,
-        "timed_out": timed_out,
-    }
+    return await run_in_sandbox(
+        f"python3 -c {shlex.quote(code)}",
+        image=SANDBOX_IMAGE, env=env, timeout=timeout,
+    )

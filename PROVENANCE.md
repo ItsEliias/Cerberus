@@ -60,7 +60,12 @@ submodule pointers were later moved forward; these are the commits that
 |------|---------------|-------------|
 | `vendor/odysseus/` | `934d23c0be29c9721385f34565c0ae2cbd60da04` | 2026-09-05 |
 | `vendor/hermes-agent/` | `45a6101f36576367359c171cd5820ee76a3d047b` | 2026-09-10 |
-| `vendor/OpenSandbox/` | `eed301cca02b261256b2c5e5a23bb1a570c90160` | 2026-09-10 |
+| `vendor/OpenSandbox/` | `0ffc3cf1b75b88027dd208582366944e7bb0dd2d` (`release-1.3.1`) | 2026-12-14 |
+
+The OpenSandbox pin is the release Cerberus runs: the `opensandbox` package in
+`cerberus/requirements.in` and the server, execd and egress image tags in
+`cerberus/docker-compose*.yml` are the same version. No NOTICE file is present
+at this commit either.
 
 ---
 
