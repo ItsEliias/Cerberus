@@ -541,6 +541,8 @@ class SessionManager:
                 # the ghost had no rows) together with the session delete.
                 db.commit()
                 logger.info(f"Deleted session {session_id}")
+                from src.agent_journal import forget_session
+                forget_session(session_id)
                 return True
             return False
 

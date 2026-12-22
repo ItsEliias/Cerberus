@@ -273,6 +273,8 @@ export function buildObservabilityTab() {
     </div>
   </div>
 
+  <div id="cc-action-log-section"></div>
+
   <div class="cc-obs-spark-section cc-diag-section">
     <div class="cc-section-label">SYSTEM DIAGNOSTICS</div>
     <div id="cc-diag-services" class="cc-diag-services">
@@ -564,6 +566,9 @@ function _scheduleDiagRefresh(container) {
 
 export async function loadObservability(container) {
   _ensureDiagStyles();
+  import('./action-log.js')
+    .then((m) => m.loadActionLog(container))
+    .catch(() => { /* the rest of the tab doesn't depend on it */ });
   // Fire all three usage fetches AND the diagnostics fetch concurrently;
   // settle independently so one backend wobble doesn't blank the whole tab.
   const [usage, agents, activity] = await Promise.allSettled([

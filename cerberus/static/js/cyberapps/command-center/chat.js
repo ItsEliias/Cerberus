@@ -7,6 +7,8 @@
  */
 
 import { notifyCCComplete, requestNotifyPermission } from './cc-notify.js';
+import { buildApprovalCard, decideApproval, loadApprovals } from './approval-card.js';
+import { showInterruptedRun } from '../../interruptedRun.js';
 
 function _esc(s) {
   const d = document.createElement('div');
@@ -65,10 +67,10 @@ async function _loadThread(agentId, messagesEl) {
   try {
     const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/thread`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { messages = [], context_window = 20 } = await res.json();
+    const { thread_id = '', messages = [], context_window = 20 } = await res.json();
     if (!messages.length) {
       messagesEl.innerHTML = '<div class="cc-empty">No messages yet — start the conversation.</div>';
-      return;
+      return thread_id;
     }
     const trimmed = Math.max(0, messages.length - context_window);
     const bubbles = messages.map(m => _msgBubble(m.role, m.content, m.timestamp));
@@ -77,9 +79,32 @@ async function _loadThread(agentId, messagesEl) {
     }
     messagesEl.innerHTML = bubbles.join('');
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return thread_id;
   } catch (e) {
     messagesEl.innerHTML = `<div class="cc-empty">Could not load thread — ${_esc(e.message)}</div>`;
   }
+}
+
+/** Show what this agent is waiting for a yes on, at the end of the thread. */
+async function _showApprovals(agentId, messagesEl) {
+  const items = await loadApprovals(agentId).catch(() => []);
+  // Oldest first, which is the order the agent asked in.
+  for (const item of items.reverse()) {
+    const known = [...messagesEl.querySelectorAll('.cc-gw-approval-card')];
+    if (known.some(c => c.dataset.id === item.request_id)) continue;
+    messagesEl.insertAdjacentHTML('beforeend', buildApprovalCard(item));
+  }
+  if (items.length) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function _onApprovalClick(e) {
+  const btn = e.target.closest?.('.cc-gw-approval-card button[data-action]');
+  if (!btn) return;
+  const card = btn.closest('.cc-gw-approval-card');
+  if (!await decideApproval(card, btn.dataset.action)) return;
+  card.querySelector('.cc-gw-approval-actions')?.remove();
+  card.insertAdjacentHTML('beforeend',
+    '<div class="cc-approval-effect">Send a message when you want the agent to carry on.</div>');
 }
 
 // ---------------------------------------------------------------------------
@@ -113,6 +138,7 @@ async function _streamSSE(body, contentEl) {
   const decoder = new TextDecoder();
   let buffer = '';
   let eventType = 'message';
+  let needsApproval = false;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -123,7 +149,7 @@ async function _streamSSE(body, contentEl) {
       if (line.startsWith('event:')) { eventType = line.slice(6).trim(); continue; }
       if (!line.startsWith('data:')) { eventType = 'message'; continue; }
       const raw = line.slice(5).trim();
-      if (raw === '[DONE]') return;
+      if (raw === '[DONE]') return needsApproval;
       if (eventType === 'error') {
         try {
           const obj = JSON.parse(raw);
@@ -136,11 +162,13 @@ async function _streamSSE(body, contentEl) {
       try {
         const obj = JSON.parse(raw);
         if (obj.type === 'usage') continue;
+        if (obj.type === 'tool_approval_request') { needsApproval = true; continue; }
         contentEl.textContent += obj.delta || obj.text || obj.content || '';
       } catch (_) { contentEl.textContent += raw; }
       eventType = 'message';
     }
   }
+  return needsApproval;
 }
 
 async function _sendMessage(agentId, input, messagesEl, sendBtn, ttsVoice = '', speakFn = null, agentName = '') {
@@ -171,11 +199,12 @@ async function _sendMessage(agentId, input, messagesEl, sendBtn, ttsVoice = '', 
       body: JSON.stringify({ message: text }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    await _streamSSE(res.body, contentEl);
+    const needsApproval = await _streamSSE(res.body, contentEl);
     contentEl.classList.remove('cc-chat-streaming');
+    if (needsApproval) await _showApprovals(agentId, messagesEl);
     notifyCCComplete({
       title: '[C]ERBERUS',
-      body:  `${agentName || 'Agent'} replied`,
+      body:  `${agentName || 'Agent'} ${needsApproval ? 'needs your approval' : 'replied'}`,
       tag:   `cc-agent-${agentId}`,
     });
   } catch (e) {
@@ -388,6 +417,13 @@ export async function openAgentChat(container, agentId, agentName, agentAvatar, 
     }
   });
 
-  await _loadThread(agentId, messagesEl);
+  messagesEl?.addEventListener('click', _onApprovalClick);
+
+  const threadId = await _loadThread(agentId, messagesEl);
+  await _showApprovals(agentId, messagesEl);
+  await showInterruptedRun(messagesEl, threadId, (message) => {
+    input.value = message;
+    sendBtn.click();
+  });
   input?.focus();
 }

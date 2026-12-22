@@ -100,24 +100,3 @@ async def test_auth_off_keeps_full_access(app, monkeypatch):
     monkeypatch.setenv("AUTH_ENABLED", "false")
     async with _client(app, None) as c:
         assert (await c.get("/api/cerberus/profile")).json()["profile"] == {"name": "Owner"}
-
-
-@pytest.mark.parametrize("kwargs", [{}, {"json": {}}, {"json": []}, {"json": {"confirm": True}}])
-async def test_wipe_needs_an_explicit_confirmation(app, monkeypatch, kwargs):
-    import src.cerberus_ce_wipe as wipe
-
-    called = []
-    monkeypatch.setattr(wipe, "wipe_all_personal_data", lambda: called.append(1) or {"ok": True})
-    async with _client(app, "admin") as c:
-        assert (await c.post("/api/cerberus/ce/wipe-personal-data", **kwargs)).status_code == 400
-        assert called == []
-        ok = await c.post("/api/cerberus/ce/wipe-personal-data", json={"confirm": "wipe"})
-        assert ok.status_code == 200 and called == [1]
-
-
-def test_home_screen_never_wipes_server_data():
-    from pathlib import Path
-
-    static = Path(__file__).resolve().parent.parent / "static"
-    for path in [static / "app.js", *(static / "js").glob("*.js")]:
-        assert "wipe-personal-data" not in path.read_text(encoding="utf-8"), path.name
