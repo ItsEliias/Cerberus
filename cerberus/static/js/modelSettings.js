@@ -91,7 +91,7 @@ async function _request(epId, body) {
 function _addToRow(row, epId, state) {
   const model = row.querySelector('[data-ep-model-id]').dataset.epModelId;
   const note = document.createElement('span');
-  note.style.cssText = 'margin-left:auto;font-size:10px;opacity:0.6;';
+  note.style.cssText = 'margin-left:auto;font-size:10px;color:var(--fg-secondary);';
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'admin-btn-sm';
