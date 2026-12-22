@@ -699,6 +699,21 @@ def _supports_thinking(model: str) -> bool:
     m = model.lower()
     return any(p in m for p in _THINKING_MODEL_PATTERNS)
 
+# Claude Opus 4.7 and every Claude 5 model return HTTP 400 when temperature is
+# sent at all, so those requests leave it out.
+_CLAUDE_VERSION = re.compile(
+    r"(?<![a-z])(opus|sonnet|haiku|fable|mythos)[-_](\d{1,2})(?!\d)(?:[-_.](\d{1,2})(?!\d))?"
+)
+
+
+def _anthropic_rejects_temperature(model: str) -> bool:
+    match = _CLAUDE_VERSION.search(str(model or "").lower())
+    if not match:
+        return False
+    family, major, minor = match[1], int(match[2]), int(match[3] or 0)
+    return major >= 5 or (family == "opus" and (major, minor) >= (4, 7))
+
+
 def _convert_openai_content_to_anthropic(content):
     """Convert OpenAI multimodal content blocks to Anthropic format.
 
@@ -740,21 +755,6 @@ def _convert_openai_content_to_anthropic(content):
         else:
             converted.append(block)
     return converted
-
-
-# Claude Opus 4.7 and every Claude 5 model return HTTP 400 when temperature is
-# sent at all, so those requests leave it out.
-_CLAUDE_VERSION = re.compile(
-    r"(?<![a-z])(opus|sonnet|haiku|fable|mythos)[-_](\d{1,2})(?!\d)(?:[-_.](\d{1,2})(?!\d))?"
-)
-
-
-def _anthropic_rejects_temperature(model: str) -> bool:
-    match = _CLAUDE_VERSION.search(str(model or "").lower())
-    if not match:
-        return False
-    family, major, minor = match[1], int(match[2]), int(match[3] or 0)
-    return major >= 5 or (family == "opus" and (major, minor) >= (4, 7))
 
 
 def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=False, tools=None):
