@@ -34,6 +34,7 @@ from fastapi import APIRouter, Query, UploadFile, File, BackgroundTasks, HTTPExc
 from fastapi.responses import FileResponse
 from src.constants import DATA_DIR
 
+from src.imap_delete import delete_uids, move_uids
 from src.llm_core import llm_call_async
 from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTES
 
@@ -305,33 +306,20 @@ def _resolve_send_config(account_id: str | None = None, owner: str = "") -> dict
 
 
 def _store_email_flag(conn, uid: str, flag: str, add: bool = True) -> bool:
+    # No fallback to store(): it takes a sequence number, so a stale UID would
+    # flag an unrelated message.
+    if not _uid_exists(conn, uid):
+        return False
     op = "+FLAGS" if add else "-FLAGS"
-    if _uid_exists(conn, uid):
-        status, _ = conn.uid("STORE", _uid_bytes(uid), op, flag)
-    else:
-        status, _ = conn.store(_uid_bytes(uid), op, flag)
+    status, _ = conn.uid("STORE", _uid_bytes(uid), op, flag)
     return status == "OK"
 
 
 def _move_email_message(conn, uid: str, dest: str, role: str = "") -> bool:
     dest = _resolve_mail_folder(conn, dest, role or _folder_role_from_name(dest))
-    if _uid_exists(conn, uid):
-        status, _ = conn.uid("MOVE", _uid_bytes(uid), _q(dest))
-        if status == "OK":
-            return True
-        status, _ = conn.uid("COPY", _uid_bytes(uid), _q(dest))
-        if status != "OK":
-            return False
-        status, _ = conn.uid("STORE", _uid_bytes(uid), "+FLAGS", "\\Deleted")
-    else:
-        status, _ = conn.copy(_uid_bytes(uid), _q(dest))
-        if status != "OK":
-            return False
-        status, _ = conn.store(_uid_bytes(uid), "+FLAGS", "\\Deleted")
-    if status == "OK":
-        conn.expunge()
-        return True
-    return False
+    if not _uid_exists(conn, uid):
+        return False
+    return move_uids(conn, [uid], _q(dest))
 
 
 def _apply_cerberus_headers(msg, kind: str | None = None, ref_id: str | None = None):
@@ -1758,9 +1746,10 @@ def setup_email_routes():
         try:
             with _imap(account_id, owner=owner) as conn:
                 conn.select(_q(folder))
-                if not _store_email_flag(conn, uid, "\\Deleted", add=True):
+                if not _uid_exists(conn, uid):
                     return {"success": False, "error": "Email not found"}
-                conn.expunge()
+                if not delete_uids(conn, [uid]):
+                    return {"success": False, "error": "The mail server refused to delete this email"}
             _invalidate_list_cache(account_id, folder)
             return {"success": True}
         except Exception as e:
@@ -1823,17 +1812,17 @@ def setup_email_routes():
                             uids.update(_search_uids(conn, f'(FROM {addr_q} SUBJECT {_search_quote("Reminder:")})'))
                         if not uids:
                             continue
-                        for uid in sorted(uids, key=lambda b: int(b)):
-                            if permanent:
-                                conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                            else:
-                                copy_st, _ = conn.uid("COPY", uid, _q("Trash"))
-                                if copy_st == "OK":
-                                    conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                                else:
-                                    conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                            deleted += 1
-                        conn.expunge()
+                        ordered = sorted(uids, key=lambda b: int(b))
+                        if permanent:
+                            done = delete_uids(conn, ordered)
+                        else:
+                            # Never drop a message that could not be put in Trash.
+                            trash = _resolve_mail_folder(conn, "Trash", "trash")
+                            done = move_uids(conn, ordered, _q(trash))
+                        if done:
+                            deleted += len(ordered)
+                        else:
+                            logger.warning(f"Reminder cleanup in {folder_name!r} was refused by the mail server")
                     except Exception as e:
                         logger.warning(f"Skipped reminder cleanup in {folder_name!r}: {e}")
             _invalidate_list_cache(account_id)

@@ -35,6 +35,7 @@ server = Server("email")
 EMAIL_SOCKET_TIMEOUT = float(os.environ.get("EMAIL_SOCKET_TIMEOUT", "20"))
 from src.constants import DATA_DIR as _DATA_DIR, APP_DB, EMAIL_CACHE_DB, SETTINGS_FILE as _SETTINGS_FILE, MAIL_ATTACHMENTS_DIR
 from src.email_mcp_args import OWNER_ARG, SINGLE_USER_ARG
+from src.imap_delete import delete_uids, move_uids
 from src.mail_attachment_paths import attachment_scope_dir
 DATA_DIR = Path(_DATA_DIR)
 
@@ -1399,9 +1400,10 @@ def _set_flag(uid, folder, flag, add=True, account=None):
     conn.select(_q(folder))
     op = "+FLAGS" if add else "-FLAGS"
     try:
-        status, data = conn.uid("STORE", _b(uid), op, flag)
         if add and flag == "\\Deleted":
-            conn.expunge()
+            _, existing = conn.uid("FETCH", _b(uid), "(UID)")
+            return bool(_uid_fetch_rows(existing)) and delete_uids(conn, [uid])
+        status, data = conn.uid("STORE", _b(uid), op, flag)
         return status == "OK" and bool(data and data[0])
     except Exception:
         return False
@@ -1428,9 +1430,9 @@ def _bulk_set_flag(uids, folder, flag, add=True, account=None):
         touched = _uid_fetch_rows(data)
         if status != "OK" or not touched:
             return 0
-        status, data = conn.uid("STORE", _b(msg_set), op, flag)
         if add and flag == "\\Deleted":
-            conn.expunge()
+            return len(touched) if delete_uids(conn, uids) else 0
+        status, data = conn.uid("STORE", _b(msg_set), op, flag)
         if status != "OK":
             return 0
     finally:
@@ -1455,18 +1457,8 @@ def _bulk_move(uids, source_folder, dest_folder, account=None, role: str = ""):
         existing = _uid_fetch_rows(data)
         if not existing:
             return 0
-        moved = len(existing)
-        dest_arg = _q(dest_folder)
-        status, _ = conn.uid("MOVE", _b(msg_set), dest_arg)
-        if status != "OK":
-            # Fallback: UID copy + flag-delete + expunge
-            status, _ = conn.uid("COPY", _b(msg_set), dest_arg)
-            if status != "OK":
-                return 0
-            status, _ = conn.uid("STORE", _b(msg_set), "+FLAGS", "\\Deleted")
-            if status != "OK":
-                return 0
-            conn.expunge()
+        if move_uids(conn, uids, _q(dest_folder)):
+            moved = len(existing)
     finally:
         conn.logout()
     return moved
@@ -1499,19 +1491,7 @@ def _move_message(uid, source_folder, dest_folder, account=None, role: str = "")
         existing = _uid_fetch_rows(data)
         if status != "OK" or not existing:
             return False
-        dest_arg = _q(dest_folder)
-        status, _ = conn.uid("MOVE", _b(uid), dest_arg)
-        if status == "OK":
-            return True
-        # Fallback: UID copy + delete
-        status, _ = conn.uid("COPY", _b(uid), dest_arg)
-        if status != "OK":
-            return False
-        status, _ = conn.uid("STORE", _b(uid), "+FLAGS", "\\Deleted")
-        if status != "OK":
-            return False
-        conn.expunge()
-        ok = True
+        ok = move_uids(conn, [uid], _q(dest_folder))
     finally:
         conn.logout()
     return ok

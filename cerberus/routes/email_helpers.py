@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 from src.auth_helpers import _auth_disabled, get_current_user, is_direct_loopback
+from src.imap_delete import move_uids
 from src.secret_storage import decrypt as _decrypt
 
 logger = logging.getLogger(__name__)
@@ -1075,13 +1076,12 @@ def _imap_move(uid, dest, src="INBOX", account_id: str | None = None, owner: str
     c = None
     try:
         c = _imap_connect(account_id, owner=owner)
-        c.select(_q(src))
-        status, _ = c.copy(uid, _q(dest))
-        if status != "OK":
+        st_sel, _ = c.select(_q(src))
+        if st_sel != "OK":
             return False
-        c.store(uid, "+FLAGS", "\\Deleted")
-        c.expunge()
-        return True
+        # Callers pass a UID. copy()/store() take sequence numbers and would
+        # move and delete some other message.
+        return move_uids(c, [uid], _q(dest))
     except Exception as e:
         logger.warning(f"IMAP move {uid} → {dest} failed: {e}")
         return False
