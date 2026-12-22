@@ -86,7 +86,6 @@ def create_default_admin():
 
     try:
         import bcrypt
-        import json
 
         # Priority: env vars > interactive prompt > random password
         username = os.getenv("CERBERUS_ADMIN_USER", "").strip().lower()
@@ -117,8 +116,8 @@ def create_default_admin():
                 }
             }
         }
-        with open(auth_path, "w", encoding="utf-8") as f:
-            json.dump(auth_data, f, indent=2)
+        from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+        atomic_write_json(auth_path, auth_data, indent=2, mode=SECRET_FILE_MODE)
 
         if sys.stdin.isatty() and not os.getenv("CERBERUS_ADMIN_PASSWORD"):
             print(f"  [ok] Admin account created ({username})")

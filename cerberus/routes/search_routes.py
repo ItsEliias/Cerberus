@@ -17,6 +17,7 @@ from services.search import get_search_config, comprehensive_web_search, PROVIDE
 from services.search.core import _call_provider
 from services.search.providers import _get_provider_key, _get_search_instance
 from src.auth_helpers import get_current_user, require_user
+from src.log_safety import redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ def setup_search_routes(config) -> APIRouter:
             return {"context": context, "sources": sources}
         except Exception as e:
             logger.error(f"Standalone web search failed: {e}")
-            return {"context": "", "sources": [], "error": str(e)}
+            return {"context": "", "sources": [], "error": redact_secrets(e)}
 
     @router.get("/api/search/providers")
     async def list_search_providers():
@@ -180,7 +181,7 @@ def setup_search_routes(config) -> APIRouter:
         except Exception as e:
             elapsed = round(time.time() - t0, 2)
             logger.error(f"Search provider {provider} failed: {e}")
-            return {"results": [], "provider": provider, "time": elapsed, "error": str(e)}
+            return {"results": [], "provider": provider, "time": elapsed, "error": redact_secrets(e)}
 
     # ── Search history ─────────────────────────────────────────────────────
 

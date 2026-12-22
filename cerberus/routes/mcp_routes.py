@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, HTMLResponse
 import logging
 import httpx
 
+from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
 from core.database import McpServer, SessionLocal
 from core.middleware import is_internal_tool_request, require_admin
 from src.constants import DATA_DIR, MCP_OAUTH_DIR
@@ -19,6 +20,12 @@ from src.mcp_manager import McpManager
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/mcp", tags=["mcp"])
+
+
+def _mask_env(env) -> dict:
+    """Names of a server's environment variables. The values are usually API
+    keys, and nothing in the UI needs them back."""
+    return {k: ("***" if v else "") for k, v in env.items()} if isinstance(env, dict) else {}
 
 
 def _mcp_oauth_base_dir() -> Path:
@@ -140,7 +147,8 @@ def setup_mcp_routes(mcp_manager: McpManager):
                     "transport": srv.transport,
                     "command": srv.command,
                     "args": json.loads(srv.args) if srv.args else [],
-                    "env": json.loads(srv.env) if srv.env else {},
+                    # Names only: the values are usually API keys.
+                    "env": _mask_env(json.loads(srv.env) if srv.env else {}),
                     "url": srv.url,
                     "is_enabled": srv.is_enabled,
                     "status": status.get("status", "disconnected"),
@@ -209,7 +217,6 @@ def setup_mcp_routes(mcp_manager: McpManager):
         _apply_mcp_oauth_env(parsed_env, parsed_oauth_config)
 
         # Write OAuth credentials file if provided (for Google MCP servers)
-        logger.info(f"MCP add_server: oauth_file={oauth_file!r}")
         if oauth_file:
             try:
                 oauth_data = json.loads(oauth_file)
@@ -222,7 +229,6 @@ def setup_mcp_routes(mcp_manager: McpManager):
                         Path(oauth_dir) / str(oauth_filename),
                         "filename",
                     )
-                    os.makedirs(os.path.dirname(filepath), exist_ok=True)
                     creds = {
                         "installed": {
                             "client_id": client_id,
@@ -232,8 +238,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
                             "token_uri": "https://accounts.google.com/o/oauth2/token",
                         }
                     }
-                    with open(filepath, "w", encoding="utf-8") as f:
-                        json.dump(creds, f, indent=2)
+                    atomic_write_json(filepath, creds, indent=2, mode=SECRET_FILE_MODE)
                     logger.info(f"Wrote OAuth credentials to {filepath}")
                     parsed_env.pop("GOOGLE_CLIENT_ID", None)
                     parsed_env.pop("GOOGLE_CLIENT_SECRET", None)
@@ -578,9 +583,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
             logger.info(f"OAuth tokens received for server {server_id}")
 
             # Save tokens to the file the MCP package expects
-            os.makedirs(os.path.dirname(token_file), exist_ok=True)
-            with open(token_file, "w", encoding="utf-8") as f:
-                json.dump(tokens, f, indent=2)
+            atomic_write_json(token_file, tokens, indent=2, mode=SECRET_FILE_MODE)
             logger.info(f"Saved OAuth tokens to {token_file}")
 
             # Attempt to connect the MCP server now

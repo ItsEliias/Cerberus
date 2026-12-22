@@ -18,7 +18,7 @@ import pyotp
 logger = logging.getLogger(__name__)
 
 
-from core.atomic_io import atomic_write_json as _atomic_write_json  # noqa: E402
+from core.atomic_io import SECRET_FILE_MODE, atomic_write_json as _atomic_write_json  # noqa: E402
 
 DEFAULT_PRIVILEGES = {
     "can_use_agent": True,
@@ -233,7 +233,7 @@ class AuthManager:
         try:
             with self._sessions_lock:
                 snapshot = dict(self._sessions)
-            _atomic_write_json(self._sessions_path, snapshot)
+            _atomic_write_json(self._sessions_path, snapshot, mode=SECRET_FILE_MODE)
         except Exception as e:
             logger.error(f"Failed to save sessions: {e}")
 
@@ -298,7 +298,7 @@ class AuthManager:
     def _save(self):
         if self._load_error:
             raise RuntimeError("auth config could not be read; refusing to overwrite it")
-        _atomic_write_json(self.auth_path, self._config, indent=2)
+        _atomic_write_json(self.auth_path, self._config, indent=2, mode=SECRET_FILE_MODE)
 
     @property
     def users(self) -> Dict[str, Any]:

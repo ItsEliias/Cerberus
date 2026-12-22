@@ -209,7 +209,7 @@ def searxng_search_results(query: str, count: int = 10, time_filter: str = None)
             logger.warning(f"Failed to write search cache for {query}: {e}")
 
     if not success:
-        logger.error(f"All search providers failed for query: {query}")
+        logger.error("All search providers failed")
 
     return results
 
@@ -260,7 +260,7 @@ def comprehensive_web_search(
     return_sources: bool = False,
 ):
     """Perform comprehensive web search with content fetching and advanced filtering."""
-    logger.info(f"Starting comprehensive search for: {query}")
+    logger.info("Starting comprehensive search")
     if time_filter:
         logger.info(f"Applying time filter: {time_filter}")
 

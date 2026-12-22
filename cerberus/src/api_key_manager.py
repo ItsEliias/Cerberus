@@ -4,6 +4,10 @@ import logging
 from typing import Dict
 from cryptography.fernet import Fernet, InvalidToken
 
+from core.atomic_io import SECRET_FILE_MODE, atomic_write_json, publish_new_file, set_aside_unreadable_json
+from core.platform_compat import safe_chmod
+from src.secret_storage import SecretStorageError
+
 logger = logging.getLogger(__name__)
 
 class APIKeyManager:
@@ -14,14 +18,21 @@ class APIKeyManager:
         
     def get_or_create_key(self) -> bytes:
         """Get or create encryption key for API keys"""
-        if os.path.exists(self.key_file):
-            with open(self.key_file, 'rb') as f:
-                return f.read()
-        else:
+        if not os.path.exists(self.key_file):
+            if self._load_raw():
+                # The saved keys can still be recovered with the old key file.
+                # A new one would hide that and mix two keys in one store.
+                raise SecretStorageError(
+                    f"The key file {self.key_file} is missing, but {self.api_keys_file} holds API "
+                    "keys encrypted with it. Restore .key from a backup of the data folder, or "
+                    "move api_keys.json away to start over."
+                )
             key = Fernet.generate_key()
-            with open(self.key_file, 'wb') as f:
-                f.write(key)
-            return key
+            if publish_new_file(self.key_file, key):
+                return key
+        safe_chmod(self.key_file, SECRET_FILE_MODE)
+        with open(self.key_file, 'rb') as f:
+            return f.read()
     
     def encrypt_api_key(self, api_key: str) -> str:
         """Encrypt an API key"""
@@ -69,8 +80,8 @@ class APIKeyManager:
         """
         keys = self._load_raw()
         keys[provider] = self.encrypt_api_key(api_key)
-        with open(self.api_keys_file, 'w', encoding="utf-8") as f:
-            json.dump(keys, f)
+        set_aside_unreadable_json(self.api_keys_file, dict)
+        atomic_write_json(self.api_keys_file, keys, mode=SECRET_FILE_MODE)
 
     def load(self) -> Dict[str, str]:
         """Load and decrypt API keys"""
@@ -79,7 +90,12 @@ class APIKeyManager:
         for provider, key in encrypted_keys.items():
             try:
                 decrypted[provider] = self.decrypt_api_key(key)
-            except (InvalidToken, ValueError) as e:
-                logger.warning("Failed to decrypt API key for %s: %s", provider, e)
+            except InvalidToken:
+                logger.error(
+                    "The saved API key for %s doesn't match %s. Restore .key from a backup, or save the key again.",
+                    provider, self.key_file,
+                )
+            except (SecretStorageError, ValueError) as e:
+                logger.error("Failed to decrypt API key for %s: %s", provider, e)
         return decrypted
 

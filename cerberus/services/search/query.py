@@ -120,7 +120,6 @@ def build_enhanced_query(query: str, time_filter: str = None) -> str:
             enhanced_query = f"{enhanced_query} after:{time_map[time_filter]}"
             logger.info(f"Added time filter '{time_filter}' to query")
 
-    logger.info(f"Enhanced query: '{query}' -> '{enhanced_query}'")
     return enhanced_query
 
 

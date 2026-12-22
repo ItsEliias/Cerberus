@@ -252,7 +252,7 @@ class ResearchHandler:
             Formatted research report with expandable section and summary
         """
         logger.info("Starting IterResearch Deep Research")
-        logger.info(f"Query: {query}")
+        logger.info("Query: %d chars", len(query or ""))
         logger.info(f"LLM: {llm_endpoint} / {llm_model}")
         logger.info(f"Max time: {max_time}s")
 

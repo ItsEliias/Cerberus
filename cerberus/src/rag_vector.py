@@ -318,7 +318,7 @@ class VectorRAG:
 
             candidates.sort(key=lambda c: c["similarity"], reverse=True)
             top = dedupe_results(candidates, limit=k)
-            logger.info(f"Hybrid search for '{query[:60]}': {len(top)} results")
+            logger.info(f"Hybrid search: {len(top)} results")
             return top
 
         except Exception as e:
