@@ -403,6 +403,14 @@ def validate_ssh_target(remote: str, ssh_port: str | None = None) -> tuple[str, 
     return remote_value, port_value
 
 
+def validate_tmux_session(name: str) -> str:
+    """Return a tmux session name that is safe inside a command, or raise ValueError."""
+    value = str(name or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+        raise ValueError("Invalid session id")
+    return value
+
+
 def _ssh_exec_argv(
     remote: str,
     ssh_port: str | None,
