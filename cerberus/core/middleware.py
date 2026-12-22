@@ -69,6 +69,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
         # Tool render endpoints are served inside iframes — allow framing by self
         is_tool_render = path.startswith("/api/tools/") and path.endswith("/render")
+        # Interactive MCP panels bring a policy of their own (src/mcp_panels.py)
+        is_mcp_panel = path.startswith("/api/mcp-panels/") and path.endswith("/view")
         # PDF previews are embedded by the in-app document library. Keep the
         # exception route-scoped so normal app pages remain unframeable.
         is_document_pdf_preview = path.startswith("/api/document/") and path.endswith("/render-pdf")
@@ -101,6 +103,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "connect-src 'self'; "
                 "frame-ancestors 'none'"
             )
+        elif is_mcp_panel and response.status_code == 200:
+            pass  # keep the route's own Content-Security-Policy
         elif is_tool_render:
             # Tool iframe content: skip all framing headers — the iframe's
             # sandbox="allow-scripts" attribute provides isolation.
