@@ -11,6 +11,8 @@
  * Exports openVoiceCall(container, agentId, agentName, agentAvatar, accentColor, ttsVoice).
  */
 
+import { isPrivateWakeEnabled, startPrivateWake, stopPrivateWake } from '../../privateWakeWord.js';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -35,6 +37,7 @@ const WAKE_PREF_KEY           = 'cerberus.wake_word_enabled';
 let   _wakeActive             = false;
 let   _wakeRecognition        = null;
 let   _wakeMicTriggerCallback = null;
+let   _wakeStoppedCallback    = null;
 
 function _wakeSupported() {
   return typeof window !== 'undefined'
@@ -52,9 +55,20 @@ function _writeWakePref(on) {
   catch (_) { /* private browsing — silent */ }
 }
 
-function startWakeWordListener(onTrigger) {
-  if (!_wakeSupported()) return false;
+function startWakeWordListener(onTrigger, onStopped) {
   _wakeMicTriggerCallback = onTrigger || _wakeMicTriggerCallback;
+  _wakeStoppedCallback = onStopped || _wakeStoppedCallback;
+  if (isPrivateWakeEnabled()) {
+    // Same switch as the home bar: listen on this computer, never in the cloud.
+    if (_wakeRecognition) stopWakeWordListener();
+    _wakeActive = true;
+    startPrivateWake('command-center', {
+      onWake: () => _wakeMicTriggerCallback?.(),
+      onError: () => { _wakeActive = false; _wakeStoppedCallback?.(); },
+    });
+    return true;
+  }
+  if (!_wakeSupported()) return false;
   if (_wakeRecognition) return true; // already running
   try {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -98,11 +112,19 @@ function startWakeWordListener(onTrigger) {
 
 function stopWakeWordListener() {
   _wakeActive = false;
+  stopPrivateWake('command-center');
   if (_wakeRecognition) {
     try { _wakeRecognition.stop(); } catch (_) {}
     _wakeRecognition = null;
   }
 }
+
+// Private wake was switched on or off while this listener was running.
+window.addEventListener?.('cerberus:private-wake-changed', () => {
+  if (!_wakeActive) return;
+  stopWakeWordListener();
+  if (!startWakeWordListener()) _wakeStoppedCallback?.();
+});
 
 // ---------------------------------------------------------------------------
 // HTML template
@@ -489,7 +511,7 @@ export async function openVoiceCall(container, agentId, agentName, agentAvatar, 
   const wakeBtn   = container.querySelector('#cc-voice-wake-toggle');
   const wakeLabel = container.querySelector('.cc-voice-wake-label');
   if (wakeBtn) {
-    if (!_wakeSupported()) {
+    if (!_wakeSupported() && !isPrivateWakeEnabled()) {
       wakeBtn.hidden = true;
     } else {
       wakeBtn.hidden = false;
@@ -498,10 +520,13 @@ export async function openVoiceCall(container, agentId, agentName, agentAvatar, 
         if (wakeLabel) wakeLabel.textContent = on ? '// WAKE WORD: ON' : '// WAKE WORD: OFF';
       };
       const _onWakeTriggered = () => {
-        try { micBtn?.click(); } catch (_) {}
+        if (!micBtn?.isConnected) return false; // the panel has been closed
+        try { micBtn.click(); } catch (_) {}
+        return true;
       };
+      const _onWakeStopped = () => _applyWakeUi(false);
       if (_readWakePref()) {
-        startWakeWordListener(_onWakeTriggered);
+        startWakeWordListener(_onWakeTriggered, _onWakeStopped);
         _applyWakeUi(true);
       } else {
         _applyWakeUi(false);
@@ -512,7 +537,7 @@ export async function openVoiceCall(container, agentId, agentName, agentAvatar, 
           _writeWakePref(false);
           _applyWakeUi(false);
         } else {
-          const ok = startWakeWordListener(_onWakeTriggered);
+          const ok = startWakeWordListener(_onWakeTriggered, _onWakeStopped);
           if (ok) {
             _writeWakePref(true);
             _applyWakeUi(true);
