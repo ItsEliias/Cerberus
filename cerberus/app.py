@@ -17,6 +17,7 @@ def register_static_mime_types() -> None:
 
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("application/javascript", ".mjs")
+    mimetypes.add_type("application/wasm", ".wasm")
 
 
 register_static_mime_types()
