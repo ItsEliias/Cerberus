@@ -14,22 +14,22 @@
 /* ── Thread header (chat-top-bar) — HUD surface + divider ─────────── */
 
 body.jx2-active .chat-top-bar {
-  background:    var(--jx2-hud-surface) !important;
-  border-bottom: 1px solid var(--jx2-hud-border) !important;
+  background:    var(--jx2-hud-surface);
+  border-bottom: 1px solid var(--jx2-hud-border);
 }
 
 body.jx2-active .chat-meta-overlay {
-  font-family:    var(--jx2-font-mono) !important;
-  font-size:      11px !important;
+  font-family:    var(--jx2-font-mono);
+  font-size:      11px;
   letter-spacing: 0.06em;
   color:          var(--jx2-fg-secondary);
 }
 
 body.jx2-active .chat-meta-overlay #current-meta {
-  font-family:    var(--jx2-font-mono) !important;
-  font-size:      11px !important;
+  font-family:    var(--jx2-font-mono);
+  font-size:      11px;
   letter-spacing: 0.08em;
-  color:          var(--jx2-fg-primary) !important;
+  color:          var(--jx2-fg-primary);
   text-transform: uppercase;
 }
 
@@ -44,8 +44,8 @@ body.jx2-active .chat-meta-count {
 
 /* Session cost — HUD chip when visible */
 body.jx2-active .session-cost-display {
-  font-family:    var(--jx2-font-mono) !important;
-  font-size:      8px !important;
+  font-family:    var(--jx2-font-mono);
+  font-size:      10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color:          var(--jx2-hud-chip-text);
@@ -59,18 +59,18 @@ body.jx2-active .session-cost-display {
 /* Export button — ghost HUD style */
 body.jx2-active .export-dl-btn {
   font-family:   var(--jx2-font-mono);
-  font-size:     9px;
+  font-size:     10px;
   padding:       3px 7px;
-  border:        1px solid var(--jx2-hud-border) !important;
+  border:        1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
-  background:    transparent !important;
-  color:         var(--jx2-fg-muted) !important;
+  background:    transparent;
+  color:         var(--jx2-fg-muted);
   transition:    border-color 150ms, color 150ms;
 }
 
 body.jx2-active .export-dl-btn:hover {
-  border-color: var(--jx2-crimson-600) !important;
-  color:        var(--jx2-fg-secondary) !important;
+  border-color: var(--jx2-crimson-600);
+  color:        var(--jx2-fg-secondary);
 }
 
 /* ── Context strip (jx2-chat-context-strip) ───────────────────────── */
@@ -89,7 +89,7 @@ body.jx2-active .export-dl-btn:hover {
 
 /* Hide when welcome screen is active (no session open) */
 .chat-container.welcome-active #jx2-chat-context-strip {
-  display: none !important;
+  display: none;
 }
 
 body.jx2-active #jx2-chat-context-strip {
@@ -100,7 +100,7 @@ body.jx2-active #jx2-chat-context-strip {
 
 .jx2-ctx-label {
   font-family:    var(--jx2-font-mono);
-  font-size:      8px;
+  font-size:      10px;
   color:          var(--jx2-fg-muted);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -124,55 +124,64 @@ body.jx2-active #jx2-chat-context-strip {
 
 /* USER messages — subtle crimson tint background */
 body.jx2-active .msg-user {
-  background:    color-mix(in srgb, var(--red, #c0392b) 10%, var(--jx2-surface-raised)) !important;
-  border:        1px solid color-mix(in srgb, var(--red, #c0392b) 25%, transparent) !important;
-  border-radius: 3px 3px 0 3px !important;
+  background:    color-mix(in srgb, var(--red) 10%, var(--jx2-surface-raised));
+  border:        1px solid color-mix(in srgb, var(--red) 25%, transparent);
+  border-radius: 3px 3px 0 3px;
 }
 
 /* AI messages — neutral raised surface + thin crimson left-border */
 body.jx2-active .msg-ai {
-  background:    var(--jx2-surface-raised) !important;
-  border:        1px solid rgba(255,255,255,0.04) !important;
-  border-left:   2px solid var(--jx2-crimson-600) !important;
-  border-radius: 3px 3px 3px 0 !important;
+  background:    var(--jx2-surface-raised);
+  border:        1px solid rgba(255,255,255,0.04);
+  border-left:   2px solid var(--jx2-crimson-600);
+  border-radius: 3px 3px 3px 0;
 }
 
 /* Message body — 14px system-ui, calm and readable */
 body.jx2-active .msg .body {
-  font-size:   14px !important;
-  font-family: system-ui, -apple-system, sans-serif !important;
-  line-height: 1.6 !important;
-  color:       var(--jx2-fg-primary) !important;
+  font-size:   14px;
+  font-family: var(--font-body);
+  line-height: 1.6;
+  color:       var(--jx2-fg-primary);
 }
 
 /* Inline code — 12px JetBrains Mono, crimson-200 color */
 body.jx2-active .msg .body code:not(pre > code) {
-  font-family:   var(--jx2-font-mono) !important;
-  font-size:     12px !important;
-  background:    rgba(0,0,0,0.28) !important;
-  color:         var(--jx2-crimson-200) !important;
-  padding:       1px 4px !important;
-  border-radius: 2px !important;
-  border:        none !important;
+  color:         var(--jx2-crimson-200);
+  padding:       1px 4px;
+  border-radius: 2px;
+  border:        none;
+}
+@layer app {
+  body.jx2-active .msg .body code:not(pre > code) {
+    font-size:     12px !important;
+    background:    var(--chat-code-bg) !important;
+  }
 }
 
 /* Code blocks — 12px JetBrains Mono, muted foreground */
 body.jx2-active .msg .body pre {
-  font-family:   var(--jx2-font-mono) !important;
-  font-size:     12px !important;
-  background:    rgba(0,0,0,0.28) !important;
-  border:        1px solid rgba(255,255,255,0.05) !important;
-  border-radius: 3px !important;
-  color:         var(--jx2-fg-secondary) !important;
-  line-height:   1.5 !important;
+  border:        1px solid rgba(255,255,255,0.05);
+  border-radius: 3px;
+  color:         var(--jx2-fg-secondary);
+  line-height:   1.5;
+}
+@layer app {
+  body.jx2-active .msg .body pre {
+    font-size:     12px !important;
+    background:    var(--chat-code-bg) !important;
+  }
 }
 
 body.jx2-active .msg .body pre code {
-  font-family: var(--jx2-font-mono) !important;
-  font-size:   12px !important;
-  background:  transparent !important;
-  color:       inherit !important;
-  padding:     0 !important;
+  color:       inherit;
+  padding:     0;
+}
+@layer app {
+  body.jx2-active .msg .body pre code {
+    font-size:   12px !important;
+    background:  transparent !important;
+  }
 }
 
 /* ── Streaming cursor ────────────────────────────────────────────────── */
@@ -202,70 +211,66 @@ body.jx2-active .msg-ai.streaming .body::after {
 
 /* Chat input bar — HUD dark surface + hairline border */
 body.jx2-active .chat-input-bar {
-  background:    var(--jx2-hud-surface) !important;
-  border:        1px solid var(--jx2-hud-border) !important;
-  border-radius: var(--jx2-radius-md) !important;
+  background:    var(--jx2-hud-surface);
+  border:        1px solid var(--jx2-hud-border);
+  border-radius: var(--jx2-radius-md);
 }
 
 /* Focus-within: brand-red border + soft glow */
 body.jx2-active .chat-input-bar:focus-within {
-  border-color: var(--jx2-crimson-500) !important;
-  box-shadow:   0 0 0 1px color-mix(in srgb, var(--red, #c0392b) 18%, transparent) !important;
+  border-color: var(--jx2-crimson-500);
+  box-shadow:   0 0 0 1px color-mix(in srgb, var(--red) 18%, transparent);
 }
 
 /* Textarea — caret in crimson */
 body.jx2-active .chat-input-bar textarea#message {
-  caret-color: var(--jx2-crimson-400) !important;
+  caret-color: var(--jx2-crimson-400);
 }
 
 /* Composer icon buttons — HUD chip style */
 body.jx2-active .chat-input-bottom .input-icon-btn {
-  border:        1px solid var(--jx2-hud-chip-border) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  background:    var(--jx2-hud-chip-bg) !important;
-  color:         var(--jx2-fg-muted) !important;
-  opacity:       1 !important;
-  transition:    border-color 150ms, color 150ms, background 150ms !important;
+  border:        1px solid var(--jx2-hud-chip-border);
+  border-radius: var(--jx2-radius-sm);
+  background:    var(--jx2-hud-chip-bg);
+  color:         var(--jx2-fg-muted);
+  opacity:       1;
+  transition:    border-color 150ms, color 150ms, background 150ms;
 }
 
 body.jx2-active .chat-input-bottom .input-icon-btn:hover {
-  border-color: var(--jx2-crimson-600) !important;
-  color:        var(--jx2-fg-secondary) !important;
-  background:   color-mix(in srgb, var(--red, #c0392b) 8%, transparent) !important;
+  border-color: var(--jx2-crimson-600);
+  color:        var(--jx2-fg-secondary);
+  background:   color-mix(in srgb, var(--red) 8%, transparent);
 }
 
 body.jx2-active .chat-input-bottom .input-icon-btn.active,
 body.jx2-active .chat-input-bottom .input-icon-btn[data-active="true"] {
-  border-color: var(--jx2-crimson-500) !important;
-  color:        var(--jx2-crimson-200) !important;
-  background:   color-mix(in srgb, var(--red, #c0392b) 14%, transparent) !important;
+  border-color: var(--jx2-crimson-500);
+  color:        var(--jx2-crimson-200);
+  background:   color-mix(in srgb, var(--red) 14%, transparent);
 }
 
 /* Input divider — use hairline token */
-body.jx2-active .input-divider {
-  background: var(--jx2-border-hairline) !important;
-  opacity:    1 !important;
-}
 
 /* Mode toggle (Chat / Agent) — HUD chip container */
 body.jx2-active .mode-toggle {
-  border:        1px solid var(--jx2-hud-chip-border) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  background:    var(--jx2-hud-chip-bg) !important;
+  border:        1px solid var(--jx2-hud-chip-border);
+  border-radius: var(--jx2-radius-sm);
+  background:    var(--jx2-hud-chip-bg);
 }
 
 body.jx2-active .mode-toggle-btn {
-  font-family:    var(--jx2-font-mono) !important;
-  font-size:      9px !important;
-  letter-spacing: 0.08em !important;
-  color:          var(--jx2-fg-muted) !important;
-  border:         none !important;
+  font-family:    var(--jx2-font-mono);
+  font-size:      10px;
+  letter-spacing: 0.08em;
+  color:          var(--jx2-fg-muted);
+  border:         none;
 }
 
 body.jx2-active .mode-toggle-btn.active {
-  background:   color-mix(in srgb, var(--red, #c0392b) 14%, transparent) !important;
-  color:        var(--jx2-crimson-200) !important;
-  border-color: transparent !important;
+  background:   color-mix(in srgb, var(--red) 14%, transparent);
+  color:        var(--jx2-crimson-200);
+  border-color: transparent;
   cursor:       default;
 }
 
@@ -276,6 +281,6 @@ body.jx2-active .mode-toggle-btn.active {
     gap:     4px;
   }
   body.jx2-active .jx2-ctx-label {
-    font-size: 7px;
+    font-size: 10px;
   }
 }

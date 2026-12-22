@@ -13,10 +13,10 @@
 /* ── Globe node labels ────────────────────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-os-node-label {
-  color: var(--jx2-fg-primary) !important;
-  background: var(--jx2-hud-surface) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  font-family: var(--jx2-font-mono) !important;
+  color: var(--jx2-fg-primary);
+  background: var(--jx2-hud-surface);
+  border-color: var(--jx2-border-hairline);
+  font-family: var(--jx2-font-mono);
 }
 
 /* ── Hex node glow — swap blue shimmer for crimson ──────────────── */
@@ -24,30 +24,30 @@ body.jx2-active.cerberus-os .cerberus-os-node-label {
 body.jx2-active.cerberus-os .cerberus-os-node {
   box-shadow:
     0 0 12px rgba(192, 57, 43, 0.22),
-    inset 0 0 10px rgba(192, 57, 43, 0.08) !important;
+    inset 0 0 10px rgba(192, 57, 43, 0.08);
 }
 
 body.jx2-active.cerberus-os .cerberus-os-node-wrap--front .cerberus-os-node,
 body.jx2-active.cerberus-os .cerberus-os-node-wrap:hover .cerberus-os-node {
   box-shadow:
     0 0 18px rgba(192, 57, 43, 0.35),
-    inset 0 0 14px rgba(192, 57, 43, 0.12) !important;
+    inset 0 0 14px rgba(192, 57, 43, 0.12);
 }
 
 /* ── Node hover HUD popup ────────────────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-node-hud {
-  background: var(--jx2-hud-surface) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  border-top-color: var(--jx2-border-glow) !important;
-  backdrop-filter: blur(8px) !important;
+  background: var(--jx2-hud-surface);
+  border-color: var(--jx2-border-hairline);
+  border-top-color: var(--jx2-border-glow);
+  backdrop-filter: blur(8px);
 }
 
 body.jx2-active.cerberus-os .cerberus-node-hud-title {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 9px !important;
-  letter-spacing: 0.14em !important;
-  color: var(--jx2-fg-primary) !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--jx2-fg-primary);
 }
 
 body.jx2-active.cerberus-os .cerberus-node-hud-title::before {
@@ -56,116 +56,122 @@ body.jx2-active.cerberus-os .cerberus-node-hud-title::before {
 }
 
 body.jx2-active.cerberus-os .cerberus-node-hud-desc {
-  color: var(--jx2-fg-secondary) !important;
-  font-family: var(--jx2-font-body) !important;
+  color: var(--jx2-fg-secondary);
+  font-family: var(--jx2-font-body);
 }
 
 /* ── Shell modal glass (OS hub context) ─────────────────────────── */
 
-body.jx2-active.cerberus-os .cerberus-shell-modal,
-body.jx2-active.cerberus-os .cerberus-modal-placed {
-  background: var(--jx2-surface-base) !important;
-  border-color: var(--jx2-hud-border) !important;
-  border-top-color: var(--jx2-border-glow) !important;
+@layer app {
+  body.jx2-active.cerberus-os .cerberus-shell-modal,
+  body.jx2-active.cerberus-os .cerberus-modal-placed {
+    background: var(--jx2-surface-base) !important;
+    border-color: var(--jx2-hud-border) !important;
+    border-top-color: var(--jx2-border-glow) !important;
+  }
 }
 
 body.jx2-active.cerberus-os .cerberus-project-hq-shell {
-  background: var(--jx2-surface-base) !important;
+  background: var(--jx2-surface-base);
 }
 
 /* Settings modal when invoked from the OS hub */
-body.jx2-active.cerberus-os #settings-modal .settings-modal-content {
-  background: var(--jx2-surface-base) !important;
-  border-color: var(--jx2-hud-border) !important;
-  border-top-color: var(--jx2-border-glow) !important;
+@layer app {
+  body.jx2-active.cerberus-os #settings-modal .settings-modal-content {
+    background: var(--jx2-surface-base) !important;
+    border-color: var(--jx2-hud-border) !important;
+    border-top-color: var(--jx2-border-glow) !important;
+  }
 }
 
 /* ── Brain / memory tabs ────────────────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-brain-tabs {
-  border-bottom-color: var(--jx2-border-hairline) !important;
+  border-bottom-color: var(--jx2-border-hairline);
 }
 
 body.jx2-active.cerberus-os .cerberus-brain-tab {
-  color: var(--jx2-fg-muted) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 9px !important;
-  letter-spacing: 0.08em !important;
+  color: var(--jx2-fg-muted);
+  border-color: var(--jx2-border-hairline);
+  font-family: var(--jx2-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }
 
 /* Replace purple active state with crimson */
 body.jx2-active.cerberus-os .cerberus-brain-tab.active {
-  border-color: var(--jx2-crimson-600) !important;
-  background: rgba(192, 57, 43, 0.12) !important;
-  color: var(--jx2-crimson-200) !important;
+  border-color: var(--jx2-crimson-600);
+  background: rgba(192, 57, 43, 0.12);
+  color: var(--jx2-crimson-200);
 }
 
 body.jx2-active.cerberus-os .cerberus-brain-tab:hover:not(.active) {
-  border-color: var(--jx2-hud-hover-border) !important;
-  background: var(--jx2-hud-hover-bg) !important;
-  color: var(--jx2-fg-secondary) !important;
+  border-color: var(--jx2-hud-hover-border);
+  background: var(--jx2-hud-hover-bg);
+  color: var(--jx2-fg-secondary);
 }
 
 /* ── Tools grid ──────────────────────────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-tools-tile {
-  background: var(--jx2-surface-raised) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  color: var(--jx2-fg-secondary) !important;
+  background: var(--jx2-surface-raised);
+  border-color: var(--jx2-border-hairline);
+  color: var(--jx2-fg-secondary);
 }
 
 body.jx2-active.cerberus-os .cerberus-tools-tile:hover {
-  border-color: var(--jx2-crimson-600) !important;
-  background: var(--jx2-hud-hover-bg) !important;
+  border-color: var(--jx2-crimson-600);
+  background: var(--jx2-hud-hover-bg);
 }
 
 /* Override hardcoded blue SVG icon color */
 body.jx2-active.cerberus-os .cerberus-tools-tile svg {
-  color: var(--jx2-crimson-300) !important;
+  color: var(--jx2-crimson-300);
 }
 
 /* ── Offices modal sidebar ───────────────────────────────────────── */
 
-body.jx2-active.cerberus-os .cerberus-offices-sidebar {
-  border-right-color: var(--jx2-border-hairline) !important;
+@layer app {
+  body.jx2-active.cerberus-os .cerberus-offices-sidebar {
+    border-right-color: var(--jx2-border-hairline) !important;
+  }
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-item {
-  color: var(--jx2-fg-secondary) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 10px !important;
+  color: var(--jx2-fg-secondary);
+  font-family: var(--jx2-font-mono);
+  font-size: 10px;
 }
 
 /* Replace purple hover/active with crimson left-bar */
 body.jx2-active.cerberus-os .cerberus-offices-item:hover,
 body.jx2-active.cerberus-os .cerberus-offices-item.active {
-  border-color: var(--jx2-crimson-600) !important;
-  background: rgba(192, 57, 43, 0.10) !important;
-  color: var(--jx2-crimson-200) !important;
+  border-color: var(--jx2-crimson-600);
+  background: rgba(192, 57, 43, 0.10);
+  color: var(--jx2-crimson-200);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-add-btn {
-  border-color: var(--jx2-crimson-600) !important;
-  color: var(--jx2-crimson-300) !important;
+  border-color: var(--jx2-crimson-600);
+  color: var(--jx2-crimson-300);
 }
 
 /* ── Offices main content ────────────────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-offices-dept {
-  background: var(--jx2-surface-raised) !important;
-  border-color: var(--jx2-border-hairline) !important;
+  background: var(--jx2-surface-raised);
+  border-color: var(--jx2-border-hairline);
 }
 
 /* Replace purple dept title with crimson */
 body.jx2-active.cerberus-os .cerberus-offices-dept-title {
-  color: var(--jx2-crimson-300) !important;
-  font-family: var(--jx2-font-mono) !important;
+  color: var(--jx2-crimson-300);
+  font-family: var(--jx2-font-mono);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-agent-card {
-  background: var(--jx2-surface-base) !important;
-  border-color: var(--jx2-border-hairline) !important;
+  background: var(--jx2-surface-base);
+  border-color: var(--jx2-border-hairline);
 }
 
 /* Replace purple gradient avatar with crimson */
@@ -174,55 +180,55 @@ body.jx2-active.cerberus-os .cerberus-offices-agent-avatar {
     135deg,
     rgba(192, 57, 43, 0.4),
     rgba(192, 57, 43, 0.15)
-  ) !important;
+  );
 }
 
 /* ── Offices new-office prompt card ──────────────────────────────── */
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-card {
-  background: var(--jx2-surface-raised) !important;
-  border-color: var(--jx2-hud-border) !important;
+  background: var(--jx2-surface-raised);
+  border-color: var(--jx2-hud-border);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-title {
-  color: var(--jx2-fg-primary) !important;
+  color: var(--jx2-fg-primary);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-label {
-  color: var(--jx2-fg-secondary) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 9px !important;
-  letter-spacing: 0.08em !important;
+  color: var(--jx2-fg-secondary);
+  font-family: var(--jx2-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-input,
 body.jx2-active.cerberus-os .cerberus-offices-prompt-textarea {
-  background: var(--jx2-surface-void) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  color: var(--jx2-fg-primary) !important;
+  background: var(--jx2-surface-void);
+  border-color: var(--jx2-border-hairline);
+  color: var(--jx2-fg-primary);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-input:focus,
 body.jx2-active.cerberus-os .cerberus-offices-prompt-textarea:focus {
-  border-color: var(--jx2-crimson-500) !important;
-  outline: none !important;
+  border-color: var(--jx2-crimson-500);
+  outline: none;
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-btn {
-  background: var(--jx2-surface-raised) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  color: var(--jx2-fg-secondary) !important;
+  background: var(--jx2-surface-raised);
+  border-color: var(--jx2-border-hairline);
+  color: var(--jx2-fg-secondary);
 }
 
 /* Replace blue primary btn with crimson */
 body.jx2-active.cerberus-os .cerberus-offices-prompt-btn--primary {
-  border-color: var(--jx2-crimson-600) !important;
-  background: rgba(192, 57, 43, 0.20) !important;
-  color: var(--jx2-crimson-200) !important;
+  border-color: var(--jx2-crimson-600);
+  background: rgba(192, 57, 43, 0.20);
+  color: var(--jx2-crimson-200);
 }
 
 body.jx2-active.cerberus-os .cerberus-offices-prompt-btn--primary:hover {
-  background: rgba(192, 57, 43, 0.30) !important;
+  background: rgba(192, 57, 43, 0.30);
 }
 
 /* ── Reduced-motion ──────────────────────────────────────────────── */

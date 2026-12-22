@@ -5,7 +5,7 @@
   <title>Cerberus Chat</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2L4 7V18C4 24 10 29 16 31C22 29 28 24 28 18V7Z' fill='none' stroke='%23c0392b' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M9 18C9 15.5 10.5 13.5 12 12C12 10 11 8.5 11 8.5C11 8.5 13 9 14 11C14.6 10.5 15.3 10.2 16 10.2C16.7 10.2 17.4 10.5 18 11C19 9 21 8.5 21 8.5C21 8.5 20 10 20 12C21.5 13.5 23 15.5 23 18' stroke='%23c0392b' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="/static/manifest.json">
-  <meta name="theme-color" content="#1a1d23">
+  <meta name="theme-color" content="#0b0b0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <!-- Disable iOS / Android auto-linkifying of numbers (phone/date/address)
@@ -37,6 +37,8 @@
   (function(){
     try {
       var t = JSON.parse(localStorage.getItem('cerberus-theme'));
+      // A saved copy of the old slate default: move it to the current one.
+      if (t && t.name === 'dark' && t.colors && t.colors.bg === '#1a1d23') { t.colors = { bg: '#0b0b0d', fg: '#e4e4e9', panel: '#121215', border: '#33262a', red: '#c0392b' }; localStorage.setItem('cerberus-theme', JSON.stringify(t)); }
       if (t && t.colors) {
         var s = document.documentElement.style;
         var c = t.colors;
@@ -95,7 +97,7 @@
       }
       // Apply font early
       if (t && t.font) {
-        var fm = {mono:"'Fira Code', monospace",sans:"system-ui, -apple-system, 'Segoe UI', sans-serif",serif:"Georgia, 'Times New Roman', serif"};
+        var fm = {mono:"'JetBrains Mono', ui-monospace, monospace",sans:"'IBM Plex Sans', system-ui, sans-serif",serif:"Georgia, 'Times New Roman', serif"};
         if (fm[t.font]) { s.setProperty('--font-family', fm[t.font]); }
         else { s.setProperty('--font-family', "'" + t.font.replace(/'/g,'') + "', sans-serif"); }
       }
@@ -191,7 +193,7 @@
             start_url: path,
             scope: '/',
             display: 'standalone',
-            background_color: '#1a1d23',
+            background_color: '#0b0b0d',
             theme_color: ac,
             icons: [
               { src: href, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
@@ -209,12 +211,7 @@
   })();
   </script>
   <script defer src="/static/lib/highlight.min.js"></script>
-  <!-- Inter font — self-hosted, no Google dependencies -->
-  <style>
-    @font-face { font-family: 'Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/Inter-Regular.woff2') format('woff2'); }
-    @font-face { font-family: 'Inter'; font-weight: 500; font-style: normal; font-display: swap; src: url('/static/fonts/Inter-Medium.woff2') format('woff2'); }
-    @font-face { font-family: 'Inter'; font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/Inter-SemiBold.woff2') format('woff2'); }
-  </style>
+  <link rel="stylesheet" href="/static/css/fonts.css">
   <!-- KaTeX CSS is loaded with media="print" so it doesn't block render,
        then flipped to "all" via JS after load. Mermaid init runs once the
        library finishes loading. Both hooks are wired via addEventListener
@@ -232,9 +229,47 @@
       }, { once: true });
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css">
+  <!-- App styles, split by feature. The number in each file name is its place
+       in the cascade, so keep these links in order. -->
+  <link rel="stylesheet" href="/static/css/app/01-base.css">
+  <link rel="stylesheet" href="/static/css/app/02-sidebar.css">
+  <link rel="stylesheet" href="/static/css/app/03-sidebar-sections.css">
+  <link rel="stylesheet" href="/static/css/app/04-welcome-composer.css">
+  <link rel="stylesheet" href="/static/css/app/05-composer-menus.css">
+  <link rel="stylesheet" href="/static/css/app/06-message-actions.css">
+  <link rel="stylesheet" href="/static/css/app/07-windows.css">
+  <link rel="stylesheet" href="/static/css/app/08-controls.css">
+  <link rel="stylesheet" href="/static/css/app/09-theme-picker.css">
+  <link rel="stylesheet" href="/static/css/app/10-compare.css">
+  <link rel="stylesheet" href="/static/css/app/11-messages.css">
+  <link rel="stylesheet" href="/static/css/app/12-agent-thread.css">
+  <link rel="stylesheet" href="/static/css/app/13-markdown-presets.css">
+  <link rel="stylesheet" href="/static/css/app/14-memory.css">
+  <link rel="stylesheet" href="/static/css/app/15-documents.css">
+  <link rel="stylesheet" href="/static/css/app/16-document-review.css">
+  <link rel="stylesheet" href="/static/css/app/17-admin.css">
+  <link rel="stylesheet" href="/static/css/app/18-library.css">
+  <link rel="stylesheet" href="/static/css/app/19-library-cards.css">
+  <link rel="stylesheet" href="/static/css/app/20-gallery.css">
+  <link rel="stylesheet" href="/static/css/app/21-cookbook.css">
+  <link rel="stylesheet" href="/static/css/app/22-cookbook-tasks.css">
+  <link rel="stylesheet" href="/static/css/app/23-cookbook-fit.css">
+  <link rel="stylesheet" href="/static/css/app/24-settings.css">
+  <link rel="stylesheet" href="/static/css/app/25-tasks.css">
+  <link rel="stylesheet" href="/static/css/app/26-admin-tools.css">
+  <link rel="stylesheet" href="/static/css/app/27-research-report.css">
+  <link rel="stylesheet" href="/static/css/app/28-gallery-editor.css">
+  <link rel="stylesheet" href="/static/css/app/29-gallery-editor-tools.css">
+  <link rel="stylesheet" href="/static/css/app/30-email.css">
+  <link rel="stylesheet" href="/static/css/app/31-email-threads.css">
+  <link rel="stylesheet" href="/static/css/app/32-notes.css">
+  <link rel="stylesheet" href="/static/css/app/33-notes-form.css">
+  <link rel="stylesheet" href="/static/css/app/34-calendar.css">
+  <link rel="stylesheet" href="/static/css/app/35-assistant.css">
+  <link rel="stylesheet" href="/static/css/app/36-research.css">
+  <link rel="stylesheet" href="/static/css/app/37-dialogs.css">
   <!-- jarvis-v2 design system (branch: design/jarvis-cerberus-skilled)
-       Loaded after style.css so jx2- tokens layer on top.
+       Loaded after the app styles so jx2- tokens layer on top.
        Skill-informed: frontend-design + ui-ux-pro-max + frontend-design-pro.
        Phase B (surfaces-phase-b.css): email, brain, calendar, compare,
        cookbook, deep research, gallery, notes, tasks, theme, search,
@@ -269,7 +304,7 @@
   <!-- Loading overlay — particle globe; hides all flashing until app is ready -->
   <div id="app-loader" style="position:fixed;inset:0;z-index:99999;background:var(--bg,#0a0a0a);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;transition:opacity .3s">
     <canvas id="cerb-globe-canvas" width="120" height="120" style="display:block"></canvas>
-    <div style="color:var(--brand-color,#c0392b);font-family:monospace;font-size:9px;letter-spacing:.3em;opacity:.5">CERBERUS</div>
+    <div style="color:var(--brand-color,#c0392b);font-family:var(--font-mono);font-size:10px;letter-spacing:.3em;opacity:0.72">CERBERUS</div>
   </div>
   <script nonce="{{CSP_NONCE}}">
   (function() {
@@ -369,8 +404,8 @@
       </div>
       <div class="modal-body memory-modal-body">
         <div class="memory-tabs">
-          <button class="memory-tab active" data-memory-tab="browse"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.5-3 5.7V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.3C6.2 13.5 5 11.4 5 9a7 7 0 0 1 7-7z"/><line x1="10" y1="22" x2="14" y2="22"/></svg>Memories <span id="memory-count" class="memory-count" style="font-size:0.8em;opacity:0.6;font-weight:normal;margin-left:4px">0</span></button>
-          <button class="memory-tab" data-memory-tab="skills"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Skills <span id="skills-count" class="memory-count" style="font-size:0.8em;opacity:0.6;font-weight:normal;margin-left:4px">0</span></button>
+          <button class="memory-tab active" data-memory-tab="browse"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.5-3 5.7V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.3C6.2 13.5 5 11.4 5 9a7 7 0 0 1 7-7z"/><line x1="10" y1="22" x2="14" y2="22"/></svg>Memories <span id="memory-count" class="memory-count" style="font-size:11px;font-weight:normal;margin-left:4px">0</span></button>
+          <button class="memory-tab" data-memory-tab="skills"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Skills <span id="skills-count" class="memory-count" style="font-size:11px;font-weight:normal;margin-left:4px">0</span></button>
           <button class="memory-tab" data-memory-tab="add"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>Add</button>
           <button class="memory-tab" data-memory-tab="settings"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
         </div>
@@ -378,7 +413,7 @@
         <div class="memory-tab-panel" data-memory-panel="browse">
           <div class="admin-card" style="display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;">
-              <h2 style="display:flex;align-items:center;gap:6px;margin:0;padding:0;line-height:1;">Memories <span id="memory-count-h2" class="memory-count" style="font-size:0.6em;opacity:0.6;font-weight:normal"></span></h2>
+              <h2 style="display:flex;align-items:center;gap:6px;margin:0;padding:0;line-height:1;">Memories <span id="memory-count-h2" class="memory-count" style="font-size:11px;letter-spacing:0;font-weight:normal"></span></h2>
               <span style="flex:1"></span>
               <label class="admin-switch" title="Include memories in chat context"><input type="checkbox" id="memory-enabled-header-toggle" checked /><span class="admin-slider"></span></label>
             </div>
@@ -468,7 +503,7 @@
         <div class="memory-tab-panel hidden" data-memory-panel="skills">
           <div class="admin-card" style="display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;">
-              <h2 style="margin:0;padding:0;line-height:1;">Skills <span id="skills-count-h2" class="memory-count" style="font-size:0.6em;opacity:0.6;font-weight:normal"></span></h2>
+              <h2 style="margin:0;padding:0;line-height:1;">Skills <span id="skills-count-h2" class="memory-count" style="font-size:11px;letter-spacing:0;font-weight:normal"></span></h2>
               <span style="flex:1"></span>
               <label class="admin-switch" title="Inject relevant skills into chat context"><input type="checkbox" id="skills-enabled-header-toggle" checked /><span class="admin-slider"></span></label>
             </div>
@@ -656,7 +691,7 @@
             <label class="theme-fd-label">Accent Color</label>
             <div class="color-row" style="justify-content:flex-start;gap:8px;">
               <input type="color" id="harmony-accent" value="#c0392b">
-              <span id="harmony-accent-hex" style="font-size:11px;opacity:0.65;font-family:ui-monospace,monospace;letter-spacing:0.02em;">#c0392b</span>
+              <span id="harmony-accent-hex" style="font-size:11px;opacity:0.72;font-family:var(--font-mono);letter-spacing:0.02em;">#c0392b</span>
             </div>
           </div>
           <div class="theme-fd-group">
@@ -880,10 +915,10 @@
                   <span class="auto-sort-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px;margin-right:2px;"><path d="M12 0L14.59 8.41L23 12L14.59 15.59L12 24L9.41 15.59L1 12L9.41 8.41Z"/></svg> Tidy</span>
                   <span class="auto-sort-spinner" style="display:none;">Sorting...</span>
                 </span>
-                <button type="button" id="auto-sort-sessions-more" title="Tidy options" aria-label="Tidy options" style="background:none;border:none;border-left:1px solid var(--border);color:inherit;cursor:pointer;padding:5px 8px;font-size:9px;opacity:0.7;"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+                <button type="button" id="auto-sort-sessions-more" title="Tidy options" aria-label="Tidy options" style="background:none;border:none;border-left:1px solid var(--border);color:inherit;cursor:pointer;padding:5px 8px;font-size:10px;opacity:0.7;"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
               </div>
               <div class="dropdown-item sort-dropdown-item" id="auto-sort-sessions-noai-btn" style="display:none;padding-left:24px;">
-                Tidy <span class="auto-sort-noai-spinner" style="display:none;font-size:9px;opacity:0.6;margin-left:4px;">Cleaning...</span>
+                Tidy <span class="auto-sort-noai-spinner" style="display:none;font-size:10px;opacity:0.6;margin-left:4px;">Cleaning...</span>
               </div>
               <div class="dropdown-item rearrange-toggle sort-dropdown-item sort-dropdown-sep" id="session-rearrange-toggle">
                 &#8593;&#8595; Rearrange <span class="rearrange-check" style="float:right; opacity:0;">&#x2022;</span>
@@ -895,7 +930,7 @@
           </div>
         </div>
         <div id="session-bulk-bar" class="session-bulk-bar hidden">
-          <span id="session-select-all-dot" style="cursor:pointer;font-size:14px;opacity:0.4;user-select:none;">○</span><input type="checkbox" id="session-select-all" style="display:none;"><span style="font-size:10px;cursor:pointer;opacity:0.5;" id="session-select-all-label">All</span>
+          <span id="session-select-all-dot" style="cursor:pointer;font-size:14px;opacity:0.72;user-select:none;">○</span><input type="checkbox" id="session-select-all" style="display:none;"><span style="font-size:10px;cursor:pointer;opacity:0.72;" id="session-select-all-label">All</span>
           <div style="margin-left:auto;display:flex;gap:2px;align-items:center;">
             <button class="session-bulk-btn" id="session-bulk-archive" title="Archive selected"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></button>
             <button class="session-bulk-btn session-bulk-btn-danger" id="session-bulk-delete" title="Delete selected"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
@@ -1002,7 +1037,7 @@
             <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
           </svg>
           <span class="grow">Cookbook</span>
-          <span id="cookbook-bg-status" style="display:none;font-size:9px;opacity:0.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1;min-width:0;position:relative;top:-1px;"></span>
+          <span id="cookbook-bg-status" style="display:none;font-size:10px;opacity:0.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1;min-width:0;position:relative;top:-1px;"></span>
           <span class="cookbook-notif-dot" id="cookbook-notif-dot" style="display:none;margin-left:6px;margin-right:4px;position:relative;top:-1px;left:0px;"></span>
         </div>
         <div class="list-item" id="tool-research-btn">
@@ -1119,7 +1154,7 @@
     </script>
     <div id="welcome-screen">
       <div class="welcome-name"><svg class="welcome-boat" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2L4 7V18C4 24 10 29 16 31C22 29 28 24 28 18V7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 18C9 15.5 10.5 13.5 12 12C12 10 11 8.5 11 8.5C11 8.5 13 9 14 11C14.6 10.5 15.3 10.2 16 10.2C16.7 10.2 17.4 10.5 18 11C19 9 21 8.5 21 8.5C21 8.5 20 10 20 12C21.5 13.5 23 15.5 23 18" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>Cerberus</div>
-      <div class="welcome-sub" id="welcome-sub">Welcome, <span class="setup-trigger-link" style="color:var(--accent,var(--red));font-weight:600;cursor:pointer;text-decoration:underline;" title="Click to launch setup">type /setup</span> to get started.</div>
+      <div class="welcome-sub" id="welcome-sub">Welcome, <span class="setup-trigger-link" style="color:var(--accent-text);font-weight:600;cursor:pointer;text-decoration:underline;" title="Click to launch setup">type /setup</span> to get started.</div>
       <div class="welcome-tip" id="welcome-tip"></div>
       <button type="button" class="incognito-btn" id="incognito-btn" title="Enable Nobody mode — no memory, no history saved">
         <svg class="eye-open" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1371,7 +1406,7 @@
                 </button>
               </div>
               <div id="group-participants" style="display:flex;flex-direction:column;gap:4px;margin-bottom:0;max-height:220px;overflow-y:auto;"></div>
-              <button type="button" id="group-add-btn" class="preset-save-btn" style="width:100%;background:none;border:1px dashed var(--border);color:var(--fg);opacity:0.6;font-size:11px;padding:4px;margin-top:0;">+ Add participant</button>
+              <button type="button" id="group-add-btn" class="preset-save-btn" style="width:100%;background:none;border:1px dashed var(--border);color:var(--fg);opacity:0.72;font-size:11px;padding:4px;margin-top:0;">+ Add participant</button>
             </div>
           </div>
         </div>
@@ -1495,7 +1530,7 @@
         </button>
         <button class="close-btn" aria-label="Close settings">✖</button>
       </div>
-      <div class="admin-toggle-sub" style="padding:0 12px 8px;opacity:0.6;font-size:11px;">Toggle on/off visibility of tools and modules across the interface.</div>
+      <div class="admin-toggle-sub" style="padding:0 12px 8px;opacity:0.72;font-size:11px;">Toggle on/off visibility of tools and modules across the interface.</div>
       <div class="settings-layout">
         <div class="settings-sidebar">
           <!-- Section 1: AI plumbing (Add Models → AI Defaults → Search) -->
@@ -1572,7 +1607,7 @@
               <span id="settings-sandbox-banner-icon" style="flex:0 0 auto;font-size:14px;line-height:1.2;">⏳</span>
               <span id="settings-sandbox-banner-text">Checking sandbox status… These features require a running <strong>Docker</strong> / OpenSandbox server.</span>
             </div>
-            <p style="font-size:11px;opacity:0.6;margin:0 0 12px;line-height:1.5;">
+            <p style="font-size:11px;opacity:0.72;margin:0 0 12px;line-height:1.5;">
               <strong>Off by default.</strong> Sandboxed code execution, vectors and search all need a running <strong>Docker</strong> / OpenSandbox server &mdash; a local Docker stack now, or a remote server later. Enable below and set the server URL. Changes are saved to your per-user config and <strong>apply on the next launch</strong>. When disabled or unreachable, code execution fails closed (it never runs on the host).
             </p>
             <div class="settings-col">
@@ -1595,6 +1630,43 @@
               </div>
             </div>
           </div>
+          <div class="admin-card">
+            <h2>Sandbox credentials</h2>
+            <p style="font-size:11px;color:var(--fg-secondary);margin:0 0 12px;line-height:1.5;">
+              Let agent code call an API without ever seeing the key. The sandbox only holds a placeholder, and the real value is added to HTTPS requests for the one host you choose. An enabled credential can be used by every agent that runs code, so start with a read-only key and GET. Needs the OpenSandbox 1.3 server from this repo's Docker files.
+            </p>
+            <div id="sandbox-cred-list" style="margin:0 0 12px;"></div>
+            <div class="settings-col">
+              <label for="sandbox-cred-name" style="font-size:11px;opacity:0.7;margin-top:6px;">Name</label>
+              <input id="sandbox-cred-name" type="text" placeholder="github" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-host" style="font-size:11px;opacity:0.7;margin-top:6px;">Host</label>
+              <input id="sandbox-cred-host" type="text" placeholder="api.github.com" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-auth" style="font-size:11px;opacity:0.7;margin-top:6px;">Sent as</label>
+              <select id="sandbox-cred-auth" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+                <option value="bearer">Bearer token</option>
+                <option value="api_key">API key header</option>
+                <option value="basic">Username:password</option>
+              </select>
+              <label for="sandbox-cred-header" style="font-size:11px;opacity:0.7;margin-top:6px;">Header name (API key only)</label>
+              <input id="sandbox-cred-header" type="text" placeholder="x-api-key" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-secret" style="font-size:11px;opacity:0.7;margin-top:6px;">Secret</label>
+              <input id="sandbox-cred-secret" type="password" placeholder="never shown again after saving" autocomplete="new-password" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-env" style="font-size:11px;opacity:0.7;margin-top:6px;">Environment variable for the placeholder &mdash; optional</label>
+              <input id="sandbox-cred-env" type="text" placeholder="GITHUB_TOKEN" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-methods" style="font-size:11px;opacity:0.7;margin-top:6px;">Methods, separated by commas</label>
+              <input id="sandbox-cred-methods" type="text" value="GET" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-paths" style="font-size:11px;opacity:0.7;margin-top:6px;">Paths, separated by commas</label>
+              <input id="sandbox-cred-paths" type="text" value="/*" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label class="settings-row" style="align-items:center;gap:8px;cursor:pointer;margin-top:8px;">
+                <input type="checkbox" id="sandbox-cred-enabled" style="width:auto;">
+                <span style="font-size:12px;">Enabled for agent code</span>
+              </label>
+              <div class="settings-row" style="margin-top:10px;justify-content:flex-end;gap:8px;align-items:center;">
+                <span id="sandbox-cred-msg" role="status" style="font-size:11px;margin-right:auto;opacity:0.75;"></span>
+                <button class="admin-btn-add" id="sandbox-cred-save" type="button">Save credential</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ═══ AI TAB ═══ -->
@@ -1614,11 +1686,11 @@
               </div>
               <div id="set-defaultFallbacks" class="settings-fallbacks"></div>
               <button type="button" class="settings-fallback-add" id="set-defaultAddFallback" title="Add a model to try if the one above fails">+ Add fallback</button>
-              <div id="set-defaultChatMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-defaultChatMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
-            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:1px;opacity:0.6;flex-shrink:0"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Utility Model <span style="font-size:0.72em;opacity:0.55;font-weight:normal;">(Recommended: Local Endpoint)</span></h2>
+            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:1px;opacity:0.6;flex-shrink:0"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Utility Model <span style="font-size:11px;letter-spacing:0;opacity:0.72;font-weight:normal;">(Recommended: Local Endpoint)</span></h2>
             <div class="admin-toggle-sub" style="margin-bottom:8px">Runs background tasks (compaction, cleanup, auto-naming, retrieving memories from files) on a small/local model instead of your chat model. Leave blank to use the chat model.</div>
             <div class="settings-col">
               <div class="settings-row">
@@ -1631,11 +1703,11 @@
               </div>
               <div id="set-utilityFallbacks" class="settings-fallbacks"></div>
               <button type="button" class="settings-fallback-add" id="set-utilityAddFallback" title="Add a model to try if the utility model fails">+ Add fallback</button>
-              <div id="set-utilityChatMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-utilityChatMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
-            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:1px;opacity:0.6;flex-shrink:0"><path d="M3 3l18 18M3 21l18-18" stroke-width="1.5"/><rect x="2" y="7" width="20" height="10" rx="2" stroke-width="1.5"/></svg>Trader Model <span style="font-size:0.72em;opacity:0.55;font-weight:normal;">(trading research briefs — keep separate from chat; must not be Llama 3.3)</span></h2>
+            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:1px;opacity:0.6;flex-shrink:0"><path d="M3 3l18 18M3 21l18-18" stroke-width="1.5"/><rect x="2" y="7" width="20" height="10" rx="2" stroke-width="1.5"/></svg>Trader Model <span style="font-size:11px;letter-spacing:0;opacity:0.72;font-weight:normal;">(trading research briefs — keep separate from chat; must not be Llama 3.3)</span></h2>
             <div class="admin-toggle-sub" style="margin-bottom:8px">Dedicated endpoint for TRADER research briefs (Bull/Bear/Risk/Synthesis debate). Falls back to Utility → Default when unset. Llama 3.3 is always blocked regardless of which endpoint resolves.</div>
             <div class="settings-col">
               <div class="settings-row">
@@ -1646,7 +1718,7 @@
                 <label class="settings-label">Model</label>
                 <select id="set-traderModelSelect" class="settings-select"><option value="">Same as utility</option></select>
               </div>
-              <div id="set-traderChatMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-traderChatMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
@@ -1659,7 +1731,7 @@
               </div>
               <div id="set-visionFallbacks" class="settings-fallbacks"></div>
               <button type="button" class="settings-fallback-add" id="set-visionAddFallback" title="Add a vision model to try if the one above fails">+ Add fallback</button>
-              <div id="set-visionSettingsMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-visionSettingsMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
@@ -1706,7 +1778,7 @@
                 <label class="settings-label">Max Time</label>
                 <input id="set-researchRunTimeout" type="text" inputmode="numeric" placeholder="1800 sec (0 = no limit)" class="settings-select" style="width:120px;">
               </div>
-              <div id="set-researchMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-researchMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <!-- Agent card moved to the Agent Tools tab. -->
@@ -1730,7 +1802,7 @@
                   <option value="high">High (best quality)</option>
                 </select>
               </div>
-              <div id="set-imgSettingsMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-imgSettingsMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
@@ -1760,7 +1832,7 @@
                 <label class="settings-label">Language</label>
                 <input id="set-sttLangInput" type="text" placeholder="en (leave blank for auto)" style="flex:1;padding:5px;">
               </div>
-              <div id="set-sttSettingsMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-sttSettingsMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
@@ -1811,11 +1883,11 @@
                 </select>
               </div>
               <button type="button" id="set-ttsPreviewBtn" class="admin-btn-sm" style="margin-top:4px;padding:5px 16px;font-size:12px;">Preview</button>
-              <div id="set-ttsSettingsMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-ttsSettingsMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card">
-            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Teacher Model <span style="font-size:0.72em;opacity:0.55;font-weight:normal;">(Experimental)</span><span style="flex:1"></span><label class="admin-switch"><input type="checkbox" id="set-teacherEnabledToggle"><span class="admin-slider"></span></label></h2>
+            <h2 style="display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Teacher Model <span style="font-size:11px;letter-spacing:0;opacity:0.72;font-weight:normal;">(Experimental)</span><span style="flex:1"></span><label class="admin-switch"><input type="checkbox" id="set-teacherEnabledToggle"><span class="admin-slider"></span></label></h2>
             <div class="admin-toggle-sub" style="margin-bottom:8px">When a self-hosted student fails an agent-mode task, escalate to a SOTA teacher that writes a SKILL.md procedure so the student can do it next time. Off by default.</div>
             <div class="settings-col">
               <div class="settings-row">
@@ -1826,7 +1898,7 @@
                 <label class="settings-label">Model</label>
                 <select id="set-teacherModelSelect" class="settings-select"><option value="">—</option></select>
               </div>
-              <div id="set-teacherChatMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-teacherChatMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
         </div>
@@ -2100,7 +2172,7 @@
           <div class="admin-card" style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;">
             <div>
               <h2 style="margin:0;font-size:13px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>Keyboard Shortcuts</h2>
-              <p style="font-size:10px;opacity:0.4;margin:2px 0 0;">Click a shortcut to rebind. Press Escape to cancel.</p>
+              <p style="font-size:10px;opacity:0.72;margin:2px 0 0;">Click a shortcut to rebind. Press Escape to cancel.</p>
             </div>
             <button type="button" class="shortcut-action-btn is-reset" id="shortcuts-reset-btn" title="Reset Shortcuts" style="width:28px;height:28px;font-size:15px;">&#x21A9;</button>
           </div>
@@ -2118,7 +2190,7 @@
               <div class="user-bar-avatar" id="settings-account-avatar" style="width:32px;height:32px;font-size:14px;"></div>
               <div style="flex:1;">
                 <div id="settings-account-username" style="font-size:13px;font-weight:600;"></div>
-                <div id="settings-account-role" style="font-size:11px;opacity:0.5;"></div>
+                <div id="settings-account-role" style="font-size:11px;opacity:0.72;"></div>
               </div>
               <button id="settings-logout-btn" style="background:color-mix(in srgb, var(--color-error) 10%, transparent);border:1px solid var(--color-error);border-radius:6px;padding:6px 12px;color:var(--color-error);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:opacity 0.15s,background 0.15s;display:inline-flex;align-items:center;gap:6px;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -2213,8 +2285,8 @@
                 <label class="settings-label" style="padding-top:6px">Payload</label>
                 <textarea id="set-reminder-webhook-template" class="settings-select" rows="3" style="font-family:inherit;resize:vertical;flex:1" placeholder='{"content": "{{title}}: {{message}}"}'></textarea>
               </div>
-              <div id="set-reminder-channel-hint" style="font-size:11px;opacity:0.6;"></div>
-              <div style="font-size:11px;opacity:0.6;margin-top:4px;">Configure email account, ntfy server, etc. in <a href="#" id="set-reminders-open-integrations" style="color:var(--accent, var(--red));text-decoration:none;font-weight:600;">Integrations</a>.</div>
+              <div id="set-reminder-channel-hint" style="font-size:11px;opacity:0.72;"></div>
+              <div style="font-size:11px;opacity:0.72;margin-top:4px;">Configure email account, ntfy server, etc. in <a href="#" id="set-reminders-open-integrations" style="color:var(--accent-text);text-decoration:none;font-weight:600;">Integrations</a>.</div>
             </div>
           </div>
           <div class="admin-card">
@@ -2229,7 +2301,7 @@
                 <label class="settings-label">URL</label>
                 <input id="set-app-public-url" class="settings-select" type="url" placeholder="https://chat.example.com" style="flex:1;" />
               </div>
-              <div id="set-app-public-url-msg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 55%, transparent);"></div>
+              <div id="set-app-public-url-msg" style="font-size:11px;color:var(--fg-secondary);"></div>
             </div>
           </div>
           <div class="admin-card">
@@ -2275,7 +2347,7 @@
         <!-- ═══ SERVICES TAB ═══ -->
         <div data-settings-panel="services">
           <div class="admin-card">
-            <h2><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>Add Models <span style="opacity:0.45;font-weight:normal;font-size:0.82em">(Endpoints)</span></h2>
+            <h2><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>Add Models <span style="opacity:0.72;font-weight:normal;font-size:0.82em">(Endpoints)</span></h2>
             <div class="admin-toggle-sub" style="margin-bottom:10px">Connect local models first, or add a cloud API.</div>
 
             <!-- Local subsection -->
@@ -2301,7 +2373,7 @@
                      the Quickstart fold is gone and Type sits with the
                      primary actions. -->
                 <div class="admin-model-form-row">
-                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:0.6;flex-shrink:0;">Type:<select id="adm-epLocalType" style="padding:5px;width:72px;flex-shrink:0;">
+                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:0.72;flex-shrink:0;">Type:<select id="adm-epLocalType" style="padding:5px;width:72px;flex-shrink:0;">
                     <option value="llm" selected>LLM</option>
                     <option value="image">Image</option>
                   </select></label>
@@ -2376,7 +2448,7 @@
                     <option value="proxy">Proxy</option>
                     <option value="api">API</option>
                   </select>
-                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:0.6;flex-shrink:0;">Type:<select id="adm-epType" style="padding:5px;width:80px;flex-shrink:0;">
+                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:0.72;flex-shrink:0;">Type:<select id="adm-epType" style="padding:5px;width:80px;flex-shrink:0;">
                     <option value="llm" selected>LLM</option>
                     <option value="image">Image</option>
                   </select></label>
@@ -2398,7 +2470,7 @@
             </div>
           </div>
           <div class="admin-card">
-            <h2 style="display:flex;align-items:center;gap:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>Added Models <span style="opacity:0.45;font-weight:normal;font-size:0.82em">(Endpoints)</span>
+            <h2 style="display:flex;align-items:center;gap:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px;opacity:0.6"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>Added Models <span style="opacity:0.72;font-weight:normal;font-size:0.82em">(Endpoints)</span>
               <span style="flex:1"></span>
               <button class="admin-btn-sm" id="adm-epProbeAllBtn" title="Re-test every endpoint and refresh online status" style="font-size:11px;font-weight:normal;display:inline-flex;align-items:center;gap:4px;">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Probe
@@ -2467,7 +2539,7 @@
             <div id="adm-tokenMsg" style="font-size:11px;margin-top:6px;"></div>
             <div id="adm-tokenReveal" style="display:none;margin-top:8px;padding:8px 10px;background:color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);border-radius:6px;">
               <div style="font-size:11px;font-weight:600;margin-bottom:4px;">Copy now — this is the only time you'll see it:</div>
-              <code id="adm-tokenValue" style="font-family:'Berkeley Mono','SF Mono','Fira Code',monospace;font-size:11px;word-break:break-all;display:block;background:var(--bg);padding:6px 8px;border-radius:4px;margin-bottom:6px;user-select:all;"></code>
+              <code id="adm-tokenValue" style="font-family:var(--font-mono);font-size:11px;word-break:break-all;display:block;background:var(--bg);padding:6px 8px;border-radius:4px;margin-bottom:6px;user-select:all;"></code>
               <button class="admin-btn-sm" id="adm-tokenCopyBtn">Copy</button>
             </div>
           </div>
@@ -2487,7 +2559,7 @@
                 <label class="settings-label">Max steps per message</label>
                 <input id="set-agentMaxRounds" type="text" inputmode="numeric" placeholder="20" class="settings-select" style="width:120px;">
               </div>
-              <div id="set-agentMsg" style="font-size:11px;color:color-mix(in srgb, var(--fg) 45%, transparent);"></div>
+              <div id="set-agentMsg" style="font-size:11px;color:var(--fg-muted);"></div>
             </div>
           </div>
           <div class="admin-card" style="margin-bottom:12px;">
@@ -2636,6 +2708,7 @@
 <script type="module" src="/static/js/censor.js"></script>
 <script type="module" src="/static/js/settings.js"></script>
 <script type="module" src="/static/js/cerberusSandboxSettings.js"></script>
+<script type="module" src="/static/js/cerberusSandboxCredentials.js"></script>
 <script type="module" src="/static/js/admin.js"></script>
 <script type="module" src="/static/js/assistant.js"></script>
 <script type="module" src="/static/app.js"></script>  <!-- app.js must be LAST -->

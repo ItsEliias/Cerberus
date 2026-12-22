@@ -364,7 +364,7 @@ async function _renderBrainReports() {
     const data = await res.json();
     const reports = data.queue?.pending || data.reports?.filter?.((r) => r.status === 'pending') || [];
     el.innerHTML = reports.length
-      ? reports.map((r) => `<div class="cerberus-brain-report-item" style="padding:8px;border-bottom:1px solid rgba(80,200,255,0.1)"><strong>${r.agent || r.title || 'Report'}</strong><br><span style="opacity:0.6;font-size:0.75rem">${r.summary || r.message || ''}</span></div>`).join('')
+      ? reports.map((r) => `<div class="cerberus-brain-report-item" style="padding:8px;border-bottom:1px solid rgba(80,200,255,0.1)"><strong>${r.agent || r.title || 'Report'}</strong><br><span style="opacity:0.72;font-size:0.75rem">${r.summary || r.message || ''}</span></div>`).join('')
       : '<p class="cerberus-brain-placeholder">No pending agent reports.</p>';
   } catch (_) {
     el.innerHTML = '<p class="cerberus-brain-placeholder">Agent reports will appear here when agents submit results.</p>';
@@ -606,7 +606,7 @@ async function _loadMemoryPreview() {
     const items = data.memory || data.memories || (Array.isArray(data) ? data : []);
     const list = Array.isArray(items) ? items.slice(0, 8) : [];
     el.innerHTML = list.length
-      ? `<p style="font-size:0.72rem;opacity:0.55;margin:0 0 8px">${items.length} memories stored</p>` +
+      ? `<p style="font-size:0.72rem;opacity:0.72;margin:0 0 8px">${items.length} memories stored</p>` +
         list.map((m) => `<div style="padding:6px 0;border-bottom:1px solid rgba(80,200,255,0.08);font-size:0.78rem">${m.title || m.content?.slice(0, 80) || 'Memory'}</div>`).join('')
       : '<p class="cerberus-brain-placeholder">No memories yet. Use the Memory Editor to add context.</p>';
   } catch (_) {

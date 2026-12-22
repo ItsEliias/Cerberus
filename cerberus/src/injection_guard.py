@@ -407,7 +407,8 @@ def describe_action(tool: Optional[str], content: Any) -> str:
 
 
 def reject_agent_loopback(request: Any) -> None:
-    """Refuse approval decisions made through the agent's own HTTP loopback.
+    """Refuse what only the user may do when it comes through the agent's own
+    HTTP loopback: deciding on approvals, and carrying on or clearing the log.
 
     ``app_api`` calls carry the in-process tool token and may impersonate the
     owner, so ``require_user`` alone would let an agent approve itself.
@@ -418,4 +419,4 @@ def reject_agent_loopback(request: Any) -> None:
     headers = getattr(request, "headers", None) or {}
     state_user = getattr(getattr(request, "state", None), "current_user", None)
     if headers.get(INTERNAL_TOOL_HEADER) or state_user == "internal-tool":
-        raise HTTPException(403, "Only the user can decide on an approval")
+        raise HTTPException(403, "Only the user can do this")

@@ -47,7 +47,7 @@ Fixes #
   - Reuse existing CSS variables (`--red`, `--fg`, `--bg`, `--card`, `--border`, etc.) — do not introduce new color values, font sizes, or spacing units.
   - Reuse existing button/input/card/border classes. Don't invent parallel styling.
   - **No Unicode emoji in UI or code.** Use inline SVG (matching the monochrome icon style already in `static/index.html`) or plain text.
-  - Monospaced font (`Fira Code`) for primary UI text. Don't override.
+  - IBM Plex Sans for reading text, JetBrains Mono for labels, numbers and code, Orbitron for the wordmark and big headings. Use the `--font-*` tokens.
   - Dark theme is the default; any light-mode work must be wired through the existing theme system, not hard-coded.
 - [ ] **No new component patterns.** If a similar widget already exists in the app, extend it instead of writing a parallel one.
 - [ ] **I am not an LLM agent submitting a bulk PR.** If you are, please open an issue describing the problem first — bulk auto-generated PRs that don't match the project's visual style are closed on sight, even when the underlying fix is correct.

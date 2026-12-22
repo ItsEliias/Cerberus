@@ -46,7 +46,7 @@ the codebase, you are probably right to stay away.
 - Provider setup/probing audit for Anthropic, Gemini, Groq, xAI, OpenRouter, OpenAI, and DeepSeek.
 
 ## Refactor Targets
-- CSS cleanup. `static/style.css` basically Calypso's island atm.
+- CSS cleanup. The app stylesheet is split by feature in `static/css/app/`; the parts still hold many one-off overrides.
 - Tour core helper. The onboarding tours have too much copy-pasted scaffolding; promote a shared `tour-core.js` helper before adding more tours.
 - Modal/window positioning cleanup. Some window controls have improved, but the
   underlying popup/dropdown/fixed-position behavior is still too fragile.
