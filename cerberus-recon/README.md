@@ -3,7 +3,7 @@
 A Cerberus module. An Electron app that wraps a real terminal (xterm.js + node-pty)
 and launches **Claude Code** as its subprocess — pre-loaded with your recon/pentest
 plugin stack instead of a generic shell — alongside a dashboard for tracking scope,
-findings, and session history. Skinned to the OS shell: Orbitron/JetBrains Mono,
+findings, and session history. Skinned to the OS shell: Orbitron, IBM Plex Sans and JetBrains Mono,
 crimson-on-void, CRT scanlines, `// ` HUD headers, bracket-corner cards.
 
 It's an **orchestration shell**, not a scanner. It runs no tools itself and ships no
@@ -107,7 +107,7 @@ cerberus-recon/
     ├── app.css           # this module's HUD layout
     ├── app.js            # dashboard + terminal wiring
     ├── glyph.svg         # three-headed shield
-    └── vendor/fonts/     # Orbitron + JetBrains Mono (self-hosted, offline)
+    └── vendor/fonts/     # Orbitron, IBM Plex Sans, JetBrains Mono + licences (self-hosted, offline)
 ```
 
 ## Folding into the main Cerberus repo

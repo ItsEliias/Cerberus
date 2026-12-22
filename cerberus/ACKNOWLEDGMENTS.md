@@ -83,6 +83,8 @@ Vendored in `static/lib/` and served directly:
 | [jsPDF](https://github.com/parallax/jsPDF) (bundled in html2pdf) | PDF generation | MIT |
 | [html2canvas](https://github.com/niklasvh/html2canvas) (bundled in html2pdf) | DOM → canvas rasterization | MIT |
 | [node-qrcode](https://github.com/soldair/node-qrcode) (`qrcode.min.js`) | QR-code rendering (2FA setup) | MIT |
+| [livekit-wakeword](https://github.com/livekit/livekit-wakeword) v2.2.0 (`wakeword/`) | On-device wake word, with its "Hey Jarvis" model | Apache-2.0 |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) v1.31.1 (`wakeword/`) | Runs the wake word model in WebAssembly | MIT |
 
 ## Front-end libraries loaded at runtime (CDN)
 
@@ -101,8 +103,9 @@ Bundled in `static/fonts/`:
 
 | Font | License | Author |
 |---|---|---|
-| [Fira Code](https://github.com/tonsky/FiraCode) | SIL Open Font License 1.1 | Nikita Prokopov & contributors |
-| [Inter](https://github.com/rsms/inter) | SIL Open Font License 1.1 | Rasmus Andersson |
+| [IBM Plex Sans](https://github.com/IBM/plex) | SIL Open Font License 1.1 (`licenses/fonts/`) | IBM Corp. |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | SIL Open Font License 1.1 (`licenses/fonts/`) | The JetBrains Mono Project Authors |
+| [Orbitron](https://github.com/theleagueof/orbitron) | SIL Open Font License 1.1 (`licenses/fonts/`) | The Orbitron Project Authors |
 | [GohuFont](https://font.gohu.org/) (`fonts/custom/GohuFont.ttf`) | WTFPL | Hugo Chargois |
 
 ## Python dependencies
@@ -123,6 +126,8 @@ Core (`requirements.txt`) and optional (`requirements-optional.txt`):
 | charset-normalizer | MIT |
 | NumPy | BSD-3-Clause |
 | fastembed | Apache-2.0 |
+| LiteParse (includes PDFium and Tesseract) | Apache-2.0 (PDFium: BSD-3-Clause / Apache-2.0) |
+| tessdata, tessdata.fast-eng | MIT (language data: Apache-2.0) |
 | StackOne Defender (stackone-defender, bundled model) | Apache-2.0 |
 | youtube-transcript-api | MIT |
 | markdown | BSD-3-Clause |

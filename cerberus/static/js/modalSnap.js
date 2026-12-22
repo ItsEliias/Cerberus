@@ -284,7 +284,7 @@ function _anchorLeftDock(content) {
   content.style.width = w + 'px';
   content.style.maxWidth = w + 'px';
   // If a document is also open, drive the existing email/doc-split CSS rule
-  // (style.css `body.email-doc-split-active.doc-view .doc-editor-pane`) so
+  // (static/css/app `body.email-doc-split-active.doc-view .doc-editor-pane`) so
   // the doc-pane becomes position:fixed starting at the email's right edge.
   // No flex/max-width fighting; the doc just owns the right side from the
   // email's right edge to the viewport edge — they touch flush, no gap.
