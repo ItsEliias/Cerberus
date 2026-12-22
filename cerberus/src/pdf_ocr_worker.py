@@ -53,6 +53,12 @@ def _syscall(libc, *args):
     return result
 
 
+def _no_new_privs(libc):
+    """Both walls need this when Cerberus isn't running as root."""
+    if libc.prctl(38, 1, 0, 0, 0):  # PR_SET_NO_NEW_PRIVS
+        raise OSError(ctypes.get_errno(), "no_new_privs")
+
+
 def landlock(readable):
     """Allow reading the given directories and nothing else on disk."""
     libc = ctypes.CDLL(None, use_errno=True)
@@ -79,8 +85,7 @@ def landlock(readable):
         rule = struct.pack("=Qi", rights, fd)
         _syscall(libc, add, ruleset, 1, rule, 0)
         os.close(fd)
-    if libc.prctl(38, 1, 0, 0, 0):  # PR_SET_NO_NEW_PRIVS
-        raise OSError(ctypes.get_errno(), "no_new_privs")
+    _no_new_privs(libc)
     _syscall(libc, restrict, ruleset, 0)
     os.close(ruleset)
 
@@ -133,6 +138,7 @@ def seccomp():
         _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.c_char_p)]
 
     libc = ctypes.CDLL(None, use_errno=True)
+    _no_new_privs(libc)
     # Thread sync matters: the OCR library may already have started threads.
     if libc.syscall(317 if machine == "x86_64" else 277, 1, 1,
                     ctypes.byref(Program(len(program), code))):
