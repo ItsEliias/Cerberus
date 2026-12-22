@@ -22,6 +22,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
 - i18n foundation — locale switching (EN/ES), `setLocale()` in `i18n.js` (PR #81)
 - Memory Timeline sub-panel in the ASSISTANT tab
+- Interactive panels: MCP servers that support MCP Apps can show a chart, form or board in the chat, in a locked-down frame ([docs](docs/MCP_PANELS.md))
 - Custom-persona badge on agent cards
 - Wake-word activation — configurable phrase, `cerberus.wake_word_enabled` pref
 - Agent skill assignment from the CC AGENTS tab
