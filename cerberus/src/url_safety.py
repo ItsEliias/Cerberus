@@ -139,6 +139,8 @@ def _classify(ip: ipaddress._BaseAddress, *, block_private: bool) -> Optional[st
     if block_private and (
         ip.is_private
         or (isinstance(ip, ipaddress.IPv4Address) and ip in _SHARED_ADDRESS_SPACE_V4)
+        # fec0::/10, retired for ULA. CPython calls it neither private nor global.
+        or (isinstance(ip, ipaddress.IPv6Address) and ip.is_site_local)
     ):
         return f"private/shared/loopback address blocked: {ip}"
     return None
