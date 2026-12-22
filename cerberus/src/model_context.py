@@ -218,6 +218,10 @@ def get_context_length(endpoint_url: str, model: str) -> int:
     or context_window fields. Caches result per (endpoint, model).
     Falls back to DEFAULT_CONTEXT if unavailable.
     """
+    from src.model_settings import context_length as _chosen_context
+    chosen = _chosen_context(endpoint_url, model)
+    if chosen:
+        return chosen
     configured_kind = _configured_endpoint_kind(endpoint_url)
     is_local = _is_local_endpoint(endpoint_url)
     # Key on (endpoint_url, model): the same model id can be served by two

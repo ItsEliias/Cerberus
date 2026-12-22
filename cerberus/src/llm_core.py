@@ -9,9 +9,11 @@ import threading
 import re
 from fastapi import HTTPException
 from typing import Optional, Dict, List, Tuple
+from src import model_settings
 from src.model_context import get_context_length, DEFAULT_CONTEXT
 from src.url_safety import AsyncPinnedTransport, model_block_private, model_get, model_post
 from urllib.parse import urlparse
+from src import prompt_cache
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,9 @@ def _get_cache_key(url: str, model: str, messages: List[Dict],
         'model': model, 
         'messages': hashable_messages,
         'temp': temperature,
-        'max_tokens': max_tokens
+        'max_tokens': max_tokens,
+        # So a changed setting isn't answered from the old one's cache.
+        'settings': model_settings.for_call(url, model),
     }, sort_keys=True)
     return hashlib.sha256(content.encode()).hexdigest()
 
@@ -706,6 +710,21 @@ def _supports_thinking(model: str) -> bool:
     m = model.lower()
     return any(p in m for p in _THINKING_MODEL_PATTERNS)
 
+# Claude Opus 4.7 and every Claude 5 model return HTTP 400 when temperature is
+# sent at all, so those requests leave it out.
+_CLAUDE_VERSION = re.compile(
+    r"(?<![a-z])(opus|sonnet|haiku|fable|mythos)[-_](\d{1,2})(?!\d)(?:[-_.](\d{1,2})(?!\d))?"
+)
+
+
+def _anthropic_rejects_temperature(model: str) -> bool:
+    match = _CLAUDE_VERSION.search(str(model or "").lower())
+    if not match:
+        return False
+    family, major, minor = match[1], int(match[2]), int(match[3] or 0)
+    return major >= 5 or (family == "opus" and (major, minor) >= (4, 7))
+
+
 def _convert_openai_content_to_anthropic(content):
     """Convert OpenAI multimodal content blocks to Anthropic format.
 
@@ -749,8 +768,14 @@ def _convert_openai_content_to_anthropic(content):
     return converted
 
 
-def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=False, tools=None):
+def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=False, tools=None, session_id=None):
     """Convert OpenAI-style messages to Anthropic format."""
+    conversation = [m for m in messages if m.get("role") != "system"]
+    points = prompt_cache.mark_points(conversation)
+    if tools and not points and conversation:
+        # First round of an agent turn: the next round sends all of this again.
+        points = [len(conversation) - 1]
+    mark = prompt_cache.cache_control(session_id)
     system_parts = []
     chat_messages = []
     for m in messages:
@@ -789,6 +814,10 @@ def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=Fa
             # Convert multimodal content (image_url → image) for Anthropic
             content = _convert_openai_content_to_anthropic(m["content"])
             chat_messages.append({"role": m["role"], "content": content})
+    # Each message above became exactly one entry, so the positions still match.
+    # With tools and system that makes four marks, the most Anthropic accepts.
+    for i in points:
+        chat_messages[i] = prompt_cache.mark_message(chat_messages[i], mark)
     # Anthropic only accepts temperature in [0.0, 1.0] and 400s on anything above
     # 1.0. Clamp here (in the Anthropic builder only) so presets/sliders that use
     # the wider OpenAI 0.0-2.0 range — e.g. the shipped "Nietzsche" preset at 1.2
@@ -799,8 +828,9 @@ def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=Fa
         "model": model,
         "messages": chat_messages,
         "max_tokens": max_tokens if max_tokens and max_tokens > 0 else 4096,
-        "temperature": temperature,
     }
+    if not _anthropic_rejects_temperature(model):
+        payload["temperature"] = temperature
     if system_parts:
         system_text = "\n\n".join(system_parts)
         # Send `system` as a structured text block so we can attach a prompt-cache
@@ -810,8 +840,8 @@ def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=Fa
         # cache-WRITE premium wouldn't pay back (no reuse). Presence of `tools`
         # means an agentic/multi-round call, where the prefix is always reused.
         system_block = {"type": "text", "text": system_text}
-        if tools or len(system_text) > 4000:
-            system_block["cache_control"] = {"type": "ephemeral"}
+        if tools or points or len(system_text) > 4000:
+            system_block["cache_control"] = mark
         payload["system"] = [system_block]
     if stream:
         payload["stream"] = True
@@ -829,7 +859,7 @@ def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=Fa
         if anthropic_tools:
             # Cache the tool schemas too — they're stable for the whole agent run.
             # The breakpoint caches all tool defs preceding it in the request.
-            anthropic_tools[-1]["cache_control"] = {"type": "ephemeral"}
+            anthropic_tools[-1]["cache_control"] = mark
             payload["tools"] = anthropic_tools
     return payload
 
@@ -1237,6 +1267,7 @@ def llm_call(url: str, model: str, messages: List[Dict], temperature: float = LL
         if max_tokens and max_tokens > 0:
             tok_key = "max_completion_tokens" if _uses_max_completion_tokens(model) else "max_tokens"
             payload[tok_key] = max_tokens
+    model_settings.apply(payload, url, model)
     try:
         note_model_activity(target_url, model)
         r = model_post(target_url, headers=h, json=payload, timeout=timeout)
@@ -1445,6 +1476,8 @@ async def llm_call_async(
             payload["think"] = False
         _apply_local_cache_affinity(payload, url, session_id)
 
+    model_settings.apply(payload, url, model)
+
     if _is_host_dead(target_url):
         raise HTTPException(503, f"Upstream {_host_key(target_url)} marked unreachable (cooldown active)")
 
@@ -1530,7 +1563,7 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
     if provider == "anthropic":
         target_url = _normalize_anthropic_url(url)
         h = _build_anthropic_headers(headers)
-        payload = _build_anthropic_payload(model, messages_copy, temperature, max_tokens, stream=True, tools=tools)
+        payload = _build_anthropic_payload(model, messages_copy, temperature, max_tokens, stream=True, tools=tools, session_id=session_id)
     elif provider == "ollama":
         target_url = _normalize_ollama_url(url)
         h = {"Content-Type": "application/json"}
@@ -1567,10 +1600,14 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
         if _is_ollama_openai_compat_url(url) and _supports_thinking(model):
             payload["think"] = False
         _apply_local_cache_affinity(payload, url, session_id)
+        if provider == "openrouter":
+            prompt_cache.mark_openrouter(payload, session_id)
         h = _provider_headers(provider, headers)
         if provider == "copilot":
             from src.copilot import apply_request_headers
             apply_request_headers(h, messages_copy)
+
+    model_settings.apply(payload, url, model)
 
     # Short connect timeout: a reachable peer answers SYN in <100ms even on
     # Tailscale. 3s is plenty; 30s let one dead upstream wedge the UI.
@@ -1715,6 +1752,7 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
     # ── Anthropic streaming ──
     if provider == "anthropic":
         _anth_input_tokens = 0
+        _anth_usage = {"input_tokens": 0}
         _anth_output_tokens = 0
         # Track tool_use blocks: {index: {id, name, arguments_json}}
         _anth_tool_blocks: Dict[int, Dict] = {}
@@ -1770,7 +1808,8 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
                                         yield f'data: {json.dumps({"type": "tool_call_delta", "index": idx, "name": _anth_tool_blocks[idx]["name"], "arg_delta": partial})}\n\n'
                         elif evt == "message_start":
                             _u = j.get("message", {}).get("usage", {})
-                            _anth_input_tokens = _u.get("input_tokens", 0)
+                            _anth_usage = prompt_cache.anthropic_usage(_u, prompt_cache.is_one_hour(payload))
+                            _anth_input_tokens = _anth_usage["input_tokens"]
                             # Surface prompt-cache effectiveness: cache_read > 0 means the
                             # stable system+tools prefix was served from cache this round.
                             _c_read = _u.get("cache_read_input_tokens", 0)
@@ -1778,7 +1817,7 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
                             if _c_read or _c_write:
                                 logger.info(
                                     "[anthropic-cache] read=%s write=%s fresh_input=%s",
-                                    _c_read, _c_write, _anth_input_tokens,
+                                    _c_read, _c_write, _u.get("input_tokens", 0),
                                 )
                         elif evt == "message_delta":
                             _anth_output_tokens = j.get("usage", {}).get("output_tokens", 0)
@@ -1795,7 +1834,7 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
                                     })
                                 yield f'data: {json.dumps({"type": "tool_calls", "calls": calls})}\n\n'
                             if _anth_input_tokens or _anth_output_tokens:
-                                yield f'data: {json.dumps({"type": "usage", "data": {"input_tokens": _anth_input_tokens, "output_tokens": _anth_output_tokens}})}\n\n'
+                                yield f'data: {json.dumps({"type": "usage", "data": {**_anth_usage, "output_tokens": _anth_output_tokens}})}\n\n'
                             yield "data: [DONE]\n\n"
                             return
                         elif evt == "error":
@@ -1917,6 +1956,9 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
                                 if "usage" in j and not _delta_has_output:
                                     u = j["usage"] or {}
                                     _usage_data = {"input_tokens": u.get("prompt_tokens", 0), "output_tokens": u.get("completion_tokens", 0)}
+                                    _cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens")
+                                    if _cached:
+                                        _usage_data["cached_tokens"] = _cached
                                     # llama.cpp puts a `timings` block alongside `usage` with the
                                     # TRUE generation speed (predicted_per_second) — pure decode,
                                     # excluding prefill/network. Pass it through so the UI shows the
