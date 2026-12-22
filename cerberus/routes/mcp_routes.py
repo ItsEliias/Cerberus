@@ -183,11 +183,15 @@ def setup_mcp_routes(mcp_manager: McpManager):
         if transport == "http" and not url:
             raise HTTPException(400, "url is required for HTTP transport")
 
-        # Parse JSON fields
+        # Parse JSON fields. A bad args value is refused, not replaced by []:
+        # the command would start without the limits its arguments set (a
+        # filesystem server's allowed folder, a read-only flag).
         try:
             parsed_args = json.loads(args) if args else []
         except json.JSONDecodeError:
-            parsed_args = []
+            raise HTTPException(400, 'args must be valid JSON, e.g. ["-y", "pkg"]')
+        if not isinstance(parsed_args, list):
+            raise HTTPException(400, 'args must be a JSON array, e.g. ["-y", "pkg"]')
         try:
             parsed_env = json.loads(env) if env else {}
         except json.JSONDecodeError:
@@ -482,7 +486,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
                 return RedirectResponse(auth_url)
             else:
                 # Remote device — show paste-back page
-                return HTMLResponse(_oauth_authorize_page(auth_url, server_id, host))
+                return HTMLResponse(_oauth_authorize_page(auth_url, server_id))
         finally:
             db.close()
 
@@ -618,13 +622,14 @@ def setup_mcp_routes(mcp_manager: McpManager):
     return router
 
 
-def _oauth_authorize_page(auth_url: str, server_id: str, host: str) -> str:
+def _oauth_authorize_page(auth_url: str, server_id: str) -> str:
     """Page with Google sign-in link and URL paste-back form for remote access."""
-    # Escape values interpolated into the page: `host` comes from the request
-    # Host header and `server_id` from the OAuth state — neither is trusted.
+    # Escape values interpolated into the page: `server_id` comes from the
+    # request path and is not trusted. The form posts to a relative address, so
+    # the pasted authorization code goes back over the connection the page came
+    # from instead of being forced onto plain http.
     auth_url = html.escape(auth_url, quote=True)
     server_id = html.escape(server_id, quote=True)
-    host = html.escape(host, quote=True)
     return f"""<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8"><title>Authorize — Cerberus</title>
@@ -667,7 +672,7 @@ def _oauth_authorize_page(auth_url: str, server_id: str, host: str) -> str:
   </div>
   <a class="auth-link" href="{auth_url}" target="_blank" rel="noopener">Sign in with Google</a>
   <div class="divider"></div>
-  <form method="POST" action="http://{host}/api/mcp/oauth/exchange/{server_id}">
+  <form method="POST" action="/api/mcp/oauth/exchange/{server_id}">
     <p>Paste the URL from your browser after signing in:</p>
     <input type="text" name="callback_url" placeholder="http://localhost:7000/api/mcp/oauth/callback?code=..." required>
     <br><button type="submit">Connect</button>
