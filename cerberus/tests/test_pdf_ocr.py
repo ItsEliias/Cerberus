@@ -114,7 +114,7 @@ def attempt(name, fn):
 def udp():
     socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 attempt("read passwd", lambda: open("/etc/passwd").read())
-attempt("read home", lambda: os.listdir(os.path.expanduser("~root") or "/"))
+attempt("list home", lambda: os.listdir("/home"))
 attempt("write tmp", lambda: open("/tmp/cerberus-ocr-escape", "w"))
 attempt("udp", udp)
 attempt("unix", lambda: socket.socket(socket.AF_UNIX))
