@@ -181,6 +181,19 @@ def known_tool_names() -> Set[str]:
     return names
 
 
+def data_only_policy() -> ToolPolicy:
+    """No tools at all, for a turn that only writes up data already gathered."""
+
+    names = frozenset(known_tool_names())
+    return ToolPolicy(
+        disabled_tools=names,
+        hidden_tools=names,
+        mode="data_only",
+        block_all_tool_calls=True,
+        disable_mcp=True,
+    )
+
+
 def build_effective_tool_policy(
     *,
     disabled_tools: Optional[Iterable[str]] = None,

@@ -185,16 +185,18 @@ def test_seed_defaults_serializes_list_values():
 # 7. Externally-sourced tools are wrapped in untrusted guard blocks
 # ---------------------------------------------------------------------------
 
-def test_externally_sourced_tools_set_is_correct():
-    from src.agent_loop import _EXTERNALLY_SOURCED_TOOLS
-    assert "web_fetch" in _EXTERNALLY_SOURCED_TOOLS
-    assert "web_search" in _EXTERNALLY_SOURCED_TOOLS
-    assert "read_file" in _EXTERNALLY_SOURCED_TOOLS
-    assert "grep" in _EXTERNALLY_SOURCED_TOOLS
-    # These must NOT be in the set — their output is not externally sourced
-    assert "bash" not in _EXTERNALLY_SOURCED_TOOLS
-    assert "python" not in _EXTERNALLY_SOURCED_TOOLS
-    assert "manage_tasks" not in _EXTERNALLY_SOURCED_TOOLS
+def test_tool_results_are_wrapped_unless_the_app_wrote_them():
+    from src.agent_loop import _tool_result_for_model
+    from src.prompt_security import GUARD_CLOSE, GUARD_OPEN
+
+    # Shell output and task lists carry other people's text as easily as a page
+    # does, and an MCP server nobody has heard of yet is covered too.
+    for tool in ("web_fetch", "web_search", "read_file", "grep", "bash", "python", "search_chats",
+                 "mcp__email__read_email", "mcp__1a2b3c4d__lookup", "app_api", "manage_tasks"):
+        text = _tool_result_for_model(tool, "payload")
+        assert GUARD_OPEN in text and text.rstrip().endswith(GUARD_CLOSE), tool
+    for tool in ("ask_user", "update_plan", "ui_control", "create_document"):
+        assert _tool_result_for_model(tool, "payload") == "payload", tool
 
 
 def test_untrusted_context_message_wraps_tool_output():

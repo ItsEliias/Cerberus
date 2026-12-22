@@ -1290,22 +1290,26 @@ class TaskScheduler:
                     except Exception:
                         pass
 
-        # Build the data dump and hand it to the LLM
+        # Build the data dump and hand it to the LLM. Email subjects, feed titles,
+        # invites and MCP replies are written by other people, and nobody is
+        # watching this run, so the data goes in its own untrusted message and
+        # the turn gets no tools: a planted line has nothing to call.
         data_dump = f"Current time: {time_str}\n\n"
         for key, val in raw.items():
             data_dump += f"--- {key} ---\n{val}\n\n"
 
+        from src.prompt_security import untrusted_context_message
+        from src.tool_policy import data_only_policy
         context = (
-            data_dump +
-            f"---\n\n{task.prompt}\n\n"
-            "Write the check-in. YOU decide what matters, what to skip, how to format. "
+            f"{task.prompt}\n\n"
+            "Write the check-in from the data in the message above. YOU decide what matters, what to skip, how to format. "
             "Only show future events. Calendar events are pre-tagged with importance: "
             "[!!] critical, [!] high, plain = normal, ' ·' = low. "
             "GROUP your output by importance — lead with critical/high, then normal, "
             "skip low entirely unless explicitly relevant. Mention event type (work/health/travel/etc) "
             "where it adds context (e.g. 'leave 1h early for travel'). "
             "Flag anything coming up that needs prep (birthdays, deadlines, holidays). "
-            "Use tools to take action if needed. Keep it concise — no raw data dumps."
+            "You have no tools in this run: if something needs doing, say so. Keep it concise — no raw data dumps."
         )
 
         return await self._run_agent_loop(
@@ -1313,6 +1317,8 @@ class TaskScheduler:
             system_prompt=(crew.personality or "").strip() if crew else None,
             disabled_tools=None, relevant_tools=None,
             override_user_message=context,
+            untrusted_data=untrusted_context_message("scheduled check-in data", data_dump),
+            tool_policy=data_only_policy(),
         )
 
     async def _execute_llm_task(self, task, db) -> str:
@@ -1625,7 +1631,9 @@ class TaskScheduler:
                               system_prompt: str | None = None,
                               disabled_tools: set | None = None,
                               relevant_tools: set | None = None,
-                              override_user_message: str | None = None) -> str:
+                              override_user_message: str | None = None,
+                              untrusted_data: dict | None = None,
+                              tool_policy=None) -> str:
         """Run the full agent loop with tool access, collecting the final text."""
         from src.agent_loop import stream_agent_loop
 
@@ -1633,6 +1641,7 @@ class TaskScheduler:
         user_content = override_user_message or task.prompt
         messages = [
             {"role": "system", "content": system_content},
+            *([untrusted_data] if untrusted_data else []),
             {"role": "user", "content": user_content},
         ]
 
@@ -1681,6 +1690,7 @@ class TaskScheduler:
             disabled_tools=disabled_tools,
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
+            tool_policy=tool_policy,
         ):
             if event_str.startswith("data: ") and not event_str.startswith("data: [DONE]"):
                 try:

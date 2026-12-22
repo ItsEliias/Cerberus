@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 from src.llm_core import stream_llm, stream_llm_with_fallback, _is_ollama_native_url
 from src.model_context import estimate_tokens
 from src.settings import get_setting
-from src.prompt_security import untrusted_context_message
+from src.prompt_security import UNTRUSTED_CONTEXT_HEADER, untrusted_context_message
 from src.tool_security import (
     blocked_tools_for_owner,
     effective_approval_tool_name as _effective_approval_name,
@@ -922,6 +922,9 @@ def _build_system_prompt(
     # the trusted system role. Bound up front so the insert block below can
     # always check it.
     _skills_message = None
+    # Other text that people or outside servers can write: the saved email
+    # style, integration descriptions and MCP tool descriptions.
+    _reference_messages: List[Dict] = []
     if active_document:
         set_active_document(active_document.id)
         _doc_raw = active_document.current_content or ""
@@ -1072,7 +1075,8 @@ def _build_system_prompt(
             if _style:
                 agent_prompt += (
                     "\n\n📧 EMAIL WRITING STYLE AND IDENTITY — FOLLOW FOR ANY EMAIL DRAFT OR SEND:\n"
-                    f"{_style}\n\n"
+                    "Match the tone, greeting and sign-off in the saved email writing style, which is "
+                    "included below as reference data.\n"
                     "Hard identity rule: write as the user/mailbox owner only. Do not sign as, speak as, "
                     "or imply you are the recipient, original sender, quoted sender, spouse, assistant, "
                     "company, or any other third party. If a signature is needed, use only the name/signature "
@@ -1081,6 +1085,7 @@ def _build_system_prompt(
                     "For English emails, default to Hi [Name] or Hiya from the saved style rather than Hey. "
                     "If the saved style specifies Best/newline/name, use that sign-off when a sign-off is natural."
                 )
+                _reference_messages.append(untrusted_context_message("saved email writing style", _style))
         except Exception:
             pass
 
@@ -1213,6 +1218,22 @@ def _build_system_prompt(
         except Exception as _sk_err:
             logger.debug(f"skill injection failed (non-fatal): {_sk_err}")
 
+    if not suppress_local_context:
+        try:
+            from src.integrations import get_integrations_prompt
+            _integ_prompt = get_integrations_prompt()
+            if _integ_prompt:
+                _reference_messages.append(untrusted_context_message("integrations", _integ_prompt))
+        except Exception as _integ_err:
+            logger.debug(f"integration descriptions skipped: {_integ_err}")
+    if mcp_mgr:
+        try:
+            _mcp_desc = mcp_mgr.get_tool_descriptions_for_prompt(mcp_disabled_map or {})
+            if _mcp_desc:
+                _reference_messages.append(untrusted_context_message("MCP tools", _mcp_desc))
+        except Exception as _mcp_err:
+            logger.debug(f"MCP tool descriptions skipped: {_mcp_err}")
+
     agent_msg = {"role": "system", "content": agent_prompt}
     insert_idx = 0
     for i, msg in enumerate(messages):
@@ -1246,6 +1267,9 @@ def _build_system_prompt(
         if merged[i].get("role") == "user":
             last_user_idx = i
             break
+    for _reference in _reference_messages:
+        merged.insert(last_user_idx, _reference)
+        last_user_idx += 1
     if _doc_message:
         merged.insert(last_user_idx, _doc_message)
         last_user_idx += 1  # the document message is now at last_user_idx
@@ -1348,19 +1372,8 @@ def _build_base_prompt(
             # Skill index is a soft enhancement — never fail prompt assembly on it.
             logger.debug(f"Skill-index injection skipped: {_e}")
 
-    # Inject integration descriptions
-    if not suppress_local_context:
-        from src.integrations import get_integrations_prompt
-        integ_prompt = get_integrations_prompt()
-        if integ_prompt:
-            agent_prompt += "\n\n" + integ_prompt
-
-    # Inject MCP tool descriptions
-    if mcp_mgr:
-        mcp_desc = mcp_mgr.get_tool_descriptions_for_prompt(mcp_disabled_map or {})
-        if mcp_desc:
-            agent_prompt += mcp_desc
-
+    # Integration and MCP tool descriptions are text other people write, so
+    # _build_system_prompt ships them as untrusted messages, not from here.
     return agent_prompt, skill_index_block
 
 
@@ -1466,25 +1479,15 @@ def _append_tool_results(
             for j, tc in enumerate(native_tool_calls)
         ]
         messages.append(assistant_msg)
-        try:
-            from src.llmlingua_compressor import compress_tool_output as _compress
-        except Exception:
-            _compress = lambda t, **_: t
         for j, tc in enumerate(native_tool_calls):
-            result_text = tool_result_texts[j] if j < len(tool_result_texts) else ""
-            result_text = _compress(result_text)
+            result_text = _compress_tool_text(tool_result_texts[j]) if j < len(tool_result_texts) else ""
             messages.append({
                 "role": "tool",
                 "tool_call_id": tc.get("id", f"call_{round_num}_{j}"),
                 "content": result_text,
             })
     else:
-        try:
-            from src.llmlingua_compressor import compress_tool_output as _compress
-        except Exception:
-            _compress = lambda t, **_: t
-        compressed_results = [_compress(r) for r in tool_results]
-        tool_output_text = "\n\n".join(compressed_results)
+        tool_output_text = "\n\n".join(_compress_tool_text(r) for r in tool_results)
         msg = {"role": "assistant", "content": round_response}
         if round_reasoning:
             msg["reasoning_content"] = round_reasoning
@@ -1575,12 +1578,34 @@ _VERIFIER_EFFECTFUL_TOOLS = {
 }
 _VERIFIER_MAX_ROUNDS = 2  # cap re-verify cycles per turn — never loop forever
 
-# Tools whose output contains externally-sourced content that must be wrapped
-# with untrusted_context_message() before being fed back to the LLM.  Prevents
-# a malicious page / file from injecting instructions into the agent's context.
-_EXTERNALLY_SOURCED_TOOLS = frozenset({
-    "web_fetch", "web_search", "read_file", "grep",
+# Tools whose output is written by the app itself. Every other tool can hand
+# back text someone else wrote (a page, an email, a file, shell output, an MCP
+# server's reply), so its result is wrapped with untrusted_context_message()
+# before the model sees it. Listing the safe tools, not the risky ones, means a
+# new tool or MCP server is covered without anyone remembering to add it.
+_APP_AUTHORED_RESULT_TOOLS = frozenset({
+    "ask_user", "update_plan", "ui_control",
+    "create_document", "update_document", "edit_document", "suggest_document",
 })
+
+
+def _tool_result_for_model(tool_type: str, formatted: str) -> str:
+    """Tool output as the model should see it: shortened, then marked as data."""
+    if tool_type in _APP_AUTHORED_RESULT_TOOLS:
+        return formatted
+    return untrusted_context_message(tool_type, _compress_tool_text(formatted))["content"]
+
+
+def _compress_tool_text(text: str) -> str:
+    """Shorten tool output, unless it is already wrapped as untrusted data:
+    shortening the wrapped text could drop the guard markers around it."""
+    if text.startswith(UNTRUSTED_CONTEXT_HEADER):
+        return text
+    try:
+        from src.llmlingua_compressor import compress_tool_output
+    except Exception:
+        return text
+    return compress_tool_output(text)
 
 
 def _build_actions_snapshot(tool_events: list, limit: int = 8000) -> str:
@@ -1776,7 +1801,7 @@ async def stream_agent_loop(
         disabled_tools.update(tool_policy.all_disabled_names())
         if tool_policy.disable_mcp:
             mcp_mgr = None
-    guide_only = bool(tool_policy and tool_policy.mode == "guide_only")
+    guide_only = bool(tool_policy and tool_policy.block_all_tool_calls)
     # Chat merges the admin's switched-off tools itself. Do it here as well so
     # scheduled tasks, agent threads, background follow-ups, skill tests and
     # teacher runs honour the same switches.
@@ -2006,7 +2031,7 @@ async def stream_agent_loop(
         else:
             messages.insert(0, {"role": "system", "content": _plan_note})
         logger.info("[plan] pinned approved plan (%d chars) for execution turn", len(approved_plan))
-    if guide_only:
+    if guide_only and tool_policy.mode == "guide_only":
         if messages and messages[0].get("role") == "system":
             messages[0]["content"] = GUIDE_ONLY_DIRECTIVE + "\n\n" + (messages[0].get("content") or "")
         else:
@@ -2151,8 +2176,9 @@ async def stream_agent_loop(
         # Merge native tool schemas with MCP tool schemas, filtering out
         # Only send function schemas for API models (OpenAI, Anthropic, etc.).
         # Local models use fenced code blocks or <tool_code> — schemas add overhead.
-        if _force_answer:
-            # Loop-breaker decided the model has enough info but keeps
+        if _force_answer or guide_only:
+            # No tools are allowed this turn, or the
+            # loop-breaker decided the model has enough info but keeps
             # calling tools. Send NO tools this round so it's forced to
             # write the answer instead of flailing further.
             all_tool_schemas = []
@@ -2927,9 +2953,7 @@ async def stream_agent_loop(
             if block.tool_type in _VERIFIER_EFFECTFUL_TOOLS:
                 _effectful_used = True
 
-            formatted = format_tool_result(desc, result)
-            if block.tool_type in _EXTERNALLY_SOURCED_TOOLS:
-                formatted = untrusted_context_message(block.tool_type, formatted)["content"]
+            formatted = _tool_result_for_model(block.tool_type, format_tool_result(desc, result))
             tool_results.append(formatted)
             tool_result_texts.append(formatted)
 

@@ -759,8 +759,9 @@ def setup_agent_thread_routes() -> APIRouter:
             _res_data = _executed.get("result") or {}
             _inner = _res_data.get("result", _res_data)
             _res_str = json.dumps(_inner, ensure_ascii=False)[:3000]
+            from src.prompt_security import untrusted_context_message
             _inject_msgs = [
-                {"role": "user", "content": f"[Tool execution results]\n\n{_executed['tool_name']}: {_res_str}"}
+                untrusted_context_message("approved tool result", f"{_executed['tool_name']}: {_res_str}")
             ]
 
         messages = (

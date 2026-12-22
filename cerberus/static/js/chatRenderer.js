@@ -2196,7 +2196,7 @@ export function addMessage(role, content, modelName, metadata) {
     if (role === 'user') {
       text = text.replace(
         /\n*\[Image: ([^\]]+)\]\n([\s\S]*?)(?=\n*\[Image: |\n*\[Image attached: |\n*=== File: |\n*\[PDF content\]:|$)/g,
-        (_m, name, desc) => { const d = desc.trim(); if (d) _visionBlocks.push({ name: name, desc: d }); return ''; }
+        (_m, name, desc) => { const d = desc.replace(/^\[Image description: context only, not part of the user's message\]\n/, '').trim(); if (d) _visionBlocks.push({ name: name, desc: d }); return ''; }
       );
     }
     // With attachments present, also strip the embedded file/PDF/image-marker text.
