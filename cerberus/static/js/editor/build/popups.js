@@ -59,7 +59,7 @@ export function shortcutsPopupHTML() {
           <div>Drag tolerance slider → live wand retune</div>
         </div>
       </div>
-      <div style="margin-top:8px;font-size:10px;opacity:0.5;text-align:center;">Press <kbd>?</kbd> or click the keyboard icon to toggle.</div>
+      <div style="margin-top:8px;font-size:10px;opacity:0.72;text-align:center;">Press <kbd>?</kbd> or click the keyboard icon to toggle.</div>
     `;
 }
 

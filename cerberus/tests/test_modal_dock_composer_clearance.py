@@ -1,7 +1,9 @@
 from pathlib import Path
 
+from tests.helpers.css_source import read_app_css
 
-CSS = Path("static/style.css").read_text(encoding="utf-8")
+
+CSS = read_app_css()
 INIT_JS = Path("static/js/init.js").read_text(encoding="utf-8")
 
 

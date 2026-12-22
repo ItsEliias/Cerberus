@@ -33,7 +33,7 @@ function _ensureStyles() {
 .cc-trader-tab {
   padding: 16px;
   color: var(--cc-fg);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -54,14 +54,14 @@ function _ensureStyles() {
   border-color: color-mix(in srgb, var(--cc-fg) 18%, transparent);
 }
 .cc-trader-notice-title {
-  color: var(--cc-crimson);
+  color: var(--accent-text);
   font-weight: 700;
   font-size: 11px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   margin-bottom: 4px;
 }
 .cc-trader-notice--active .cc-trader-notice-title { color: var(--cc-fg); opacity: 0.8; }
-.cc-trader-notice-body { opacity: 0.65; }
+.cc-trader-notice-body { opacity: 0.75; }
 
 /* Card */
 .cc-trader-card {
@@ -74,7 +74,7 @@ function _ensureStyles() {
 /* Empty-state */
 .cc-trader-empty {
   font-size: 11px;
-  opacity: 0.38;
+  opacity: 0.75;
   padding: 6px 0 2px;
   letter-spacing: 0.08em;
 }
@@ -82,10 +82,10 @@ function _ensureStyles() {
 /* MODE flags */
 .cc-trader-mode-flags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .cc-trader-flag {
-  font-size: 9px; font-weight: 700; letter-spacing: 0.18em;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
   padding: 4px 10px; border-radius: 3px;
   border: 1px solid var(--cc-border); color: var(--cc-fg);
-  opacity: 0.3; -webkit-appearance: none; appearance: none;
+  opacity: 0.75; -webkit-appearance: none; appearance: none;
 }
 .cc-trader-flag--current {
   opacity: 0.8;
@@ -99,7 +99,7 @@ function _ensureStyles() {
   background: color-mix(in srgb, var(--cc-fg) 25%, transparent);
 }
 .cc-trader-kill-dot--armed { background: color-mix(in srgb, var(--cc-crimson) 70%, transparent); }
-.cc-trader-kill-label { opacity: 0.55; letter-spacing: 0.06em; }
+.cc-trader-kill-label { opacity: 0.75; letter-spacing: 0.06em; }
 
 /* Circuit breaker bar */
 .cc-trader-circuit-bar-wrap {
@@ -115,10 +115,10 @@ function _ensureStyles() {
 .cc-trader-circuit-bar--warn { background: color-mix(in srgb, var(--cc-crimson) 60%, transparent); }
 
 /* Approval gate */
-.cc-trader-gate-notice { margin-top: 10px; font-size: 10px; letter-spacing: 0.08em; line-height: 1.65; opacity: 0.55; }
+.cc-trader-gate-notice { margin-top: 10px; font-size: 10px; letter-spacing: 0.08em; line-height: 1.65; opacity: 0.75; }
 
 /* Admin access denied */
-.cc-trader-access-denied { padding: 24px 16px; font-size: 10px; letter-spacing: 0.14em; opacity: 0.45; text-align: center; }
+.cc-trader-access-denied { padding: 24px 16px; font-size: 10px; letter-spacing: 0.14em; opacity: 0.75; text-align: center; }
 
 /* Market data cards */
 .cc-trader-market-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
@@ -130,9 +130,9 @@ function _ensureStyles() {
   gap: 8px; flex-wrap: wrap;
 }
 .cc-trader-market-ticker { font-weight: 700; letter-spacing: 0.1em; opacity: 0.9; min-width: 90px; }
-.cc-trader-market-title { opacity: 0.6; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.cc-trader-market-title { opacity: 0.75; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
 .cc-trader-market-mid { font-weight: 700; letter-spacing: 0.06em; min-width: 40px; text-align: right; color: color-mix(in srgb, var(--cc-fg) 85%, transparent); }
-.cc-trader-market-vol { opacity: 0.4; font-size: 9px; min-width: 50px; text-align: right; }
+.cc-trader-market-vol { opacity: 0.75; font-size: 10px; min-width: 50px; text-align: right; }
 
 /* Brief cards */
 .cc-trader-brief-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
@@ -146,17 +146,17 @@ function _ensureStyles() {
 .cc-trader-brief-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .cc-trader-brief-ticker { font-weight: 700; letter-spacing: 0.1em; }
 .cc-trader-brief-dir {
-  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
   padding: 2px 6px; border-radius: 2px;
   background: color-mix(in srgb, var(--cc-fg) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--cc-border) 50%, transparent);
 }
 .cc-trader-brief-dir--YES { color: color-mix(in srgb, var(--cc-fg) 90%, transparent); }
-.cc-trader-brief-dir--NO  { opacity: 0.6; }
-.cc-trader-brief-dir--PASS { opacity: 0.4; }
-.cc-trader-brief-conf { opacity: 0.5; font-size: 9px; }
-.cc-trader-brief-rationale { opacity: 0.55; font-size: 9px; line-height: 1.5; margin-top: 2px; }
-.cc-trader-brief-ts { opacity: 0.3; font-size: 8px; margin-top: 4px; letter-spacing: 0.06em; }
+.cc-trader-brief-dir--NO  { opacity: 0.75; }
+.cc-trader-brief-dir--PASS { opacity: 0.75; }
+.cc-trader-brief-conf { opacity: 0.75; font-size: 10px; }
+.cc-trader-brief-rationale { opacity: 0.75; font-size: 10px; line-height: 1.5; margin-top: 2px; }
+.cc-trader-brief-ts { opacity: 0.75; font-size: 10px; margin-top: 4px; letter-spacing: 0.06em; }
 
 /* Candidate + order form (Phase 2) */
 .cc-trader-candidate {
@@ -182,23 +182,23 @@ function _ensureStyles() {
 .cc-trader-size-input:focus { outline: none; border-color: color-mix(in srgb, var(--cc-fg) 40%, transparent); }
 
 /* Loading / error states */
-.cc-trader-loading { font-size: 10px; opacity: 0.4; padding: 6px 0; letter-spacing: 0.1em; }
+.cc-trader-loading { font-size: 10px; opacity: 0.75; padding: 6px 0; letter-spacing: 0.1em; }
 .cc-trader-error { font-size: 10px; padding: 6px 0; letter-spacing: 0.08em; color: color-mix(in srgb, var(--cc-crimson) 70%, transparent); }
 
 /* Buttons */
 .cc-trader-btn {
   margin-top: 10px;
-  font-family: inherit; font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  font-family: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
   padding: 5px 14px; border-radius: 3px; cursor: pointer;
   background: transparent; color: var(--cc-fg);
   border: 1px solid color-mix(in srgb, var(--cc-border) 80%, transparent);
-  opacity: 0.65; -webkit-appearance: none; appearance: none;
+  opacity: 0.75; -webkit-appearance: none; appearance: none;
   transition: opacity 0.15s;
 }
 .cc-trader-btn:hover { opacity: 1; }
 .cc-trader-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 .cc-trader-order-btn {
-  font-family: inherit; font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  font-family: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
   padding: 4px 12px; border-radius: 3px; cursor: pointer;
   background: transparent; color: var(--cc-fg);
   border: 1px solid color-mix(in srgb, var(--cc-border) 80%, transparent);
@@ -211,7 +211,7 @@ function _ensureStyles() {
   border-color: color-mix(in srgb, var(--cc-crimson) 30%, transparent);
 }
 .cc-trader-order-btn--kill-msg {
-  font-size: 9px; opacity: 0.4; letter-spacing: 0.08em; margin-left: 4px;
+  font-size: 10px; opacity: 0.75; letter-spacing: 0.08em; margin-left: 4px;
 }
 
 /* Paper-sim stat rows */
@@ -221,9 +221,9 @@ function _ensureStyles() {
   border-bottom: 1px solid color-mix(in srgb, var(--cc-border) 40%, transparent);
 }
 .cc-trader-stat-row:last-child { border-bottom: none; }
-.cc-trader-stat-label { opacity: 0.5; letter-spacing: 0.06em; }
+.cc-trader-stat-label { opacity: 0.75; letter-spacing: 0.06em; }
 .cc-trader-stat-value { font-weight: 700; }
-.cc-trader-stat-value--loss { color: var(--cc-crimson); }
+.cc-trader-stat-value--loss { color: var(--accent-text); }
 .cc-trader-stat-value--gain { color: color-mix(in srgb, var(--cc-fg) 90%, transparent); }
 
 /* Ledger feed */
@@ -233,7 +233,7 @@ function _ensureStyles() {
   letter-spacing: 0.05em; opacity: 0.7;
 }
 .cc-trader-ledger-entry:last-child { border-bottom: none; }
-.cc-trader-ledger-ts { opacity: 0.45; font-size: 9px; }
+.cc-trader-ledger-ts { opacity: 0.75; font-size: 10px; }
 `;
   document.head.appendChild(s);
 }
@@ -444,7 +444,7 @@ function _renderBriefCards(briefs) {
         <span class="cc-trader-brief-ticker">${ticker}</span>
         <span class="cc-trader-brief-dir cc-trader-brief-dir--${dir}">${dir}</span>
         <span class="cc-trader-brief-conf">${conf}</span>
-        ${canOrder ? '<span class="cc-trader-brief-conf" style="opacity:0.3">▸ PAPER ORDER</span>' : ''}
+        ${canOrder ? '<span class="cc-trader-brief-conf" style="opacity:0.75">▸ PAPER ORDER</span>' : ''}
       </div>
       ${rationale ? `<div class="cc-trader-brief-rationale">${rationale}</div>` : ''}
       ${ts ? `<div class="cc-trader-brief-ts">${ts}</div>` : ''}
@@ -596,7 +596,7 @@ function _renderCandidate(c, briefId) {
   return `<div class="cc-trader-candidate">
     <div class="cc-trader-candidate-price">${ticker} · ${side.toUpperCase()} · ${priceStr}</div>
     <div class="cc-trader-order-row">
-      <span style="font-size:9px;opacity:0.5;letter-spacing:0.08em">SIZE</span>
+      <span style="font-size:10px;opacity:0.72;letter-spacing:0.08em">SIZE</span>
       <input type="number" class="cc-trader-size-input" id="${formId}-size"
         value="1" min="1" max="100" step="1">
       <button class="cc-trader-order-btn" ${disabled}
@@ -605,7 +605,7 @@ function _renderCandidate(c, briefId) {
       </button>
       ${killMsg}
     </div>
-    <div id="${formId}-result" style="font-size:9px;margin-top:4px;opacity:0.6;letter-spacing:0.08em"></div>
+    <div id="${formId}-result" style="font-size:10px;margin-top:4px;opacity:0.72;letter-spacing:0.08em"></div>
   </div>`;
 }
 
