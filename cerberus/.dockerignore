@@ -9,7 +9,8 @@ __pycache__/
 dist/
 build/
 .env
-.env.bak.*
+.env.*
+!.env.example
 /data/
 /logs/
 .git/

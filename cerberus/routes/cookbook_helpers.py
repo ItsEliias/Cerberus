@@ -6,6 +6,7 @@ import ntpath
 import os
 import posixpath
 import re
+import secrets
 import shlex
 
 from fastapi import HTTPException
@@ -61,7 +62,7 @@ def _git_bash_path(path: str) -> str:
 
 
 def _validate_repo_id(v: str | None) -> str:
-    if not v or not _REPO_ID_RE.match(v):
+    if not v or not _REPO_ID_RE.fullmatch(v):
         raise HTTPException(400, "Invalid repo_id — must be <org>/<name> using [A-Za-z0-9._-]")
     return v
 
@@ -69,7 +70,7 @@ def _validate_repo_id(v: str | None) -> str:
 def _validate_serve_model_id(v: str | None) -> str:
     if not v:
         raise HTTPException(400, "repo_id is required")
-    if _REPO_ID_RE.match(v) or _LOCAL_MODEL_ID_RE.match(v) or _OLLAMA_MODEL_ID_RE.match(v):
+    if _REPO_ID_RE.fullmatch(v) or _LOCAL_MODEL_ID_RE.fullmatch(v) or _OLLAMA_MODEL_ID_RE.fullmatch(v):
         return v
     raise HTTPException(400, "Invalid repo_id — must be <org>/<name>, an Ollama name:tag, or a cached local model id")
 
@@ -77,7 +78,7 @@ def _validate_serve_model_id(v: str | None) -> str:
 def _validate_include(v: str | None) -> str | None:
     if v is None or v == "":
         return None
-    if not _INCLUDE_RE.match(v):
+    if not _INCLUDE_RE.fullmatch(v):
         raise HTTPException(400, "Invalid include pattern")
     return v
 
@@ -85,7 +86,7 @@ def _validate_include(v: str | None) -> str | None:
 def _validate_token(v: str | None) -> str | None:
     if v is None or v == "":
         return None
-    if not _TOKEN_RE.match(v):
+    if not _TOKEN_RE.fullmatch(v):
         raise HTTPException(400, "Invalid token characters")
     return v
 
@@ -96,7 +97,7 @@ def _validate_local_dir(v: str | None) -> str | None:
     if len(v) >= 2 and v[0] == v[-1] and v[0] in {"'", '"'}:
         v = v[1:-1]
     v = v.rstrip("/") or "/"
-    if not (_LOCAL_DIR_RE.match(v) or _WINDOWS_LOCAL_DIR_RE.match(v)):
+    if not (_LOCAL_DIR_RE.fullmatch(v) or _WINDOWS_LOCAL_DIR_RE.fullmatch(v)):
         raise HTTPException(400, "Invalid local_dir — must be an absolute or ~ path with no shell metacharacters")
     # Reject path segments that start with '-' (option injection). '-' is in the
     # allowlist, so a dir like ``/models/-rf`` or ``D:\models\-rf`` could be read
@@ -522,8 +523,9 @@ def _cached_model_scan_script(model_dirs: list[str] | None = None, add_hf_cache:
 def _ps_squote(v: str) -> str:
     """Escape a value for PowerShell single-quoted string interpolation.
     Belt-and-suspenders on top of _validate_token's regex — if the regex
-    is ever loosened, this still keeps the heredoc shell-safe."""
-    return v.replace("'", "''")
+    is ever loosened, this still keeps the heredoc shell-safe. PowerShell ends
+    a single-quoted string on typographic single quotes too."""
+    return re.sub(r"(['\u2018\u2019\u201a\u201b])", r"\1\1", v)
 
 
 def _bash_squote(v: str) -> str:
@@ -545,10 +547,34 @@ _SERVE_CMD_ALLOWLIST = {
 # prelude that resolves the cached .gguf on the target host before serving:
 #   MODEL_FILE=$( { find …; find …; } | head -1 ) && { [ -n "$MODEL_FILE" ] && \
 #   [ -f "$MODEL_FILE" ]; } || { echo "ERROR…"; exit 1; } && <serve> || <serve>
-# That legitimately needs $(...)/&&/||, so we recognise this exact shape and
-# validate the serve binaries it guards rather than rejecting it wholesale.
+# That legitimately needs $(...)/&&/||, so we recognise this exact shape, with
+# only the two path lookups the launchers emit inside $(...), and validate the
+# serve commands it guards rather than rejecting it wholesale.
+_SQ_REST = r"(?:'[^'\n\r`]*'|\\')*"  # more quoted pieces, e.g. 'it'\''s'
+_PATH_ARG = (
+    r"(?:'[\w./~][^'\n\r`]*'" + _SQ_REST
+    + r'|"\$HOME/[^"\n\r`$\\]*"'
+    + r"|[\w./~][\w./~:-]*)"
+)
+_PRINTF_SUBSHELL = (
+    r"\$\([ \t]*printf[ \t]+%s[ \t]+(?:" + _PATH_ARG
+    + r"|\$\{HOME\}'[^'\n\r`]*'" + _SQ_REST + r")[ \t]*\)"
+)
+_FIRST_SORTED = r"(?:[ \t]+2>/dev/null)?[ \t]*\|[ \t]*sort"
+_GGUF_FIND = (
+    r"find[ \t]+" + _PATH_ARG
+    + r"[ \t]+-name[ \t]+'(?:\*-00001-of-\*\.gguf|\*\.gguf)'" + _FIRST_SORTED + r"[ \t]*;[ \t]*"
+)
+_GGUF_FIND_SUBSHELL = r"\$\([ \t]*\{[ \t]*(?:" + _GGUF_FIND + r")+\}[ \t]*\|[ \t]*head[ \t]+-1[ \t]*\)"
+_MMPROJ_FIND_SUBSHELL = (
+    r"\$\([ \t]*find[ \t]+" + _PATH_ARG + r"[ \t]+-iname[ \t]+'mmproj\*\.gguf'"
+    + _FIRST_SORTED + r"[ \t]*\|[ \t]*head[ \t]+-1[ \t]*\)"
+)
+_SERVE_SUBSHELL_RE = re.compile(f"{_PRINTF_SUBSHELL}|{_GGUF_FIND_SUBSHELL}|{_MMPROJ_FIND_SUBSHELL}")
 _GGUF_PRELUDE_RE = re.compile(
-    r'^MODEL_FILE=\$\([^\n]*?\)\s*&&\s*\{[^{}]*\}\s*\|\|\s*\{[^{}]*\}\s*&&\s*'
+    rf"MODEL_FILE=(?:{_PRINTF_SUBSHELL}|{_GGUF_FIND_SUBSHELL})[ \t]*&&[ \t]*"
+    r'\{[ \t]*\[ -n "\$MODEL_FILE" \][ \t]*&&[ \t]*\[ -f "\$MODEL_FILE" \];[ \t]*\}[ \t]*'
+    r'\|\|[ \t]*\{[ \t]*echo "[^"\n\r$`\\]*";[ \t]*exit 1;[ \t]*\}[ \t]*&&[ \t]*'
 )
 _OLLAMA_HOST_ASSIGNMENT_RE = re.compile(r"(?:^|\s)OLLAMA_HOST=([^\s]+)")
 _OLLAMA_BIND_RE = re.compile(r"^\[([^\]]+)\]:(\d+)$|^([^:]+):(\d+)$")
@@ -584,32 +610,326 @@ def _ollama_bind_from_cmd(cmd: str | None, *, default_host: str = "127.0.0.1") -
     return f"[{host}]" if bracketed_host else host, port
 
 
-def _check_serve_binary(seg: str) -> None:
-    """Validate that a single command segment starts with an allowlisted binary
-    (after skipping leading env-var assignments like `CUDA_VISIBLE_DEVICES=0`)."""
-    try:
-        tokens = shlex.split(seg) if seg.strip() else []
-    except ValueError:
-        raise HTTPException(400, "Invalid cmd — could not parse")
-    if not tokens:
-        return
-    env_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-    first = next((t for t in tokens if not env_re.match(t)), "")
-    base = os.path.basename(first)
+# Environment variables that make an allowlisted binary run inline code or load
+# another file as code. LD_PRELOAD stays allowed: vLLM documents it for tcmalloc.
+_DISALLOWED_SERVE_ENV_VARS = {
+    "BASH_ENV", "DYLD_INSERT_LIBRARIES", "LD_AUDIT", "NODE_OPTIONS",
+    "PYTHONHOME", "PYTHONINSPECT", "PYTHONSTARTUP",
+}
+_SERVE_ENV_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=")
+_SERVE_VAR_RE = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
+# node options that evaluate code, preload a file or open the inspector, which
+# runs any code sent to its port.
+_NODE_CODE_OPTIONS = {
+    "eval", "print", "interactive", "require", "import", "loader", "experimental-loader",
+    "run", "inspect", "inspect-brk", "inspect-wait",
+}
+# Per interpreter: short options that run code, short options that take a value
+# (the rest of the token, or the next one), long options that run code, and long
+# options whose value may be the next token.
+_INTERPRETER_OPTIONS = {
+    "python": ("c", "WXQ", {"command"}, {"check-hash-based-pycs"}),
+    "node": ("epir", "C", _NODE_CODE_OPTIONS, {
+        "allow-fs-read", "allow-fs-write", "build-snapshot-config", "conditions", "cpu-prof-dir",
+        "cpu-prof-interval", "cpu-prof-name", "diagnostic-dir", "disable-proto", "disable-warning",
+        "dns-result-order", "env-file", "env-file-if-exists", "experimental-config-file",
+        "experimental-package-map", "experimental-sea-config", "heap-prof-dir", "heap-prof-interval",
+        "heap-prof-name", "heapsnapshot-signal", "icu-data-dir", "input-type", "inspect-port",
+        "max-http-header-size", "max-old-space-size", "openssl-config", "policy-integrity",
+        "redirect-warnings", "report-dir", "report-directory", "report-filename", "report-signal",
+        "title", "tls-cipher-list", "use-largepages", "v8-pool-size", "watch-path",
+    }),
+    "npx": ("c", "pw", {"call"}, {"package", "workspace"}),
+}
+
+
+def _reject_inline_code(interpreter: str, args: list[str]) -> None:
+    """Refuse interpreter options that run inline code instead of a file or module.
+
+    Parses only the interpreter's own options, so `-c` after the script or the
+    module (`python3 -m llama_cpp.server -c 8192`) is left alone.
+    """
+    code_flags, value_flags, code_options, value_options = _INTERPRETER_OPTIONS[interpreter]
+
+    def _refuse() -> None:
+        raise HTTPException(400, f"Inline {interpreter} code is not allowed in cmd")
+
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        # bash would expand this to an option after it was checked as a path.
+        if "$" in arg and not re.match(r"\$(?:HOME|\{HOME\})/", arg):
+            _refuse()
+        if arg == "-" or args[i:] == ["--"]:
+            _refuse()  # code from stdin
+        if arg == "--":
+            i += 1
+            break
+        if not arg.startswith("-"):
+            break
+        if arg.startswith("--"):
+            name = arg[2:].split("=", 1)[0].replace("_", "-")
+            if name in code_options:
+                _refuse()
+            i += 2 if name in value_options and "=" not in arg else 1
+            continue
+        for pos, flag in enumerate(arg[1:], start=1):
+            if flag in code_flags:
+                _refuse()
+            if interpreter == "python" and flag == "m":
+                return
+            if flag in value_flags:
+                if pos == len(arg) - 1:
+                    i += 1
+                break
+        i += 1
+    if interpreter == "npx" and i < len(args):
+        _check_interpreter(args[i:])
+
+
+def _check_interpreter(words: list[str]) -> None:
+    base = os.path.basename(words[0])
+    name = "python" if base in {"python", "python3"} else base
+    if name in _INTERPRETER_OPTIONS:
+        _reject_inline_code(name, words[1:])
+
+
+def _check_serve_binary(tokens: list[str]) -> None:
+    """Validate that a command starts with an allowlisted binary (after leading
+    env-var assignments like `CUDA_VISIBLE_DEVICES=0`) and runs no inline code."""
+    idx = 0
+    while idx < len(tokens) and (m := _SERVE_ENV_RE.match(tokens[idx])):
+        if m.group(1).upper() in _DISALLOWED_SERVE_ENV_VARS:
+            raise HTTPException(400, f"Environment variable '{m.group(1)}' is not allowed in cmd")
+        idx += 1
+    base = os.path.basename(tokens[idx]) if idx < len(tokens) else ""
     if base not in _SERVE_CMD_ALLOWLIST:
         raise HTTPException(
             400,
             f"cmd binary '{base or '(empty)'}' is not allowed. Must start with one of: "
             f"{', '.join(sorted(_SERVE_CMD_ALLOWLIST))}",
         )
+    _check_interpreter(tokens[idx:])
 
 
-def _validate_serve_cmd(v: str | None) -> str | None:
+def _starts_as_path(word: list[tuple[str, str]]) -> bool:
+    """True if a word begins with a path, so a glob in it cannot match an option."""
+    kind, value = next((part for part in word if part[1]), ("", ""))
+    return kind == "home" or (kind == "var" and value == "HOME") or value.startswith(("/", "."))
+
+
+def _lex_serve_words(text: str) -> list[list[tuple[str, str]]]:
+    """Split a command into POSIX words, each a list of (kind, text) parts.
+
+    Kinds: "lit" literal text, "var" a `$NAME` or `${NAME}` written unquoted or
+    in double quotes, "home" a leading unquoted `~`, and "glob" an unquoted `*`
+    or `?` in a path. Unquoted shell operators and `$(` are refused.
+    """
+    words: list[list[tuple[str, str]]] = []
+    word: list[tuple[str, str]] | None = None
+    quote = ""
+    i = 0
+
+    def _add(kind: str, value: str) -> None:
+        if kind == "lit" and word and word[-1][0] == "lit":
+            word[-1] = ("lit", word[-1][1] + value)
+        else:
+            word.append((kind, value))
+
+    while i < len(text):
+        ch = text[i]
+        if not quote and ch in " \t":
+            if word is not None:
+                words.append(word)
+            word = None
+            i += 1
+            continue
+        if word is None:
+            word = []
+        if quote == "'":
+            if ch == "'":
+                quote = ""
+            else:
+                _add("lit", ch)
+        elif ch == quote:
+            quote = ""
+        elif ch == "\\":
+            if i + 1 == len(text):
+                raise ValueError("No escaped character")
+            i += 1
+            # As in shlex: inside double quotes `\` only escapes `"` and `\`.
+            _add("lit", ("\\" if quote and text[i] not in '"\\' else "") + text[i])
+        elif ch == "$" and (var := _SERVE_VAR_RE.match(text, i)):
+            _add("var", var.group(1) or var.group(2))
+            i = var.end()
+            continue
+        elif ch == "`" or text.startswith("$(", i):
+            raise HTTPException(400, "Invalid characters in cmd")
+        elif quote:
+            _add("lit", ch)
+        elif ch in "'\"":
+            quote = ch
+            _add("lit", "")
+        elif ch in ";|&<>(){}":
+            raise HTTPException(400, "Invalid characters in cmd")
+        elif ch == "~" and text[i + 1:i + 2] in ("", "/", " ", "\t") and (
+            not word or (len(word) == 1 and _SERVE_ENV_RE.fullmatch(word[0][1]))
+        ):
+            _add("home", ch)
+        elif ch in "*?" and _starts_as_path(word):
+            _add("glob", ch)
+        else:
+            _add("lit", ch)
+        i += 1
+    if quote:
+        raise ValueError("No closing quotation")
+    if word is not None:
+        words.append(word)
+    return words
+
+
+def _checked_serve_words(cmd: str) -> tuple[list[list[tuple[str, str]]], dict[str, str]]:
+    """Check one invocation. Return its words and the path lookups held out of it."""
+    subshells: dict[str, str] = {}
+
+    def _hold(match: re.Match[str]) -> str:
+        key = f"/subshell-{secrets.token_hex(8)}/"
+        subshells[key] = match.group(0)
+        return key
+
+    held = _SERVE_SUBSHELL_RE.sub(_hold, cmd)
+    try:
+        words = _lex_serve_words(held)
+        tokens = shlex.split(held)
+    except ValueError:
+        raise HTTPException(400, "Invalid cmd — could not parse")
+    # The lexer above must agree with shlex, which the binary check reads.
+    normalized = [_SERVE_VAR_RE.sub(lambda m: "$" + (m.group(1) or m.group(2)), t) for t in tokens]
+    lexed = ["".join(f"${v}" if k == "var" else v for k, v in w) for w in words]
+    if [_SERVE_VAR_RE.sub(lambda m: "$" + (m.group(1) or m.group(2)), t) for t in lexed] != normalized:
+        raise HTTPException(400, "Invalid cmd — could not parse")
+    _check_serve_binary(tokens)
+    return words, subshells
+
+
+def _split_held(value: str, subshells: dict[str, str]) -> list[tuple[str, str]]:
+    """Split literal text around held subshells into ("lit"|"sub", text) parts."""
+    parts = [("lit", value)] if value else []
+    for key, subshell in subshells.items():
+        parts = [
+            piece
+            for kind, text in parts
+            for n, chunk in enumerate(text.split(key) if kind == "lit" else [text])
+            for piece in ([("sub", subshell)] if n else []) + ([(kind, chunk)] if chunk else [])
+        ]
+    return parts
+
+
+def _render_serve_word(word: list[tuple[str, str]], subshells: dict[str, str]) -> str:
+    """Quote a word for bash so that it expands to exactly the parts it holds."""
+    out = ""
+    for kind, value in word:
+        if kind == "var":
+            out += f'"${value}"'
+        elif kind == "home":
+            out += '"$HOME"'
+        elif kind == "glob":
+            out += value
+        else:
+            for sub_kind, text in _split_held(value, subshells):
+                out += f'"{text}"' if sub_kind == "sub" else shlex.quote(text)
+    return out or "''"
+
+
+def _canonical_serve_invocation(cmd: str) -> str:
+    """Check one invocation and re-quote every word for bash.
+
+    The runner is a bash script, and bash reads some quoting differently from
+    the POSIX rules used for the check (`$'..'`, `${ cmd; }`, braces). Running
+    the re-quoted words means bash runs what was checked and nothing else.
+    """
+    words, subshells = _checked_serve_words(cmd)
+    out = []
+    assignments = True
+    for word in words:
+        kind, value = word[0] if word else ("lit", "")
+        env = _SERVE_ENV_RE.match(value) if assignments and kind == "lit" else None
+        assignments = env is not None
+        if env:
+            rest = ([("lit", value[env.end():])] if value[env.end():] else []) + word[1:]
+            out.append(env.group(0) + _render_serve_word(rest, subshells))
+        else:
+            out.append(_render_serve_word(word, subshells))
+    return " ".join(out)
+
+
+def _powershell_serve_statement(cmd: str) -> str:
+    """Render a validated serve command as one PowerShell call with literal arguments.
+
+    Leading `NAME=value` words become `$env:NAME` assignments. The find-based
+    model lookups need a POSIX shell, so they are refused.
+    """
+    words, subshells = _checked_serve_words(cmd)
+
+    def _expr(word: list[tuple[str, str]]) -> str:
+        pieces: list[str] = []
+        for kind, value in word:
+            if kind == "home" or (kind == "var" and value == "HOME"):
+                pieces.append("$HOME")
+            elif kind == "var":
+                pieces.append(f"$env:{value}")
+            else:
+                for sub_kind, text in _split_held(value, subshells):
+                    if sub_kind == "sub":
+                        arg = text[2:-1].strip()
+                        if not arg.startswith("printf"):
+                            raise HTTPException(400, "Model lookup in cmd is not supported on Windows hosts")
+                        # $(printf %s ${HOME}'/path') -> the path itself.
+                        arg = shlex.split(arg)[2]
+                        home = re.match(r"\$(?:HOME|\{HOME\})", arg)
+                        if home:
+                            pieces.append("$HOME")
+                            arg = arg[home.end():]
+                        text = arg
+                    pieces.append(f"'{_ps_squote(text)}'")
+        if len(pieces) > 1:
+            return "('' + " + " + ".join(pieces) + ")"
+        return pieces[0] if pieces else "''"
+
+    statements = []
+    call = []
+    for word in words:
+        kind, value = word[0] if word else ("lit", "")
+        env = _SERVE_ENV_RE.match(value) if not call and kind == "lit" else None
+        if env:
+            rest = ([("lit", value[env.end():])] if value[env.end():] else []) + word[1:]
+            statements.append(f"$env:{env.group(1)} = {_expr(rest)}")
+        else:
+            call.append(_expr(word))
+    return "; ".join(statements + ["& " + " ".join(call)])
+
+
+def _windows_serve_text(v: str) -> str:
+    """Rewrite PowerShell-style text to the POSIX grammar used for the check.
+
+    Outside single quotes, `\\` is a plain character and `$env:NAME` a variable.
+    """
+    pieces = re.split(r"('[^']*')", v)
+    pieces[::2] = [
+        re.sub(r"\$env:([A-Za-z_][A-Za-z0-9_]*)", r"${\1}", p.replace("\\", "\\\\"), flags=re.I)
+        for p in pieces[::2]
+    ]
+    return "".join(pieces)
+
+
+def _validate_serve_cmd(v: str | None, *, windows_text: bool = False) -> str | None:
     """Reject serve commands that aren't in the allowlist or contain shell metachars.
 
-    `req.cmd` is dropped verbatim into a bash/PowerShell wrapper script and
-    executed in a tmux session. Without this gate, an admin (or anyone in the
-    pre-fix world) could pass arbitrary shell payloads.
+    `req.cmd` is placed in a bash/PowerShell wrapper script and executed in a
+    tmux session. Without this gate, an admin (or anyone in the pre-fix world)
+    could pass arbitrary shell payloads. Returns the command re-quoted, so the
+    script runs the words that were checked. ``windows_text`` reads the input
+    the way PowerShell does, for remote Windows hosts.
 
     Leading env-var assignments (e.g. `CUDA_VISIBLE_DEVICES=0 python3 ...`)
     are stripped before checking the binary — several of our cmd builders
@@ -622,34 +942,24 @@ def _validate_serve_cmd(v: str | None) -> str | None:
     # `\` — that's a safe shell/shlex continuation, so the command stays ONE
     # logical invocation and the leading-token allowlist below still governs.
     v = re.sub(r"\\[ \t]*\r?\n[ \t]*", " ", v).strip()
-    # Backticks and raw newlines are never legitimate here.
-    if any(c in v for c in ("`", "\n", "\r")):
+    if not v:
+        return None
+    # Backticks and control characters (raw newlines too) are never legitimate here.
+    if "`" in v or re.search(r"[\x00-\x08\x0a-\x1f\x7f]", v):
         raise HTTPException(400, "Invalid characters in cmd")
+    if windows_text:
+        return _canonical_serve_invocation(_windows_serve_text(v))
 
     # Known GGUF launcher prelude → validate the serve invocation(s) it guards.
     m = _GGUF_PRELUDE_RE.match(v)
     if m:
-        rest = v[m.end():]
         # rest is `[ENV=…] python3 -m llama_cpp.server … || [ENV=…] llama-server …`
-        for part in rest.split("||"):
-            _check_serve_binary(part.strip())
-        return v
+        return m.group(0) + " || ".join(
+            _canonical_serve_invocation(part) for part in v[m.end():].split("||")
+        )
 
     # Otherwise: a single invocation — no shell metacharacters allowed.
-    # Temporarily replace safe $(printf %s ...) expressions with a placeholder
-    # to avoid triggering the metacharacter/command-injection checks.
-    cleaned_v = v
-    printf_matches = list(re.finditer(r"\$\(\s*printf\s+%s\s+([^\n()]*?)\)", v))
-    for match in printf_matches:
-        inner = match.group(1)
-        if not any(c in inner for c in (";", "&&", "||", "$(", "`")):
-            cleaned_v = cleaned_v.replace(match.group(0), "/placeholder/safe/path.gguf")
-
-    # (`$(` was the original intent; bare `$` is fine for shell-safe paths.)
-    if any(c in cleaned_v for c in (";", "&&", "||", "$(")):
-        raise HTTPException(400, "Invalid characters in cmd")
-    _check_serve_binary(v)
-    return v
+    return _canonical_serve_invocation(v)
 
 
 def _append_serve_preflight_exit_lines(runner_lines: list[str], *, keep_shell_open: bool) -> None:
@@ -908,7 +1218,7 @@ def _safe_env_prefix(ep: str | None) -> str | None:
             path = parts[1]
             if any(c in path for c in "\r\n;&|`$<>"):
                 raise HTTPException(400, "Invalid env_prefix")
-            return "& '" + path.replace("'", "''") + "'"
+            return "& '" + _ps_squote(path) + "'"
 
         raise HTTPException(400, "Invalid env_prefix")
     path = parts[1]
@@ -919,7 +1229,7 @@ def _safe_env_prefix(ep: str | None) -> str | None:
         path = "$HOME/" + path[2:]
     elif path == "~":
         path = "$HOME"
-    path = path.replace('"', '\\"')
+    path = path.replace("\\", "\\\\").replace('"', '\\"')
     return f'[ -f "{path}" ] && source "{path}" || true'
 
 

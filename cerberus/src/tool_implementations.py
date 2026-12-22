@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from src.constants import MAX_READ_CHARS, DEEP_RESEARCH_DIR, VAULT_FILE
 from src.tool_utils import get_mcp_manager
 from core.constants import internal_api_base
+from core.platform_compat import validate_ssh_target, validate_tmux_session
 
 logger = logging.getLogger(__name__)
 
@@ -1954,6 +1955,18 @@ def _internal_headers(owner: Optional[str] = None) -> Dict[str, str]:
     return headers
 
 
+def _cookbook_ssh_target(remote: Any, port: Any = "") -> tuple[str, str]:
+    """Validate an SSH target from tool arguments or saved state.
+
+    Quoting alone is not enough: ssh reads a host such as -oProxyCommand=...
+    as an option and runs it. Returns ("", "") for a local target.
+    """
+    if not str(remote or "").strip():
+        return "", ""
+    host, sport = validate_ssh_target(remote, port or None)
+    return host, sport or ""
+
+
 async def _cookbook_servers() -> Dict[str, Any]:
     """Return the cookbook's configured servers + the currently-selected
     default host. Shape: {default_host, hosts: [{host, platform, env, envPath}]}.
@@ -2820,6 +2833,10 @@ async def _cookbook_kill_session(session_id: str, *, remote_host: str = "",
     headers = _internal_headers()
     remote = remote_host or ""
     sport = ssh_port or ""
+    try:
+        session_id = validate_tmux_session(session_id)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
 
     # Look up the task's host + confirm it exists in state.
     state: Dict[str, Any] = {}
@@ -2841,6 +2858,10 @@ async def _cookbook_kill_session(session_id: str, *, remote_host: str = "",
                 sport = t.get("sshPort") or ""
             break
 
+    try:
+        remote, sport = _cookbook_ssh_target(remote, sport)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
     if remote:
         _pf = f"-p {shlex.quote(str(sport))} " if sport and str(sport) != "22" else ""
         cmd = (
@@ -2930,8 +2951,8 @@ async def do_tail_serve_output(content: str, owner: Optional[str] = None) -> Dic
         tail = 400
     tail = max(20, min(tail, 4000))
     headers = _internal_headers()
-    remote = (args.get("remote_host") or args.get("host") or "").strip()
-    sport = (args.get("ssh_port") or "").strip()
+    remote = str(args.get("remote_host") or args.get("host") or "").strip()
+    sport = str(args.get("ssh_port") or "").strip()
     # Resolve host from cookbook state if caller didn't pass one — same
     # lookup _cookbook_kill_session uses.
     if not remote:
@@ -2949,6 +2970,10 @@ async def do_tail_serve_output(content: str, owner: Optional[str] = None) -> Dic
                     if not sport:
                         sport = t.get("sshPort") or ""
                     break
+    try:
+        remote, sport = _cookbook_ssh_target(remote, sport)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
     # Prefer the persisted /tmp/cerberus-tmux/SESSION.log file over the
     # live tmux pane. The pane is what the user would see scrolling on
     # their screen — including the post-crash neofetch banner and the
@@ -3135,6 +3160,12 @@ async def do_adopt_served_model(content: str, owner: Optional[str] = None) -> Di
 
     if not sess or not model:
         return {"error": "tmux_session and model are required", "exit_code": 1}
+
+    try:
+        sess = validate_tmux_session(sess)
+        host, _ = _cookbook_ssh_target(host)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
 
     # Verify tmux session exists on the target host
     headers = _internal_headers()

@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from core.database import Note, SessionLocal
+from core.middleware import require_admin
 from src.auth_helpers import require_user
 
 logger = logging.getLogger(__name__)
@@ -47,8 +48,12 @@ async def _git(args: list[str], cwd: str) -> tuple[int, str, str]:
 
     Times out at _GIT_TIMEOUT_SEC. Captures both streams as UTF-8 with
     `errors=replace` so binary diff bytes never raise."""
+    # The repository's own config can name programs to run: a signature checker
+    # for `git log`, and a transport to fetch objects a partial clone lacks.
+    env = {**os.environ, "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}
     proc = await asyncio.create_subprocess_exec(
-        "git", *args, cwd=cwd,
+        "git", "-c", "log.showSignature=false", "-c", "core.fsmonitor=false", *args, cwd=cwd,
+        env=env,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -192,6 +197,9 @@ def setup_git_routes() -> APIRouter:
         request: Request, body: GitSummariseBody,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        if body.repo_path and body.repo_path.strip():
+            # Any other repository on the host is for admins only.
+            require_admin(request)
         repo_path = _validate_repo_path(body.repo_path)
         branch = _validate_branch(body.branch)
 
