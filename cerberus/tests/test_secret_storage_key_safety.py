@@ -261,3 +261,32 @@ def test_carddav_password_is_encrypted_and_upgraded(store, monkeypatch):
     assert "new-pass" not in path.read_text()
     asyncio.run(put({"carddav_username": "u", "carddav_password": "***"}, _admin="a"))
     assert cr._get_carddav_config()["password"] == "new-pass"
+
+
+# ── backups from another install ──
+
+def test_a_backup_from_another_install_does_not_block_saving_secrets(store):
+    from routes.backup_routes import _merge_backup
+    data, _ = store
+    foreign = "enc:" + Fernet(Fernet.generate_key()).encrypt(b"their password").decode()
+    backup = {"theme": "dark", "carddav_password": foreign,
+              "caldav": [{"url": "https://dav.example", "password": foreign}]}
+    current, unreadable = {}, set()
+    _merge_backup(current, backup, unreadable)
+    (data / "settings.json").write_text(json.dumps(current))
+    assert current == {"theme": "dark", "caldav": [{"url": "https://dav.example", "password": ""}]}
+    assert unreadable == {"carddav_password", "caldav"}
+    assert ss.decrypt(ss.encrypt("mine")) == "mine"
+
+
+def test_a_backup_from_this_install_keeps_its_secrets_and_never_loses_saved_ones(store):
+    from routes.backup_routes import _merge_backup
+    _, restart = store
+    mine, newer = ss.encrypt("old"), ss.encrypt("new")
+    current, unreadable = {"a": newer, "b": {"password": newer}}, set()
+    _merge_backup(current, {"a": mine}, unreadable)
+    assert current["a"] == mine and not unreadable
+    restart("")  # the key file goes missing: what is saved must survive an import
+    _merge_backup(current, {"a": mine, "b": {"password": mine}}, unreadable)
+    assert current == {"a": mine, "b": {"password": newer}}
+    assert unreadable == {"a", "b"}
