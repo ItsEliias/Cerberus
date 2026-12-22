@@ -9,13 +9,15 @@
 //   - Other static assets (images/fonts/libs): cache-first with bg refresh.
 //   - API / non-GET: never cached.
 // Bump CACHE_NAME whenever the precache list or SW logic changes.
-const CACHE_NAME = 'cerberus-v362-css-split';
+const CACHE_NAME = 'cerberus-v364-crimson';
 
 // Core shell precached on install so repeat opens are instant without any
 // network wait. Keep this list in sync with the <script type="module"> tags
 // and <link rel="stylesheet"> in index.html.
 const PRECACHE = [
   '/',
+  '/static/css/fonts.css',
+  '/static/jarvis-v2/tokens.css',
   '/static/css/app/01-base.css',
   '/static/css/app/02-sidebar.css',
   '/static/css/app/03-sidebar-sections.css',

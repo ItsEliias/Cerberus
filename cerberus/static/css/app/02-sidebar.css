@@ -1,3 +1,4 @@
+@layer app {
 /* ── Layout ── */
 /* Top bar — session meta + incognito, single row */
 .chat-top-bar {
@@ -27,7 +28,7 @@
       transform: translateY(-50%);
       background: color-mix(in srgb, var(--accent) 12%, transparent);
       border: 1px solid var(--accent);
-      color: var(--accent);
+      color: var(--accent-text);
       cursor: pointer;
       padding: 4px;
       border-radius: 6px;
@@ -48,7 +49,6 @@
 
     .chat-new-btn {
       position: absolute;
-      right: 7px;
       top: 50%;
       transform: translateY(-50%);
       background: none;
@@ -67,7 +67,7 @@
     }
     .chat-new-btn:hover {
       opacity: 1;
-      color: var(--accent);
+      color: var(--accent-text);
     }
     /* Flip new-chat and incognito when sidebar is on the right */
     body:has(.sidebar.right-side) .chat-new-btn {
@@ -89,11 +89,9 @@
       right: 0;
       top: 50%;
       transform: translateY(calc(-50% - 2px));
-      font-size: 0.75em;
       line-height: 1;
       /* 70% mix keeps the chat title clearly above the WCAG AA 4.5:1
          contrast threshold (40% only reached ~2.8:1). */
-      color: color-mix(in srgb, var(--fg) 70%, transparent);
       white-space: nowrap;
       display: flex;
       align-items: center;
@@ -109,9 +107,6 @@
       text-overflow: ellipsis;
       cursor: pointer;
     }
-    .chat-meta-overlay:hover {
-      color: color-mix(in srgb, var(--fg) 75%, transparent);
-    }
     /* Offline model rows */
     .models-row-offline {
       opacity: 0.4;
@@ -125,7 +120,7 @@
       color: var(--danger, #f44);
       font-size: 0.8em;
       margin-left: 4px;
-      opacity: 0.7;
+      opacity: 0.75;
     }
     .chat-meta-overlay:empty,
     .chat-meta-overlay:not(:has(#current-meta:not(:empty))) {
@@ -139,16 +134,10 @@
       margin-right: -20px;
     }
     .export-dl-btn {
-      background: none; border: none;
-      color: inherit;
+      
       cursor: pointer;
-      padding: 4px 5px; border-radius: 4px;
+      
       display: flex; align-items: center;
-      transition: color 0.08s, background 0.08s;
-    }
-    .export-dl-btn:hover {
-      color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 12%, transparent);
     }
     .export-dropdown-menu {
       display: none;
@@ -164,7 +153,6 @@
       padding: 6px 8px; font-size: 11px; cursor: pointer;
       border-radius: 6px; color: var(--fg); white-space: nowrap;
       display: flex; align-items: center; gap: 10px;
-      transition: background 0.1s;
     }
     .export-dropdown-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
     .export-dropdown-item .dropdown-icon {
@@ -196,8 +184,6 @@
     }
     .sidebar {
       width: 240px;
-      background: var(--sidebar-bg, var(--panel));
-      border-right: 1px solid var(--border);
       transition: width 0.25s ease, opacity 0.2s ease, padding 0.25s ease;
       display: flex;
       flex-direction: column;
@@ -219,11 +205,9 @@
       height: 100%;
       cursor: col-resize;
       z-index: 10;
-      background: transparent;
     }
     .sidebar-resize-handle:hover,
     .sidebar-resize-handle.dragging {
-      background: var(--accent);
       opacity: 0.6;
     }
     .sidebar.right-side .sidebar-resize-handle {
@@ -237,7 +221,6 @@
     .sidebar.right-side {
       order: 2;
       margin: 0;
-      border-right: none;
       border-left: 1px solid var(--border);
     }
     .sidebar.hidden {
@@ -289,13 +272,13 @@
       font-size: 10px;
       font-weight: 600;
       color: var(--fg);
-      opacity: 0.7;
+      opacity: 0.75;
       flex-shrink: 0;
       text-transform: uppercase;
     }
 
     .user-bar-name {
-      font-size: 9.75px;
+      font-size: 10px;
       font-weight: 500;
       color: var(--fg);
       opacity: 0.8;
@@ -343,10 +326,9 @@
       flex-shrink: 0;
       min-height: 40px;
       border: none !important;
-      box-shadow: none !important;
+      box-shadow: none;
       position: relative;
       z-index: 3;
-      background: var(--sidebar-bg, var(--panel));
     }
     .sidebar-hamburger {
       display: none !important; /* external #hamburger-btn is the only toggle */
@@ -404,7 +386,6 @@
       padding: 8px;
     }
     .sidebar.right-side .sidebar-brand {
-      justify-content: flex-start;
       padding: 2px 30px 4px 4px;
     }
     .sidebar.right-side .sidebar-brand-title {
@@ -495,14 +476,14 @@
       height: 34px;
       border: none;
       background: transparent;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       font-size: 16px;
       border-radius: 6px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      opacity: 0.5;
+      opacity: 0.75;
       transition: opacity 0.08s, background 0.08s;
     }
     .rail-notes-badge {
@@ -514,8 +495,8 @@
       padding: 0 3px;
       border-radius: 7px;
       background: color-mix(in srgb, var(--accent) 85%, var(--bg));
-      color: var(--bg);
-      font-size: 9px;
+      color: var(--on-accent);
+      font-size: 10px;
       font-weight: 700;
       line-height: 14px;
       text-align: center;
@@ -551,7 +532,7 @@
     /* Individual card — subtle accent border tint when a reminder has fired */
     .note-card.note-card-reminder-due .note-card-reminder {
       background: color-mix(in srgb, var(--red) 22%, transparent);
-      color: var(--red);
+      color: var(--accent-text);
       font-weight: 600;
     }
     .icon-rail-btn:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -691,7 +672,7 @@
       .minimized-dock-chip {
         width: 40px; height: 40px;
         padding: 0 !important;
-        border-radius: 50% !important;
+        border-radius: 50%;
         justify-content: center;
         position: relative;
         overflow: visible;
@@ -702,7 +683,7 @@
       .minimized-dock-x { display: none !important; }
       .minimized-dock-chip.chip-free-drag {
         box-shadow: 0 8px 22px rgba(0,0,0,0.55),
-                    0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 50%, transparent) !important;
+                    0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 50%, transparent);
       }
       /* Long-press hint — chip swells and settles while the detach timer
          counts down so the user feels feedback before the bubble peels out
@@ -715,7 +696,7 @@
             color-mix(in srgb, var(--accent, var(--red)) 34%, var(--panel, var(--bg))),
             color-mix(in srgb, #7dd3fc 26%, var(--panel, var(--bg))) 52%,
             color-mix(in srgb, #f0abfc 22%, var(--panel, var(--bg))));
-        border-color: color-mix(in srgb, var(--accent, var(--red)) 72%, #fff 12%) !important;
+        border-color: color-mix(in srgb, var(--accent, var(--red)) 72%, #fff 12%);
         animation: chip-long-press-pulse 0.82s ease-in-out infinite;
         z-index: 10030;
       }
@@ -751,7 +732,7 @@
          tell at a glance which floating bubble belongs to the visible
          modal. Tap it to minimize. */
       .minimized-dock-chip.chip-active {
-        border-color: var(--accent, var(--red)) !important;
+        border-color: var(--accent, var(--red));
         box-shadow: 0 4px 14px rgba(0,0,0,0.35),
                     0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
       }
@@ -844,7 +825,7 @@
       padding: 0 4px;
       background: var(--accent, var(--red));
       color: #fff;
-      font-size: 9px;
+      font-size: 10px;
       font-weight: 700;
       line-height: 16px;
       text-align: center;
@@ -861,7 +842,7 @@
       padding: 0 6px;
       background: var(--accent, var(--red));
       color: #fff;
-      font-size: 9px;
+      font-size: 10px;
       font-weight: 700;
       line-height: 16px;
       white-space: nowrap;
@@ -873,7 +854,7 @@
     .minimized-dock-x {
       display: inline-flex; align-items: center; justify-content: center;
       width: 16px; height: 16px; border-radius: 50%;
-      font-size: 14px; line-height: 1; opacity: 0.4;
+      font-size: 14px; line-height: 1; opacity: 0.75;
       margin-left: 3px;
     }
     .minimized-dock-x:hover { opacity: 1; background: color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -963,7 +944,7 @@
       stroke: var(--accent, var(--red));
       position: relative;
       left: -1px;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     /* Shared notification dot for sidebar section titles. Single source of
        truth so chats / email / assistant / future-section dots all sit at
@@ -977,7 +958,7 @@
          instead of trailing right after each (differently-sized) label. */
       margin-left: auto;
       border-radius: 50%;
-      background: var(--accent, var(--red));
       flex-shrink: 0;
       vertical-align: middle;
     }
+}

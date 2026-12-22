@@ -1,3 +1,4 @@
+@layer app {
 /* ===== Settings Modal Layout ===== */
 .settings-modal-content {
   width: min(720px, 92vw);
@@ -21,11 +22,6 @@
 @media (min-width: 769px) {
   #settings-modal { align-items: flex-start; }
   #settings-modal .settings-modal-content { margin-top: 7vh; }
-}
-
-.settings-modal-content .modal-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
 }
 
 .settings-layout {
@@ -56,21 +52,14 @@
 .settings-sidebar {
   width: 160px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border);
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: color-mix(in srgb, var(--fg) 2%, transparent);
 }
 
 .settings-sidebar-label {
-  font-size: 9px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  opacity: 0.35;
-  padding: 4px 12px 2px;
 }
 .settings-nav-item {
   display: flex;
@@ -79,75 +68,48 @@
   padding: 8px 10px;
   border: none;
   background: none;
-  color: var(--color-muted);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
   cursor: pointer;
-  border-radius: 6px;
-  transition: all 0.1s;
   text-align: left;
   white-space: nowrap;
 }
 
-.settings-nav-item:hover {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: var(--fg);
-}
-
-.settings-nav-item.active {
-  background: color-mix(in srgb, var(--red) 12%, transparent);
-  color: var(--red);
-}
-
-.settings-nav-item svg {
-  flex-shrink: 0;
-  opacity: 0.7;
-}
-
-.settings-nav-item.active svg {
-  opacity: 1;
-}
-
-.settings-sidebar-divider { height: 1px; background: var(--border); margin: 8px 12px; }
+.settings-sidebar-divider { height: 1px;   }
 
 /* Keyboard shortcuts */
 .shortcut-category {
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
-  opacity: 0.4; padding: 8px 0 4px; margin-top: 4px;
+   font-weight: 600; 
+  opacity: 0.4; padding: 8px 0 4px;
 }
 .shortcut-category:first-child { margin-top: 0; padding-top: 0; }
 .shortcut-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+  padding: 5px 0;
 }
-.shortcut-row:last-child { border-bottom: none; }
 .shortcut-row.shortcut-conflict { background: color-mix(in srgb, var(--warn) 6%, transparent); border-radius: 4px; padding: 5px 6px; }
 .shortcut-label { font-size: 12px; display: flex; align-items: center; gap: 6px; }
 .shortcut-icon { display: inline-flex; opacity: 0.5; flex-shrink: 0; }
 .shortcut-warn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 14px; height: 14px; border-radius: 50%; background: var(--warn); color: #fff;
-  font-size: 9px; font-weight: 700; margin-left: 4px;
+  font-size: 10px; font-weight: 700; margin-left: 4px;
 }
 .shortcut-controls { display: flex; align-items: center; gap: 4px; }
 /* Inline hint shown while rebinding a shortcut ("press a key" → "↵ Enter
    to save"). Subtle so it doesn't compete with the key caps. */
 .shortcut-hint {
   font-size: 10px;
-  opacity: 0.6;
-  color: var(--accent, var(--red));
+  opacity: 0.75;
+  color: var(--accent-text);
   white-space: nowrap;
   margin-right: 2px;
 }
 .shortcut-hint[hidden] { display: none; }
 .shortcut-key {
-  font-family: inherit; font-size: 0; padding: 2px 4px;
-  background: transparent; border: none; border-radius: 4px;
-  color: var(--fg); cursor: pointer; display: flex; align-items: center; gap: 2px;
+    padding: 2px 4px;
+   
+   cursor: pointer; display: flex; align-items: center; gap: 2px;
   transition: all 0.15s;
 }
-.shortcut-key:hover { background: color-mix(in srgb, var(--accent, #cc6a3a) 8%, transparent); }
 /* Unbound shortcut — show a dashed "Set" placeholder instead of keycaps. */
 .shortcut-key-unset { font-size: 10px; }
 .shortcut-unset {
@@ -155,7 +117,7 @@
   padding: 2px 8px;
   border: 1px dashed var(--border);
   border-radius: 4px;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 .shortcut-key-unset:hover .shortcut-unset { border-color: var(--accent, var(--red)); color: var(--fg); }
 .shortcut-key kbd {
@@ -165,14 +127,13 @@
      normal text and clearly mark "this is a key you press". */
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, var(--bg));
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 40%, var(--border));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 3px;
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent, var(--red)) 25%, transparent);
   line-height: 1.4;
   font-weight: 600;
 }
 .shortcut-key.listening {
-  background: color-mix(in srgb, var(--accent, #cc6a3a) 10%, transparent);
   animation: shortcut-pulse 1s infinite;
 }
 .shortcut-key.listening kbd { border-color: var(--accent, #cc6a3a); }
@@ -214,14 +175,12 @@
   .settings-sidebar {
     width: auto;
     flex-direction: row;
-    border-right: none;
     border-bottom: 1px solid var(--border);
     overflow-x: auto;
     padding: 6px;
   }
   .settings-nav-item {
     padding: 6px 10px;
-    font-size: 11px;
   }
 }
 
@@ -236,7 +195,6 @@
     width: auto;
     max-height: none;
     flex-direction: row;
-    border-right: none;
     border-bottom: 1px solid var(--border);
     overflow-x: auto;
     overflow-y: hidden;
@@ -253,7 +211,6 @@
   .settings-nav-item {
     flex: 0 0 auto;
     padding: 6px 10px;
-    font-size: 11px;
   }
   .settings-panels {
     padding: 12px 14px;
@@ -428,4 +385,5 @@ body:not(.welcome-ready) #welcome-screen {
     animation: none !important;
     transition: none !important;
   }
+}
 }

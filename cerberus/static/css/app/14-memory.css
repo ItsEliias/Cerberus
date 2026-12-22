@@ -1,3 +1,4 @@
+@layer app {
 /* ===== MEMORY MODAL ===== */
 .memory-modal-content {
   width: min(560px, 90vw);
@@ -19,9 +20,6 @@
 @media (prefers-reduced-motion: reduce) {
   .memory-modal-content::before { animation: none; opacity: 0.4; }
 }
-.memory-modal-content .modal-header h4 {
-  font-size: 1rem;
-}
 
 .memory-modal-body {
   display: flex;
@@ -41,7 +39,6 @@
 .memory-tabs {
   display: flex;
   gap: 0;
-  border-bottom: 1px solid var(--border);
   margin: -4px -4px 0;
   padding: 0 4px;
   flex-shrink: 0;
@@ -49,23 +46,16 @@
 .memory-tab {
   background: none;
   border: none;
-  color: var(--fg);
-  opacity: 0.5;
-  font-size: 12px;
-  font-family: inherit;
+  color: var(--fg-secondary);
   padding: 8px 14px;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s, background 0.15s;
 }
 .memory-tab:hover {
-  opacity: 0.8;
+  color: var(--fg);
   background: color-mix(in srgb, var(--fg) 5%, transparent);
 }
 .memory-tab.active {
-  opacity: 1;
-  color: var(--red);
-  border-bottom-color: var(--red);
+  color: var(--fg);
 }
 .memory-tab-panel {
   display: flex;
@@ -182,7 +172,7 @@
   font-size: 11px;
   line-height: 1.5;
   /* 65% keeps this description text above WCAG AA 4.5:1 (50% was ~3.9:1). */
-  color: color-mix(in srgb, var(--fg) 65%, transparent);
+  color: var(--fg-secondary);
 }
 
 .memory-add-row {
@@ -221,7 +211,7 @@ textarea.memory-add-input {
   line-height: 1.4;
 }
 .memory-add-input::placeholder {
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
 }
 
 .memory-add-input:focus {
@@ -249,7 +239,7 @@ textarea.memory-add-input {
 .memory-add-btn:hover {
   background: var(--panel);
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 .memory-toolbar {
@@ -268,7 +258,7 @@ textarea.memory-add-input {
 .memory-toolbar-btn {
   background: none;
   border: 1px solid var(--border);
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   font-size: 11px;
   height: 24px;
   padding: 0 8px;
@@ -287,7 +277,7 @@ textarea.memory-add-input {
 .memory-toolbar-btn.active {
   background: color-mix(in srgb, var(--red) 15%, transparent);
   border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 .memory-toolbar-btn.danger {
@@ -314,7 +304,7 @@ textarea.memory-add-input {
   gap: 5px;
   font-size: 11px;
   height: 24px;
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   cursor: pointer;
   padding: 0 4px;
   user-select: none;
@@ -454,7 +444,7 @@ textarea.memory-add-input {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   font-size: 10px;
   padding: 4px 8px;
   border-radius: 4px;
@@ -467,7 +457,7 @@ textarea.memory-add-input {
 }
 
 #memory-selected-count {
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
   font-size: 10px;
   flex: 1;
 }
@@ -509,7 +499,7 @@ textarea.memory-add-input {
 
 .memory-count {
   font-size: 11px;
-  color: var(--color-muted);
+  color: var(--fg-secondary);
 }
 
 .memory-search-input {
@@ -543,25 +533,25 @@ textarea.memory-add-input {
 }
 
 .memory-item.task-paused {
-  opacity: 0.45 !important;
-  filter: saturate(0.55);
+  opacity: 0.85 !important;
+  filter: saturate(0.6);
   background: repeating-linear-gradient(
     45deg,
     color-mix(in srgb, var(--fg) 2%, transparent),
     color-mix(in srgb, var(--fg) 2%, transparent) 8px,
     color-mix(in srgb, var(--fg) 5%, transparent) 8px,
     color-mix(in srgb, var(--fg) 5%, transparent) 16px
-  ) !important;
+  );
 }
 .memory-item.task-paused:hover {
-  opacity: 0.85 !important;
+  opacity: 1 !important;
   filter: saturate(0.9);
 }
 .task-status-badge {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.3px;
@@ -571,22 +561,12 @@ textarea.memory-add-input {
   cursor: pointer;
   border: 1px solid transparent;
   line-height: 16px;
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, filter 0.12s ease;
   user-select: none;
 }
-.task-paused-badge {
-  color: var(--orange, #ffb86c);
-  background: color-mix(in srgb, var(--orange, #ffb86c) 22%, transparent);
-  border-color: color-mix(in srgb, var(--orange, #ffb86c) 35%, transparent);
-}
-.task-active-badge {
-  color: var(--green, #50fa7b);
-  background: color-mix(in srgb, var(--green, #50fa7b) 20%, transparent);
-  border-color: color-mix(in srgb, var(--green, #50fa7b) 35%, transparent);
-}
 .task-run-now-badge {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, transparent);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 34%, transparent);
 }
@@ -605,25 +585,17 @@ textarea.memory-add-input {
 .task-status-badge:hover {
   filter: brightness(1.08) saturate(1.15);
 }
-.task-paused-badge:hover {
-  background: color-mix(in srgb, var(--orange, #ffb86c) 30%, transparent);
-  border-color: color-mix(in srgb, var(--orange, #ffb86c) 55%, transparent);
-}
-.task-active-badge:hover {
-  background: color-mix(in srgb, var(--green, #50fa7b) 28%, transparent);
-  border-color: color-mix(in srgb, var(--green, #50fa7b) 55%, transparent);
-}
 .task-run-now-badge:hover {
   background: color-mix(in srgb, var(--accent, var(--red)) 24%, transparent);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 52%, transparent);
 }
 
 .task-builtin-badge {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 40%, transparent);
   padding: 1px 6px;
@@ -646,7 +618,6 @@ textarea.memory-add-input {
   background: color-mix(in srgb, var(--fg) 3%, transparent);
   max-height: 200px;
   flex-shrink: 0;        /* memory-list is a flex column; without this, items get squeezed to fit */
-  transition: all 0.15s;
 }
 
 .memory-item-title {
@@ -657,10 +628,6 @@ textarea.memory-add-input {
   white-space: nowrap;
 }
 
-.memory-item:hover {
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
-  border-color: color-mix(in srgb, var(--fg) 16%, transparent);
-}
 /* Synapse pulse — a brief horizontal light sweep runs left → right across
    each memory like a signal traversing a neural pathway. Per-item stagger
    via nth-child + varied durations keeps the list shimmering rather than
@@ -763,7 +730,7 @@ textarea.memory-add-input {
   border: 1px solid var(--red);
   border-radius: 4px;
   font-family: inherit;
-  font-size: 9px;
+  font-size: 10px;
   padding: 2px 3px;
   cursor: pointer;
   flex-shrink: 0;
@@ -833,7 +800,7 @@ textarea.memory-add-input {
 }
 
 .memory-dropdown-delete:hover {
-  color: var(--red) !important;
+  color: var(--accent-text) !important;
 }
 
 .memory-item-actions {
@@ -885,11 +852,11 @@ textarea.memory-add-input {
 
 /* Research-preview sub-sections — used by the research-tab expand pattern. */
 .doclib-research-section-label {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.55;
+  opacity: 0.75;
   margin: 8px 0 4px;
 }
 .doclib-research-sources ol {
@@ -899,7 +866,7 @@ textarea.memory-add-input {
   line-height: 1.5;
 }
 .doclib-research-sources a {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   text-decoration: none;
 }
 .doclib-research-sources a:hover { text-decoration: underline; }
@@ -921,7 +888,7 @@ textarea.memory-add-input {
 }
 
 .memory-item-btn.save {
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 .memory-item-btn.save:hover {
@@ -961,30 +928,11 @@ textarea.memory-add-input {
 }
 
 .memory-cat-chip {
-  background: none;
-  border: 1px solid var(--border);
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
-  font-size: 10px;
   height: 22px;
   padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  border-radius: 10px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s;
   text-transform: lowercase;
-}
-
-.memory-cat-chip:hover {
-  border-color: var(--red);
-  color: var(--red);
-}
-
-.memory-cat-chip.active {
-  background: color-mix(in srgb, var(--red) 15%, transparent);
-  border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  color: var(--red);
 }
 
 /* Sort select */
@@ -1021,7 +969,7 @@ textarea.memory-add-input {
   padding: 2px 6px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  color: var(--fg-secondary);
   text-transform: lowercase;
 }
 
@@ -1043,7 +991,7 @@ textarea.memory-add-input {
 }
 .memory-cat-goal {
   background: color-mix(in srgb, var(--red) 15%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 .memory-cat-task {
   background: color-mix(in srgb, #d19a66 15%, transparent);
@@ -1051,19 +999,19 @@ textarea.memory-add-input {
 }
 .memory-cat-pinned {
   background: color-mix(in srgb, var(--red) 15%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 /* Source and time metadata */
 .memory-item-source,
 .memory-item-time,
 .memory-item-uses {
-  font-size: 9px;
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  font-size: 10px;
+  color: var(--fg-muted);
 }
 .memory-item-uses {
-  font-family: monospace;
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  font-family: var(--font-mono);
+  color: var(--fg-secondary);
 }
 
 .memory-item-source::before,
@@ -1073,10 +1021,6 @@ textarea.memory-add-input {
 
 /* Empty state */
 .memory-empty {
-  padding: 24px 16px;
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
-  text-align: center;
-  font-size: 11px;
   font-style: italic;
 }
 
@@ -1106,7 +1050,7 @@ textarea.memory-add-input {
   justify-content: space-between;
   align-items: center;
   font-size: 11px;
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
   padding-bottom: 4px;
   border-bottom: 1px solid var(--border);
   /* Pin the title + save all/back controls to the top of the scrolling
@@ -1179,4 +1123,5 @@ textarea.memory-add-input {
   border-color: transparent;
   overflow: hidden;
   transition: opacity 0.3s, max-height 0.4s 0.1s, padding 0.4s 0.1s, border-color 0.3s;
+}
 }

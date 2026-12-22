@@ -1,9 +1,10 @@
+@layer app {
 /* Message count badge in the chat-meta header (next to the title).
        Auto-hides when empty so a brand-new chat doesn't show "0 msgs". */
 .chat-meta-count {
       font-size: inherit;
       font-weight: 400;
-      color: color-mix(in srgb, var(--fg) 35%, transparent);
+      color: var(--fg-muted);
       white-space: nowrap;
       user-select: none;
       margin-left: 6px;
@@ -11,10 +12,7 @@
     .chat-meta-count:empty { display: none; }
     /* Session cost indicator (next to chevron in header) */
     .session-cost-display {
-      font-size: inherit;
       font-weight: 400;
-      color: color-mix(in srgb, var(--fg) 35%, transparent);
-      white-space: nowrap;
       user-select: none;
       margin-right: 2px;
     }
@@ -37,7 +35,7 @@
       border-radius: 4px;
       /* 65% mix lifts the model label above the WCAG AA 4.5:1 threshold
          against the dark chat-bar (40% only reached ~2.9:1). */
-      color: color-mix(in srgb, var(--fg) 65%, transparent);
+      color: var(--fg-secondary);
       cursor: pointer;
       white-space: nowrap;
       transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -123,7 +121,7 @@
       border-color: var(--red);
     }
     .model-picker-menu input[type="text"]::placeholder {
-      color: color-mix(in srgb, var(--fg) 30%, transparent);
+      color: var(--fg-muted);
     }
     .model-picker-action-btn {
       appearance: none;
@@ -135,7 +133,7 @@
       border: 1px solid var(--border);
       border-radius: 4px;
       background: color-mix(in srgb, var(--fg) 4%, transparent);
-      color: color-mix(in srgb, var(--fg) 66%, transparent);
+      color: var(--fg-secondary);
       cursor: pointer;
       padding: 0;
       overflow: hidden;
@@ -150,7 +148,7 @@
       outline: none;
     }
     .model-picker-action-btn.primary {
-      color: var(--red);
+      color: var(--accent-text);
       background: color-mix(in srgb, var(--red) 8%, transparent);
     }
     .model-picker-action-btn svg {
@@ -188,14 +186,14 @@
       align-items: center;
       justify-content: center;
       padding: 5px 8px;
-      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      color: var(--fg-muted);
       font-size: 0.82em;
     }
     .model-picker-list .mp-section-label {
       font-size: 0.72em;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      opacity: 0.4;
+      opacity: 0.75;
       padding: 6px 8px 2px;
     }
     .model-picker-list .mp-section-label:first-child {
@@ -216,7 +214,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
       font-size: 0.9em;
-      opacity: 0.45;
+      opacity: 0.75;
     }
     /* Keyboard navigation highlight (Arrow keys in the search box). */
     .model-picker-list .model-switch-item.kb-active {
@@ -235,7 +233,7 @@
       border: none;
       background: transparent;
       cursor: pointer;
-      color: color-mix(in srgb, var(--fg) 22%, transparent);
+      color: var(--fg-muted);
       font-family: inherit;
       font-size: 13px;
       line-height: 1;
@@ -243,18 +241,18 @@
       -webkit-tap-highlight-color: transparent;
     }
     .model-picker-list .mp-fav-dot:hover {
-      color: color-mix(in srgb, var(--fg) 68%, transparent);
+      color: var(--fg-secondary);
     }
     .model-picker-list .mp-fav-dot:focus-visible {
       outline: none;
-      color: color-mix(in srgb, var(--fg) 68%, transparent);
+      color: var(--fg-secondary);
     }
     .model-picker-list .mp-fav-dot.active {
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       opacity: 1;
     }
     .model-picker-list .mp-fav-dot.active:hover {
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       opacity: 0.72;
     }
     .model-picker-list .mp-fav-dot.pulse {
@@ -295,7 +293,7 @@
       transform: rotate(-90deg);
     }
     .model-picker-list .mp-provider-name { flex: 1; }
-    .model-picker-list .mp-provider-count { font-size: 0.85em; opacity: 0.4; }
+    .model-picker-list .mp-provider-count { font-size: 0.85em; opacity: 0.75;  }
     /* Domino expand (15% faster than sidebar) */
     .mp-provider-group.mp-just-expanded .model-switch-item {
       animation: mp-domino-in 0.31s cubic-bezier(0.22, 1.61, 0.36, 1) backwards;
@@ -388,12 +386,11 @@
       background: none;
       border: none;
       color: var(--fg);
-      opacity: 0.7;
+      opacity: 0.75;
       cursor: pointer;
       border-radius: 6px;
       font-size: 13px;
       font-family: inherit;
-      transition: background 0.15s, opacity 0.15s, color 0.15s;
       /* Domino-style cascade: each item slides up + fades in with a tiny
          delay after the previous one (set via nth-last-child below so the
          BOTTOM item appears first and the cascade rolls upward — visually
@@ -437,7 +434,6 @@
       100% { opacity: 0; transform: translateY(6px) translateX(-3px) scale(0.92); }
     }
     .overflow-menu-item:hover {
-      opacity: 1;
       background: color-mix(in srgb, var(--red) 10%, transparent);
     }
     #overflow-attach-btn {
@@ -550,3 +546,4 @@
       font-weight: 600;
       line-height: 1;
     }
+}

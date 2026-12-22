@@ -1,5 +1,6 @@
+@layer app {
 .note-form-remind-btn:hover { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.note-form-remind-btn.has-date { color: var(--accent); border-color: var(--accent); }
+.note-form-remind-btn.has-date { color: var(--accent-text); border-color: var(--accent); }
 
 /* Calendar event form + notes form: jingle the little bell when the user
    picks a reminder. Anchored near the top of the bell so the swing reads
@@ -30,7 +31,6 @@
 
 /* Reminder tag inside form */
 .note-form-reminder-tags {
-  display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
@@ -40,7 +40,7 @@
   align-items: center;
   gap: 6px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   border: none;
   border-radius: 12px;
   padding: 4px 4px 4px 9px;
@@ -71,8 +71,8 @@
   align-items: center;
   gap: 4px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font-size: 9px;
+  color: var(--accent-text);
+  font-size: 10px;
   font-weight: 500;
   padding: 2px 7px;
   border-radius: 10px;
@@ -81,7 +81,7 @@
 }
 .note-card-reminder.overdue {
   background: color-mix(in srgb, var(--red) 18%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 /* Reminder dropdown menu */
@@ -104,7 +104,7 @@
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  opacity: 0.5;
+  opacity: 0.75;
   padding: 6px 14px 4px;
   letter-spacing: 0.5px;
 }
@@ -121,16 +121,15 @@
   padding: 7px 14px;
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s;
 }
 .note-reminder-menu-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
-.note-reminder-menu-item.active { color: var(--accent); }
+.note-reminder-menu-item.active { color: var(--accent-text); }
 .note-reminder-menu-sub {
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   margin-left: 12px;
 }
-.note-reminder-menu-check { color: var(--accent); font-size: 12px; }
+.note-reminder-menu-check { color: var(--accent-text); font-size: 12px; }
 .note-reminder-menu-divider {
   height: 1px;
   background: var(--border);
@@ -155,7 +154,7 @@
 .note-reminder-date-input:focus { border-color: var(--accent); }
 .note-reminder-menu-confirm {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   justify-content: center;
 }
 .note-reminder-menu-confirm.disabled,
@@ -165,7 +164,7 @@
   color: var(--fg);
 }
 .note-reminder-menu-arrow {
-  opacity: 0.5;
+  opacity: 0.75;
   margin-left: 8px;
   font-size: 14px;
   line-height: 1;
@@ -180,7 +179,7 @@
   color: var(--fg);
   font-family: inherit;
   font-size: 11px;
-  opacity: 0.7;
+  opacity: 0.75;
   padding: 6px 12px;
   cursor: pointer;
   text-align: left;
@@ -193,7 +192,7 @@
 }
 .note-reminder-menu-sublabel {
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   padding: 6px 14px 2px;
   letter-spacing: 0.3px;
 }
@@ -248,7 +247,7 @@
   transition: opacity 0.15s, background 0.15s, border-color 0.15s;
 }
 .note-form-type-toggle:hover { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.note-form-type-toggle[data-type="todo"] { color: var(--accent); }
+.note-form-type-toggle[data-type="todo"] { color: var(--accent-text); }
 
 /* Note | Todo | Draw segmented toggle — mirrors .mode-toggle (agent/chat) */
 .note-form-type-seg {
@@ -279,7 +278,7 @@
 .note-form-type-pill {
   background: none;
   border: none;
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
   cursor: pointer;
   padding: 0 12px;
   font-size: 13px;
@@ -294,7 +293,7 @@
   position: relative;
   z-index: 1;
 }
-.note-form-type-pill:not(.active):hover { color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.note-form-type-pill:not(.active):hover { color: var(--fg-secondary); }
 .note-form-type-pill.active,
 .note-form-type-pill.active:hover,
 .note-form-type-pill.active:focus {
@@ -310,7 +309,7 @@
   opacity: 1;
   background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
-.note-card-delete:hover { color: var(--red); }
+.note-card-delete:hover { color: var(--accent-text); }
 
 /* Tag/label */
 .note-card-label {
@@ -322,11 +321,11 @@
 .note-card-label-chip {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   border-radius: 999px;
   padding: 2px 6px;
   font: inherit;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -338,7 +337,6 @@
 
 /* Search bar */
 .notes-search-bar {
-  padding: 6px 8px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -347,45 +345,24 @@
   position: relative;
   top: 3px;
   flex-shrink: 0;
-  background: var(--bg);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 11px;
   height: 30px;
   padding: 0 12px;
   cursor: pointer;
   opacity: 0.75;
   transition: opacity 0.15s, border-color 0.15s, background 0.15s, color 0.15s;
 }
-.notes-select-trigger:hover { opacity: 1; border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.notes-select-trigger:hover { opacity: 1;  }
 .notes-select-trigger.active {
   opacity: 1;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
 }
 .notes-search-bar .memory-search-input {
   flex: 1;
   min-width: 0;
   height: 30px;
   min-height: 30px;
-  font-size: 11px;
   padding: 0 10px 0 28px;
-  background-color: var(--bg);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e06c75' stroke-opacity='0.85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");
-  background-repeat: no-repeat;
-  background-position: 9px center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  font-family: inherit;
   outline: none;
   transition: border-color 0.15s, background-color 0.15s;
-}
-.notes-search-bar .memory-search-input:focus {
-  border-color: var(--red);
 }
 /* Bulk-bar appears under the search bar — inset its sides to match the
    search bar's own 8px horizontal padding so the two visually align. */
@@ -508,26 +485,7 @@
   margin-bottom: -2px;
 }
 .notes-label-chip {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
-  font-size: 10px;
-  padding: 3px 10px;
-  border-radius: 10px;
   cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.notes-label-chip:hover {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-}
-.notes-label-chip.active {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  font-weight: 600;
 }
 .notes-label-chip-reminders {
   display: inline-flex;
@@ -542,34 +500,19 @@
   height: 14px;
   padding: 0 4px;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
-  color: inherit;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   margin-left: 3px;
-}
-.notes-label-chip-reminders.active .notes-label-chip-count {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--accent);
-}
-.notes-label-chip-reminders.active.negated {
-  background: color-mix(in srgb, var(--red, #e55) 14%, transparent);
-  color: var(--red, #e55);
-  border-color: color-mix(in srgb, var(--red, #e55) 50%, transparent);
-}
-.notes-label-chip-reminders.active.negated .notes-label-chip-count {
-  background: color-mix(in srgb, var(--red, #e55) 25%, transparent);
-  color: var(--red, #e55);
 }
 .notes-label-clear-past {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--red, #e55);
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--red, #e55) 45%, var(--border));
 }
 .notes-label-clear-past:hover {
-  color: var(--red, #e55);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red, #e55) 12%, transparent);
   border-color: color-mix(in srgb, var(--red, #e55) 65%, var(--border));
 }
@@ -586,11 +529,6 @@
   background: color-mix(in srgb, var(--accent-warm) 22%, transparent);
   color: var(--accent-warm);
   border-color: color-mix(in srgb, var(--accent-warm) 60%, transparent);
-}
-.notes-label-chip-today.active .notes-label-chip-count,
-.notes-label-chip-goals.active .notes-label-chip-count {
-  background: color-mix(in srgb, var(--accent-warm) 30%, transparent);
-  color: var(--accent-warm);
 }
 
 /* ── Goal cards ──────────────────────────────────────────────────────── */
@@ -611,7 +549,7 @@
   background: color-mix(in srgb, var(--accent-warm) 18%, transparent);
   color: var(--accent-warm);
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -629,7 +567,7 @@
 /* Description blurb above the checklist on goal cards */
 .note-goal-desc {
   font-size: 12px;
-  opacity: 0.7;
+  opacity: 0.75;
   margin: 4px 0 6px;
   white-space: pre-wrap;
   line-height: 1.4;
@@ -687,7 +625,7 @@
 }
 .note-form-goal-hint {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
 }
 /* Fresh goal form: hide the title input + tag input + reminder button so the
    user only sees the single "what do you want to achieve?" textarea. */
@@ -805,14 +743,14 @@
   flex-shrink: 0;
   font-size: 10px;
   font-weight: 600;
-  opacity: 0.6;
+  opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
 .notes-empty {
   text-align: center;
   padding: 32px 16px;
   font-size: 13px;
-  opacity: 0.55;
+  opacity: 0.75;
   font-style: italic;
 }
 
@@ -833,10 +771,9 @@
   outline: none;
   width: 80px;
   font-family: inherit;
-  opacity: 0.6;
   transition: opacity 0.15s, border-color 0.15s;
 }
-.note-form-label:hover, .note-form-label:focus { opacity: 1; border-color: var(--border); }
+.note-form-label:hover, .note-form-label:focus {  border-color: var(--border); }
 .note-form-label.flash-once {
   animation: noteLabelFlash 0.6s ease-out;
 }
@@ -872,7 +809,7 @@
 
 .note-content-preview {
   font-size: 12px;
-  opacity: 0.6;
+  opacity: 0.75;
   line-height: 1.4;
   /* Roomy preview: up to ~14 lines. Content is also sliced to 600 chars
      client-side, so cards still stay reasonable in the list. */
@@ -918,23 +855,23 @@
 }
 .note-x-btn:hover {
   opacity: 0.9;
-  color: var(--red);
+  color: var(--accent-text);
 }
 /* Inline due date next to title */
 .note-due-inline {
-  font-size: 9px;
+  font-size: 10px;
   padding: 1px 6px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
-  opacity: 0.7;
+  color: var(--fg-secondary);
+  opacity: 0.75;
   white-space: nowrap;
   flex-shrink: 0;
   align-self: center;
 }
 .note-due-inline.note-due-overdue {
   background: color-mix(in srgb, var(--red) 18%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
   opacity: 1;
   font-weight: 600;
 }
@@ -949,8 +886,6 @@
   cursor: grabbing;
   transform: scale(1.03) rotate(-0.6deg);
   box-shadow: 0 14px 32px rgba(0,0,0,0.4), 0 0 0 2px var(--accent, var(--red));
-  border-color: var(--accent, var(--red)) !important;
-  background: color-mix(in srgb, var(--accent, var(--red)) 6%, var(--panel)) !important;
   z-index: 10;
   position: relative;
   /* Let elementFromPoint see THROUGH the dragged card so the swap detector
@@ -965,7 +900,6 @@
   opacity: 0.78;
 }
 .notes-pane-body.drag-active .note-card:not(.dragging):hover {
-  border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, var(--border));
   opacity: 1;
 }
 
@@ -973,7 +907,7 @@
 .note-cl-grip {
   cursor: grab;
   opacity: 0.2;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: -2px;
   user-select: none;
   flex-shrink: 0;
@@ -1013,7 +947,7 @@
   padding: 2px;
   transition: opacity 0.15s;
 }
-.note-delete-btn:hover { opacity: 0.8; color: var(--red); }
+.note-delete-btn:hover { opacity: 0.8; color: var(--accent-text); }
 .note-archive-btn {
   background: none; border: none; color: var(--fg); opacity: 0.2; cursor: pointer; padding: 2px; transition: opacity 0.15s;
 }
@@ -1084,7 +1018,7 @@
   font-family: inherit;
   padding: 4px 2px 2px;
   outline: none;
-  opacity: 0.6;
+  opacity: 0.75;
   transition: opacity 0.15s, border-color 0.15s;
 }
 .note-cl-quickadd-input::placeholder { color: var(--fg); opacity: 0.5; }
@@ -1110,7 +1044,7 @@
 }
 .note-check-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .note-link {
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
   text-decoration: underline;
   word-break: break-all;
 }
@@ -1131,8 +1065,7 @@
   margin-right: 0;
   transition: opacity 0.12s, background 0.12s, color 0.12s;
 }
-.note-checkbox:hover .note-checkbox-rm { opacity: 0.55; }
-.note-checkbox-rm:hover { opacity: 1 !important; color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.note-checkbox-rm:hover { opacity: 1 !important; color: var(--accent-text); background: color-mix(in srgb, var(--red) 12%, transparent); }
 .note-card-selectmode .note-checkbox-rm { display: none; }
 .note-check-dot {
   width: 16px;
@@ -1220,11 +1153,11 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--fg) 10%, transparent);
   color: var(--fg);
-  opacity: 0.6;
+  opacity: 0.75;
 }
 .note-due-overdue {
   background: color-mix(in srgb, var(--red) 20%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
   opacity: 1;
   font-weight: 600;
 }
@@ -1300,12 +1233,12 @@
   .note-form-collapsible .nft-label { display: none; }
   .note-form-collapsible { padding-left: 9px; padding-right: 9px; }
 }
-.note-form.note-color-red    { background: color-mix(in srgb, var(--red) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--red) 30%, var(--border)) !important; }
-.note-form.note-color-orange { background: color-mix(in srgb, #d19a66 18%, var(--panel)) !important; border-color: color-mix(in srgb, #d19a66 30%, var(--border)) !important; }
-.note-form.note-color-yellow { background: color-mix(in srgb, var(--hl-string) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-string) 30%, var(--border)) !important; }
-.note-form.note-color-green  { background: color-mix(in srgb, #98c379 18%, var(--panel)) !important; border-color: color-mix(in srgb, #98c379 30%, var(--border)) !important; }
-.note-form.note-color-blue   { background: color-mix(in srgb, var(--hl-function) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-function) 30%, var(--border)) !important; }
-.note-form.note-color-purple { background: color-mix(in srgb, var(--hl-keyword) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-keyword) 30%, var(--border)) !important; }
+.note-form.note-color-red    { background: color-mix(in srgb, var(--red) 18%, var(--panel)); border-color: color-mix(in srgb, var(--red) 30%, var(--border)); }
+.note-form.note-color-orange { background: color-mix(in srgb, #d19a66 18%, var(--panel)); border-color: color-mix(in srgb, #d19a66 30%, var(--border)); }
+.note-form.note-color-yellow { background: color-mix(in srgb, var(--hl-string) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-string) 30%, var(--border)); }
+.note-form.note-color-green  { background: color-mix(in srgb, #98c379 18%, var(--panel)); border-color: color-mix(in srgb, #98c379 30%, var(--border)); }
+.note-form.note-color-blue   { background: color-mix(in srgb, var(--hl-function) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-function) 30%, var(--border)); }
+.note-form.note-color-purple { background: color-mix(in srgb, var(--hl-keyword) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-keyword) 30%, var(--border)); }
 .note-form-header {
   display: flex;
   align-items: center;
@@ -1335,7 +1268,6 @@
   position: absolute;
   width: 1px;
   height: 1px;
-  opacity: 0;
   pointer-events: none;
   border: 0;
   padding: 0;
@@ -1378,7 +1310,7 @@
   padding: 3px 10px;
   border-radius: 4px;
   cursor: pointer;
-  opacity: 0.5;
+  opacity: 0.75;
   transition: opacity 0.15s, background 0.15s;
 }
 .note-type-btn.active {
@@ -1452,7 +1384,7 @@
 .note-form-text-btn.note-form-save {
   background: color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-weight: 600;
 }
 .note-form-text-btn.note-form-save:hover {
@@ -1461,7 +1393,7 @@
 .note-form-text-btn.danger:hover {
   background: color-mix(in srgb, var(--red) 14%, transparent);
   border-color: color-mix(in srgb, var(--red) 45%, var(--border));
-  color: var(--red);
+  color: var(--accent-text);
 }
 .note-form-icon-btn {
   background: transparent;
@@ -1481,7 +1413,7 @@
    stylesheets clamp `svg { width: ... }` globally and that shrinks them. */
 .note-form-icon-btn svg { width: 31px !important; height: 31px !important; }
 .note-form-icon-btn:hover { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.note-form-delete-btn:hover { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, var(--border)); background: color-mix(in srgb, var(--red) 8%, transparent); }
+.note-form-delete-btn:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--red) 50%, var(--border)); background: color-mix(in srgb, var(--red) 8%, transparent); }
 
 /* Draw mode — canvas + small toolbar */
 .note-form-draw-wrap {
@@ -1645,7 +1577,7 @@
 .note-form-draw-be-btn {
   background: none;
   border: none;
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
   cursor: pointer;
   padding: 0 8px;
   width: 34px;
@@ -1659,7 +1591,7 @@
 }
 .note-form-draw-be-btn:hover { color: var(--fg); }
 /* Active side picks up the theme accent so brush vs eraser is unmistakable. */
-.note-form-draw-be-btn.active { color: var(--accent-primary, var(--red)); }
+.note-form-draw-be-btn.active { color: var(--accent-text); }
 .note-form-draw-be-btn:focus { outline: none; }
 
 .note-form-draw-text,
@@ -1678,7 +1610,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
+  opacity: 0.75;
   position: relative;
   transition: opacity 0.15s, border-color 0.15s, background 0.15s;
 }
@@ -1690,12 +1622,12 @@
   bottom: 1px;
   font-family: inherit;
   font-weight: 700;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1;
   letter-spacing: 0.3px;
   /* Bare --accent is undefined here, was rendering invisible — use the
      defined accent so the S/M/L size badge actually shows in theme colour. */
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 .note-form-draw-text-badge:empty { display: none; }
 .note-form-draw-shape-badge {
@@ -1704,10 +1636,10 @@
   bottom: 1px;
   font-family: inherit;
   font-weight: 700;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1;
   letter-spacing: 0.3px;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 .note-form-draw-shape-badge:empty { display: none; }
 .note-form-draw-text:hover,
@@ -1723,7 +1655,7 @@
 .note-form-draw-circle.active {
   opacity: 1;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
 }
 /* Reflect the chosen size in the icon itself, so the user sees at a glance
@@ -1750,10 +1682,9 @@
   padding: 3px 6px;
   border-radius: 4px;
   outline: none;
-  opacity: 0.4;
   transition: opacity 0.15s, border-color 0.15s;
 }
-.note-form-due:hover, .note-form-due:focus { opacity: 0.9; border-color: var(--border); }
+.note-form-due:hover, .note-form-due:focus {  border-color: var(--border); }
 .note-form-due:not([value=""]) { opacity: 0.85; border-style: solid; }
 
 .note-form-actions {
@@ -1833,7 +1764,7 @@
   background: none;
   border: none;
   color: var(--fg);
-  opacity: 0.3;
+  opacity: 0.75;
   cursor: pointer;
   font-size: 14px;
   padding: 0;
@@ -1845,15 +1776,16 @@
   justify-content: flex-end;
   line-height: 1;
 }
-.note-cl-rm:hover { opacity: 0.8; color: var(--red); }
+.note-cl-rm:hover { opacity: 0.8; color: var(--accent-text); }
 .note-cl-add {
   background: none;
   border: none;
   color: var(--fg);
-  opacity: 0.4;
+  opacity: 0.75;
   cursor: pointer;
   font-size: 11px;
   padding: 4px 0;
   text-align: left;
 }
 .note-cl-add:hover { opacity: 0.7; }
+}

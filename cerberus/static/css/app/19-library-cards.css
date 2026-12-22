@@ -1,3 +1,4 @@
+@layer app {
 /* Chat-bubble preview — mirrors the real chat layout. User bubbles hug
    right with an accent tint; assistant bubbles hug left with a neutral
    panel tint and a small model tag at the top. */
@@ -26,11 +27,11 @@
 }
 .doclib-chat-msg-model {
   display: inline-block;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.55;
+  opacity: 0.75;
   margin-bottom: 3px;
   padding: 1px 6px;
   border-radius: 6px;
@@ -42,20 +43,16 @@
 .doclib-chat-bubble-body p:first-child { margin-top: 0; }
 .doclib-chat-bubble-body p:last-child { margin-bottom: 0; }
 .doclib-chat-bubble-body pre {
-  font-size: 10px;
   margin: 4px 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--bg) 60%, transparent);
   border-radius: 6px;
   overflow-x: auto;
 }
 .doclib-chat-bubble-body code {
-  font-size: 10px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
-.doclib-chat-bubble-body pre code { background: none; padding: 0; }
+.doclib-chat-bubble-body pre code {  padding: 0; }
 .doclib-chat-bubble-body ul,
 .doclib-chat-bubble-body ol {
   margin: 4px 0;
@@ -77,10 +74,10 @@
   to { opacity: 1; transform: translateY(0); }
 }
 .doclib-card.doclib-card-expanded {
-  flex-direction: column !important;
-  align-items: stretch !important;
+  flex-direction: column;
+  align-items: stretch;
   max-height: none !important;
-  gap: 4px !important;
+  gap: 4px;
 }
 .doclib-card.doclib-card-expanded > .memory-item-actions { display: none; }
 /* Non-preview children of an expanded doc card carry an inline flex:1 from
@@ -118,7 +115,7 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.6;
+  opacity: 0.75;
   font-weight: 600;
 }
 .skills-section-header:hover { opacity: 0.9; }
@@ -203,7 +200,7 @@
 }
 .skill-card-desc {
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -259,10 +256,10 @@
   color: var(--color-danger, #e06c75);
 }
 .skill-stats {
-  font-size: 9px;
-  font-family: monospace;
+  font-size: 10px;
+  font-family: var(--font-mono);
   white-space: nowrap;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 .skill-conf { font-weight: 700; }
 .skill-verified,
@@ -272,7 +269,7 @@
   vertical-align: middle;
   margin-right: 3px;
 }
-.skill-verified { color: var(--accent, #4ade80); }
+.skill-verified { color: var(--accent-text); }
 .skill-teachermark { color: var(--color-warning, #f0ad4e); }
 
 /* The card currently being processed by an "Audit now" run glows + pulses so
@@ -282,7 +279,7 @@
   50%      { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--accent, #4ade80) 85%, transparent); }
 }
 .skill-card.skill-audit-active {
-  border-color: var(--accent, #4ade80) !important;
+  border-color: var(--accent, #4ade80);
   animation: skill-audit-pulse 1.3s ease-in-out infinite;
 }
 
@@ -346,7 +343,7 @@
    capabilities" list. */
 .skills-section-label {
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin: 10px 2px 4px;
@@ -360,7 +357,7 @@
 .skill-builtin-card { cursor: default; }
 .skill-builtin-card:hover { border-color: var(--border); }
 .skill-card-preview .skill-md-pre {
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 11.5px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -451,10 +448,10 @@
 .skills-audit-title { font-size: 12px; font-weight: 600; }
 .skills-audit-bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 12%, transparent); margin: 6px 0; overflow: hidden; }
 .skills-audit-fill { height: 100%; background: var(--accent, var(--red)); transition: width 0.3s ease; }
-.skills-audit-summary { font-size: 11px; opacity: 0.7; margin-bottom: 4px; }
+.skills-audit-summary { font-size: 11px; opacity: 0.75; margin-bottom: 4px;  }
 .skills-audit-log {
   max-height: 22vh; overflow-y: auto;
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 10.5px; line-height: 1.5; opacity: 0.8;
 }
 /* ── Skill test monitor + AI eval verdict ── */
@@ -464,8 +461,8 @@
   min-height: 120px;
   max-height: 48vh;
   overflow-y: auto;
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', monospace;
-  font-size: 9.5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   line-height: 1.45;
   padding: 8px 10px;
   border: 1px solid var(--border);
@@ -476,9 +473,9 @@
 }
 .skill-test-log > div { margin: 1px 0; }
 .skill-test-meta  { opacity: 0.5; }
-.skill-test-task  { color: var(--accent, var(--red)); font-weight: 500; font-size: 9px; opacity: 0.85; }
+.skill-test-task  { color: var(--accent-text); font-weight: 500; font-size: 10px; opacity: 0.85; }
 .skill-test-round { opacity: 0.6; margin-top: 6px !important; }
-.skill-test-tool  { color: var(--accent, var(--red)); opacity: 0.85; }
+.skill-test-tool  { color: var(--accent-text); opacity: 0.85; }
 .skill-test-out   { opacity: 0.7; padding-left: 10px; }
 .skill-test-say   { white-space: pre-wrap; }
 .skill-test-err   { color: var(--color-danger, #e06c75); }
@@ -496,14 +493,14 @@
 .skill-eval-issues li { margin: 2px 0; }
 .skill-eval-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
 .skill-eval-approve.suggested {
-  border-color: var(--color-success, #4ade80) !important;
-  color: var(--color-success, #4ade80) !important;
+  border-color: var(--color-success, #4ade80);
+  color: var(--color-success, #4ade80);
 }
 /* Already published — the button confirms the state (click to unpublish). */
 .skill-eval-approve.is-approved {
-  border-color: var(--color-success, #4ade80) !important;
-  color: var(--color-success, #4ade80) !important;
-  background: color-mix(in srgb, var(--color-success, #4ade80) 14%, transparent) !important;
+  border-color: var(--color-success, #4ade80);
+  color: var(--color-success, #4ade80);
+  background: color-mix(in srgb, var(--color-success, #4ade80) 14%, transparent);
 }
 /* Add-Skill form: a "rich placeholder" overlay so only the FIRST word (Title,
    When to use, How, Tags) is accent-colored while the rest stays muted — real
@@ -518,12 +515,12 @@
   pointer-events: none;
   font-size: 12px;
   line-height: 1.2;
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Textarea: align the hint to the first line instead of vertical-centering. */
 .skill-rich-ph-top { top: 7px; transform: none; }
-.skill-rich-ph .k { color: var(--accent, var(--red)); }
+.skill-rich-ph .k { color: var(--accent-text); }
 /* Hide the overlay once the field has real content. */
 .skill-hint-input:not(:placeholder-shown) ~ .skill-rich-ph { display: none; }
 .skill-md-editor {
@@ -532,7 +529,7 @@
   width: 100%;
   box-sizing: border-box;
   resize: none;
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 11.5px;
   line-height: 1.5;
   padding: 8px;
@@ -543,7 +540,7 @@
 }
 .doclib-empty {
   text-align: center;
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  color: var(--fg-muted);
   padding: 32px 16px;
   font-size: 12px;
   font-style: italic;
@@ -557,7 +554,7 @@
   gap: 8px;
   padding: 28px 16px;
   font-size: 12px;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 .doclib-load-more {
   display: block;
@@ -591,7 +588,7 @@
 }
 .doclib-load-more:hover {
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 /* Document library toolbar buttons */
@@ -617,7 +614,7 @@
 .doclib-toolbar-btn.active {
   background: color-mix(in srgb, var(--red) 15%, transparent);
   border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 .doclib-toolbar-btn.danger {
   color: var(--color-error, #e55);
@@ -646,7 +643,7 @@
   display: none;
 }
 #doclib-selected-count {
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
   font-size: 10px;
 }
 #doclib-bulk-bar .memory-toolbar-btn {
@@ -669,11 +666,11 @@
 
 /* ── Archive browser ── */
 .archive-list {
-  grid-template-columns: 1fr !important;
-  gap: 4px !important;
+  grid-template-columns: 1fr;
+  gap: 4px;
 }
 .archive-row {
-  flex-direction: row !important;
+  flex-direction: row;
 }
 .archive-row .doclib-card-header {
   flex: 1;
@@ -709,4 +706,5 @@
 .archive-menu-btn:hover {
   background: color-mix(in srgb, var(--fg) 10%, transparent);
   opacity: 1;
+}
 }

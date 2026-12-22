@@ -1,6 +1,4 @@
-@font-face { font-family: 'Fira Code'; font-weight: 300; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Light.woff2') format('woff2'); }
-@font-face { font-family: 'Fira Code'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Regular.woff2') format('woff2'); }
-@font-face { font-family: 'Fira Code'; font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-SemiBold.woff2') format('woff2'); }
+@layer app {
 
 /* Scrollbar styling */
 
@@ -15,9 +13,9 @@ pre, code, .hljs {
 
 /* Internal chat links (search results, session references) */
 a.chat-link {
-  color: var(--hl-function);
+  color: var(--accent-text);
   text-decoration: none;
-  border-bottom: 1px dotted var(--hl-function);
+  border-bottom: 1px dotted var(--accent-text);
   cursor: pointer;
 }
 a.chat-link:hover {
@@ -29,7 +27,6 @@ a.chat-link:hover {
 .session-item { position: relative; }
 .text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-menu-btn { padding: 0 2px !important; min-width: 20px; height: 20px; display: inline-flex !important; align-items: center; justify-content: center; background: none !important; border-color: transparent !important; }
-.session-menu-btn:hover { background: none !important; border-color: transparent !important; }
 @media (max-width: 768px) {
   .session-menu-btn { display: none !important; }
   .item-drag-handle { display: none !important; }
@@ -62,8 +59,8 @@ a.chat-link:hover {
 
 /* Utility classes */
 .muted { opacity: 0.5; }
-.muted-sm { opacity: 0.35; font-size: 0.8em; }
-.accent-link { color: var(--accent-primary, var(--color-accent)); cursor: pointer; font-size: 0.85em; }
+.muted-sm { opacity: 0.75; font-size: 0.8em;  }
+.accent-link { color: var(--accent-text); cursor: pointer; font-size: 0.85em; }
 .models-empty-state { text-align: center; padding: 12px 8px; line-height: 1.6; }
 
 /* Provider logo inside favorite dot */
@@ -107,48 +104,48 @@ button.hamburger {
 .msg h1 {
   font-size: 1.15em;
   font-weight: 700;
-  color: var(--hl-keyword, #c678dd);
+  color: var(--fg);
 }
 
 .msg h2 {
   font-size: 1.1em;
   font-weight: 600;
-  color: var(--hl-function, #5b8def);
+  color: var(--fg);
 }
 
 .msg h3 {
   font-size: 1.05em;
   font-weight: 600;
-  color: var(--hl-string, #98c379);
+  color: var(--accent-text);
 }
 
 .msg h4 {
   font-size: 1.02em;
   font-weight: 600;
-  color: var(--hl-builtin, #e5c07b);
+  color: var(--fg);
 }
 
 .msg h5 {
   font-size: 1em;
   font-weight: 600;
-  color: var(--hl-variable, #61afef);
+  color: var(--fg-secondary);
 }
 
 .msg h6 {
   font-size: 0.95em;
   font-weight: 600;
-  color: var(--hl-number, #d19a66);
+  color: var(--fg-secondary);
 }
 
-/* Bold text — subtle accent color */
+/* Bold text */
 .msg strong, .msg b {
-  color: var(--hl-builtin, #e5c07b);
+  color: var(--fg);
   font-weight: 600;
 }
 
-/* Italic — softer highlight */
+/* Italic */
 .msg em, .msg i {
-  color: var(--hl-params, #abb2bf);
+  color: inherit;
   font-style: italic;
 }
 
@@ -157,30 +154,28 @@ button.hamburger {
 .msg b i, .msg i b,
 .msg b em, .msg em b,
 .msg strong i, .msg i strong {
-  color: var(--hl-keyword, #c678dd);
+  color: var(--fg);
 }
 
 /* Strikethrough */
 .msg del {
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
   text-decoration: line-through;
 }
 
 /* Inline code */
 .msg code:not(pre code) {
   color: var(--hl-string, #98c379);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
   padding: 1px 5px;
   border-radius: 4px;
-  font-size: 0.9em;
 }
 
 /* Blockquotes */
 .msg blockquote {
-  border-left: 3px solid var(--hl-function, #5b8def);
+  border-left: 3px solid var(--red);
   padding: 4px 12px;
   margin: 0.5em 0;
-  color: color-mix(in srgb, var(--fg) 75%, transparent);
+  color: var(--fg-secondary);
   background: color-mix(in srgb, var(--fg) 3%, transparent);
   border-radius: 0 6px 6px 0;
 }
@@ -203,18 +198,18 @@ button.hamburger {
   margin: 0.15em 0;
 }
 .msg li::marker {
-  color: var(--hl-function, #5b8def);
+  color: var(--accent-text);
 }
 
 /* Links */
 .msg a {
-  color: var(--hl-function, #5b8def);
+  color: var(--accent-text);
   text-decoration: none;
-  border-bottom: 1px solid rgba(91, 141, 239, 0.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-text) 40%, transparent);
   transition: border-color 0.15s;
 }
 .msg a:hover {
-  border-bottom-color: var(--hl-function, #5b8def);
+  border-bottom-color: var(--accent-text);
 }
 
 /* Tables */
@@ -232,7 +227,7 @@ button.hamburger {
 }
 .msg th {
   background: color-mix(in srgb, var(--fg) 7%, transparent);
-  color: var(--hl-keyword, #c678dd);
+  color: var(--fg);
   font-weight: 600;
   padding: 6px 12px;
   border: 1px solid var(--border);
@@ -283,7 +278,7 @@ button.hamburger {
   justify-content: center;
   gap: 8px;
   font-style: italic;
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 .loading-dots::after {
@@ -421,7 +416,7 @@ button.hamburger {
   font-size: 13px !important;
   overflow-y: auto !important;
   line-height: 1.4 !important;
-  font-family: inherit !important;
+  font-family: inherit;
 }
 
 @keyframes pulse {
@@ -556,9 +551,7 @@ button.hamburger {
   }
   /* Bigger remove-X tap target for non-image (doc/text) chips on mobile too. */
   .thumb button {
-    height: 28px;
     min-width: 28px;
-    font-size: 15px;
   }
 }
 .thumb span {
@@ -577,12 +570,12 @@ button.hamburger {
   padding: 0 7px;
   font-size: 13px;
   border-radius: 4px;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 
 .thumb-collapsed {
   cursor: pointer;
-  color: var(--red);
+  color: var(--accent-text);
   border-color: var(--red);
   background: color-mix(in srgb, var(--red) 10%, transparent);
   font-weight: 600;
@@ -596,8 +589,8 @@ button.hamburger {
 .thumb-collapsed-label { white-space: nowrap; }
 .thumb-collapsed-x {
   height: 24px; padding: 0 7px; font-size: 13px; border-radius: 4px;
-  color: var(--accent-primary, var(--red));
-  background: none; border: none; cursor: pointer; opacity: 0.6;
+  color: var(--accent-text);
+  background: none; border: none; cursor: pointer; opacity: 0.75;
 }
 .thumb-collapsed-x:hover { opacity: 1; }
 
@@ -684,7 +677,7 @@ body.hide-thinking .thinking-section { display: none !important; }
   align-items: center;
   gap: 8px;
   font-size: 0.9em;
-  color: var(--red);
+  color: var(--accent-text);
   font-weight: 500;
   overflow: hidden;
   min-width: 0;
@@ -703,7 +696,7 @@ body.hide-thinking .thinking-section { display: none !important; }
 
 .thinking-toggle {
   font-size: 0.9em;
-  color: var(--red);
+  color: var(--accent-text);
   transition: transform 0.3s ease;
 }
 .thinking-toggle::after {
@@ -746,7 +739,7 @@ body.hide-thinking .thinking-section { display: none !important; }
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--red);
+  color: var(--accent-text);
   font-style: italic;
   padding: 8px 0;
 }
@@ -766,7 +759,7 @@ body.hide-thinking .thinking-section { display: none !important; }
 }
 
 .thinking-complete {
-  color: var(--red);
+  color: var(--accent-text);
   font-size: 0.9em;
   padding: 4px 0;
   opacity: 0.8;
@@ -800,7 +793,7 @@ body.hide-thinking .thinking-section { display: none !important; }
   gap: 8px;
   font-size: 0.85em;
   font-weight: 500;
-  color: var(--red);
+  color: var(--accent-text);
 }
 .sources-header-left svg {
   width: 14px;
@@ -810,8 +803,8 @@ body.hide-thinking .thinking-section { display: none !important; }
 }
 .sources-toggle {
   font-size: 0.8em;
-  color: var(--red);
-  opacity: 0.7;
+  color: var(--accent-text);
+  opacity: 0.75;
   transition: none;
 }
 .sources-toggle::after {
@@ -871,7 +864,7 @@ body.hide-thinking .thinking-section { display: none !important; }
 }
 .source-domain {
   font-size: 0.72em;
-  opacity: 0.45;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 
@@ -881,7 +874,7 @@ body.hide-thinking .thinking-section { display: none !important; }
   50% { opacity: 1; transform: scale(1.2); }
 }
 .ai-spinner {
-  color: var(--red);
+  color: var(--accent-text);
 }
 /* Nudge the Tidy button 2px left. */
 #memory-tidy-btn { position: relative; left: -2px; }
@@ -939,4 +932,5 @@ body.hide-thinking .thinking-section { display: none !important; }
 @keyframes stream-complete-pulse {
   0%, 100% { box-shadow: none; }
   50% { box-shadow: inset 0 0 0 1.5px var(--accent); }
+}
 }

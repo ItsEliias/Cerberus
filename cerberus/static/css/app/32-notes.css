@@ -1,3 +1,4 @@
+@layer app {
 /* ── Notes ── */
 /* Notes panel — body-level flex sibling of chat-container */
 body.notes-view .chat-container { flex: 1; min-width: 0; }
@@ -118,7 +119,6 @@ body.notes-mobile-mode .note-card .note-cl-dot {
 body.notes-mobile-mode .note-card {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 body.notes-mobile-mode .note-card:active {
   transform: scale(0.985);
@@ -139,9 +139,6 @@ body.notes-drag-mode .note-card {
   opacity: 0.92;
   position: relative;
   overflow: hidden;
-  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1),
-              filter 0.18s ease,
-              opacity 0.18s ease;
 }
 body.notes-drag-mode .note-card::after {
   content: '';
@@ -318,7 +315,7 @@ body.notes-drag-mode .note-card-pin svg {
   font-size: 22px;
   line-height: 1;
   padding: 6px 8px;
-  opacity: 0.5;
+  opacity: 0.75;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -365,7 +362,7 @@ body.notes-drag-mode .note-card-pin svg {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
+  opacity: 0.75;
   /* Nudge 4px further toward the right edge of the row. */
   margin-right: -4px;
 }
@@ -472,7 +469,7 @@ body.notes-drag-mode .note-card-pin svg {
   min-height: 40px;
 }
 .note-form-content-reader a {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -493,7 +490,7 @@ body.notes-drag-mode .note-card-pin svg {
   cursor: text;
 }
 .note-fullscreen-overlay .note-cl-text-reader a {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -507,10 +504,6 @@ body.notes-drag-mode .note-card-pin svg {
 .note-fullscreen-overlay .note-form-icon-btn {
   width: 36px;
   height: 36px;
-}
-.note-fullscreen-overlay .note-form-icon-btn svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* The plain-note textarea was rows="4" — fine for an in-grid card but
@@ -616,7 +609,6 @@ body.notes-drag-mode .note-card-pin svg {
 .notes-pane {
   display: flex;
   flex-direction: column;
-  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
@@ -624,7 +616,7 @@ body.notes-drag-mode .note-card-pin svg {
   height: min(80vh, 820px);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
   box-sizing: border-box;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   letter-spacing: -0.015em;
   /* Smooth open: scale up + fade in from the centre. */
   animation: notes-pane-enter 200ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
@@ -632,7 +624,6 @@ body.notes-drag-mode .note-card-pin svg {
   will-change: transform, opacity;
 }
 .notes-pane.modal-right-docked {
-  border-left: 1px solid var(--border);
   border-radius: 0;
   box-shadow: -4px 0 14px rgba(0, 0, 0, 0.18);
   transition: none !important;
@@ -666,8 +657,6 @@ body.notes-drag-mode .note-card-pin svg {
   justify-content: space-between;
   padding: 0 0 6px;
   margin: 10px 10px 0;
-  border-bottom: 1px solid var(--border);
-  background: inherit;
   flex-shrink: 0;
   flex-wrap: nowrap;
   min-height: 30px;
@@ -678,10 +667,6 @@ body.notes-drag-mode .note-card-pin svg {
    a different view. Active reminders sort + glow rules don't apply here. */
 .notes-pane-archive {
   background: color-mix(in srgb, #b48a4a 6%, var(--bg));
-}
-.notes-pane-archive .notes-pane-header {
-  background: color-mix(in srgb, #b48a4a 12%, var(--bg));
-  border-bottom-color: color-mix(in srgb, #b48a4a 35%, var(--border));
 }
 .notes-pane-archive .notes-pane-body {
   background: color-mix(in srgb, #b48a4a 4%, var(--bg));
@@ -697,7 +682,7 @@ body.notes-drag-mode .note-card-pin svg {
   content: 'Archive';
   margin-left: 8px;
   padding: 2px 8px 2px 22px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -714,10 +699,6 @@ body.notes-drag-mode .note-card-pin svg {
 /* Hide the "Add a to-do…" quick-add bar in archive view — you can't add
    new items from the archive. */
 .notes-pane-archive .notes-quick-add { display: none !important; }
-.notes-pane-archive .note-card {
-  background: color-mix(in srgb, #b48a4a 8%, var(--panel));
-  border-color: color-mix(in srgb, #b48a4a 25%, var(--border));
-}
 .notes-pane-header .doc-action-icon-btn {
   flex-shrink: 0;
 }
@@ -728,32 +709,16 @@ body.notes-drag-mode .note-card-pin svg {
   flex-shrink: 1;
 }
 .notes-new-btn {
-  background: none;
-  border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
-  border-radius: 6px;
   padding: 6px 0;
   flex: 1;
   cursor: pointer;
-  font-size: 11px;
-  font-family: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  transition: border-color 0.15s, color 0.15s;
-}
-.notes-new-btn:hover {
-  border-color: var(--accent);
-  color: var(--fg);
 }
 .notes-pane-title {
   /* Match the other tool headers (.modal-header h4). */
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  color: var(--red);
   white-space: nowrap;
   height: 24px;
   line-height: 22px;
@@ -764,19 +729,15 @@ body.notes-drag-mode .note-card-pin svg {
   /* Optical nudge — sits 1px above its row baseline on desktop, more on mobile
      where the surrounding controls are taller. Overridden in the mobile
      media block below. */
-  position: relative;
-  top: -1px;
   box-sizing: border-box;
 }
 @media (max-width: 768px) {
-  .notes-pane-title { top: -4px; }
   .notes-pane-title svg {
     position: relative;
     top: -2px;
   }
   /* Mobile header is tight — keep Archive / Toggle View icon-only. */
   .notes-header-btn-label { display: none; }
-  .notes-header-text-btn { width: 32px !important; padding: 0 !important; }
 }
 .notes-header-btn-label {
   font-size: 11px;
@@ -802,7 +763,6 @@ body.notes-drag-mode .note-card-pin svg {
 .note-card.note-card-sliding-out {
   transform: translateX(120%);
   opacity: 0;
-  transition: transform 0.32s ease-in, opacity 0.32s ease-in;
   pointer-events: none;
 }
 
@@ -856,7 +816,7 @@ body.notes-drag-mode .note-card-pin svg {
   gap: 5px;
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 999px;
   padding: 3px 10px 3px 8px;
   font-size: 11px;
@@ -870,16 +830,12 @@ body.notes-drag-mode .note-card-pin svg {
 .note-card {
   /* Same tint that .doclib-card uses so a default (uncolored) note
      visually separates from the panel background it sits on. */
-  background: color-mix(in srgb, var(--fg) 3%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 8px;
   /* Extra right padding so the corner buttons (pin / edit / copy / done)
      never collide with the title, and a min-height so an empty/short
      note is still tall enough to fit that row of corner controls. */
   padding: 10px 14px;
   padding-right: 30px;
   min-height: 64px;
-  transition: background 0.15s;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -894,9 +850,6 @@ body.notes-drag-mode .note-card-pin svg {
      scroll. Keeping natural height makes the list overflow → scrollable. */
   flex-shrink: 0;
 }
-.note-card:hover:not([class*="note-color-"]) {
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-}
 .note-card { position: relative; }
 .note-card-image { max-width: 100%; }
 
@@ -904,7 +857,7 @@ body.notes-drag-mode .note-card-pin svg {
    add a to-do without scrolling back up; and keep media inside the card. */
 @media (max-width: 768px) {
   .note-card { padding: 14px 16px; padding-right: 34px; min-height: 84px; font-size: 15px; }
-  .note-card-image { max-height: 260px; max-width: 100%; object-fit: cover; }
+  .note-card-image {  max-width: 100%;  }
   /* Sticky create-todo bar — pin it to the top of the scrolling list pane.
      Safe now that the cards no longer shrink (the list actually overflows). */
   .notes-quick-add {
@@ -912,7 +865,6 @@ body.notes-drag-mode .note-card-pin svg {
     top: -8px;
     z-index: 12;
     flex-shrink: 0;
-    margin-top: 0;
     box-shadow: 0 -8px 0 8px var(--panel), 0 8px 0 0 var(--panel);
   }
 }
@@ -1014,11 +966,6 @@ body.notes-drag-mode .note-card-pin svg {
   transition: opacity 0.15s, background 0.15s, border-color 0.15s;
   z-index: 2;
 }
-.note-card:hover .note-card-edit-corner {
-  opacity: 0.85;
-  background: var(--panel);
-  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
-}
 .note-card-edit-corner:hover,
 .note-card-edit-corner:focus-visible {
   opacity: 1 !important;
@@ -1056,11 +1003,6 @@ body.notes-drag-mode .note-card-pin svg {
   transition: opacity 0.15s, background 0.15s, border-color 0.15s;
   z-index: 2;
 }
-.note-card:hover .note-card-copy-corner {
-  opacity: 0.7;
-  background: var(--panel);
-  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
-}
 .note-card-copy-corner:hover,
 .note-card-copy-corner:focus-visible {
   opacity: 1 !important;
@@ -1080,15 +1022,12 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin {
   display: flex !important;
   opacity: 0.7;
 }
-body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
-  opacity: 1;
-}
 /* Unarchive corner reuses the pencil's spot in archive view. */
 .note-card-unarchive-corner:hover,
 .note-card-unarchive-corner:focus-visible {
-  background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border)) !important;
-  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  color: var(--accent-text);
 }
 
 /* "Done" pill in the bottom-right of every active note card. Visible-only on
@@ -1116,11 +1055,6 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   touch-action: manipulation;
   transition: opacity 0.15s, background 0.15s, border-color 0.15s;
   z-index: 2;
-}
-.note-card:hover .note-card-done {
-  opacity: 0.85;
-  background: var(--panel);
-  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
 }
 .note-card-done:hover,
 .note-card-done:focus-visible {
@@ -1167,7 +1101,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 .note-card-corner-copy:focus-visible {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel));
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .note-card-corner-copy:hover svg { opacity: 1; }
 @media (hover: none) {
@@ -1213,7 +1147,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 .note-card-corner-trash:focus-visible {
   background: color-mix(in srgb, var(--red) 18%, var(--panel));
   border-color: color-mix(in srgb, var(--red) 50%, var(--border));
-  color: var(--red);
+  color: var(--accent-text);
 }
 .note-card-corner-trash:hover svg,
 .note-card-corner-unarchive:hover svg { opacity: 1; }
@@ -1221,7 +1155,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 .note-card-corner-unarchive:focus-visible {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel));
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 @media (hover: none) {
   .note-card-corner-trash,
@@ -1243,7 +1177,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   font-family: inherit;
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   cursor: pointer;
   transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
   vertical-align: middle;
@@ -1265,18 +1199,18 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   cursor: default;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
   border-color: color-mix(in srgb, var(--fg) 18%, transparent);
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
 }
 .note-card-ai-solving svg { animation: spin 0.9s linear infinite; filter: none; }
 .note-card-ai-done { background: color-mix(in srgb, var(--accent, var(--red)) 8%, transparent); }
 .note-card-ai-done svg { animation: none; }
-#notes-auto-ai-toggle.active { color: var(--accent, var(--red)); }
+#notes-auto-ai-toggle.active { color: var(--accent-text); }
 
 /* ─── AI improve button (note form header) ───────────────────────────── */
 .note-form-improve-btn {
   width: 38px !important;
   height: 38px !important;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 .note-form-improve-btn svg {
   width: 22px !important;
@@ -1308,7 +1242,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   display: flex;
   background: color-mix(in srgb, var(--accent, var(--red)) 12%, var(--bg));
   border-color: color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 1;
 }
 .note-card-selected .note-card-select {
@@ -1339,7 +1273,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 .note-card-selectmode .note-card-pin {
   display: none !important;
 }
-.note-card-selectmode:hover { background: color-mix(in srgb, var(--fg) 3%, transparent) !important; }
+.note-card-selectmode:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
 .note-card-selectmode .note-card-title:hover { opacity: 1 !important; }
 .note-card-selectmode .note-card-edit-corner,
 .note-card-selectmode:hover .note-card-edit-corner { opacity: 0 !important; }
@@ -1508,7 +1442,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   padding: 6px 0;
 }
 .notes-quick-input::placeholder {
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 /* Blinking text caret hint before the placeholder so empty + unfocused
    reads as a live input. Sits on the wrapper because <input> elements
@@ -1517,11 +1451,10 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
    hint hides); only the colour/animation toggle, not the layout. */
 .notes-quick-add::before {
   content: '|';
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   margin-right: 6px;
   font-weight: 500;
   font-size: 13px;
-  animation: notes-quick-caret 1s steps(2, jump-none) infinite;
   pointer-events: none;
 }
 /* Hide visually (keep space) on hover, focus, or once the input has any
@@ -1584,7 +1517,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 .notes-quick-type-pill {
   background: none;
   border: none;
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
   cursor: pointer;
   padding: 0 11px;
   font-family: inherit;
@@ -1601,7 +1534,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   height: 16px;
 }
 .notes-quick-type-pill:not(.active):hover {
-  color: color-mix(in srgb, var(--fg) 65%, transparent);
+  color: var(--fg-secondary);
 }
 .notes-quick-type-pill.active,
 .notes-quick-type-pill.active:hover,
@@ -1644,7 +1577,7 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   text-align: center;
   /* 0.4 dropped this empty-state text to ~2.8:1; 0.65 keeps it readable
      (WCAG AA) while staying visibly secondary. */
-  opacity: 0.65;
+  opacity: 0.75;
   padding: 30px 20px;
   font-size: 11px;
 }
@@ -1687,12 +1620,12 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
    Update (✓) button morphs into an Archive action when the user opens a note
    and clicks without making any edits (see notes.js `archive-mode` toggle). */
 @media (max-width: 768px) {
-  .note-form-remind-btn { color: var(--accent, var(--red)) !important; }
-  .note-form-remind-btn > svg { color: var(--accent, var(--red)); }
+  .note-form-remind-btn { color: var(--accent-text) !important; }
+  .note-form-remind-btn > svg { color: var(--accent-text); }
   .note-form-archive-btn { display: none !important; }
   .note-form-save.archive-mode {
-    color: var(--accent, var(--red)) !important;
-    border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, transparent) !important;
+    color: var(--accent-text);
+    border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, transparent);
     background: color-mix(in srgb, var(--accent, var(--red)) 10%, transparent) !important;
   }
 }
@@ -1712,4 +1645,5 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   position: relative;
   top: -2px;
   transition: opacity 0.15s, border-color 0.15s, background 0.15s, color 0.15s;
+}
 }

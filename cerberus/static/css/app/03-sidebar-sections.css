@@ -1,3 +1,4 @@
+@layer app {
 /* The email notification gets a soft breathing glow so new-mail catches
        the eye without being shouty. Vertical alignment stays with the
        inherited .sidebar-notif-dot rule so it lines up with chats/assistant. */
@@ -53,7 +54,7 @@
       transition: opacity 0.08s, background 0.08s;
     }
     .section-header-btn:hover { opacity: 1; background: color-mix(in srgb, var(--fg) 7%, transparent); }
-    .section-header-btn.active { opacity: 0.9; color: var(--accent); }
+    .section-header-btn.active { opacity: 0.9; color: var(--accent-text); }
     .section-header-btn svg { width: 12px; height: 12px; }
 
     /* Chats library — grid icon, hover-reveal so the header only toggles collapse */
@@ -192,7 +193,7 @@
       justify-content: center;
     }
     .session-bulk-btn:hover { opacity: 1; }
-    .session-bulk-btn-danger { color: var(--red); opacity: 0.5; }
+    .session-bulk-btn-danger { color: var(--accent-text); opacity: 0.5; }
     .session-bulk-btn-danger:hover { opacity: 1; }
     /* Checkbox in select mode */
     .session-select-cb {
@@ -241,7 +242,7 @@
     .session-fav {
       flex-shrink: 0;
       cursor: pointer;
-      color: var(--red);
+      color: var(--accent-text);
       opacity: 0.6;
       display: inline-flex;
       align-items: center;
@@ -265,7 +266,6 @@
     }
     /* Only show the red focus ring for keyboard navigation (Tab). Mouse
        clicks shouldn't leave a sticky red outline on a sidebar item. */
-    .list-item:focus { outline: none; }
     .list-item:focus-visible {
       outline: none;
       border-color: var(--red, var(--color-error));
@@ -289,7 +289,7 @@
     }
     .item-drag-handle:hover {
       opacity: 1;
-      color: var(--red);
+      color: var(--accent-text);
     }
     .item-drag-handle:active {
       cursor: grabbing;
@@ -307,25 +307,25 @@
     .models-row.dragging .item-drag-handle,
     .session-folder.dragging .folder-drag-handle {
       opacity: 1;
-      color: var(--red);
+      color: var(--accent-text);
     }
     /* ── Model category grouping ── */
     .models-category-header {
       display: flex; align-items: center; gap: 6px;
       padding: 4px 8px; cursor: pointer;
       font-size: 0.85em; font-weight: 600;
-      color: color-mix(in srgb, var(--fg) 55%, transparent);
+      color: var(--fg-secondary);
       border-radius: 4px; user-select: none;
       margin-top: 4px;
       transition: opacity 0.08s, background 0.08s, color 0.08s;
     }
     .models-category-header:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, transparent); }
-    .models-category-header .folder-count { font-weight: 400; opacity: 0.5; font-size: 0.9em; }
+    .models-category-header .folder-count { font-weight: 400; opacity: 0.75; font-size: 0.9em;  }
     .models-endpoint-label {
       display: flex; align-items: center; gap: 6px;
       padding: 4px 8px; cursor: pointer;
       font-size: 0.85em; font-weight: 600;
-      color: color-mix(in srgb, var(--fg) 55%, transparent);
+      color: var(--fg-secondary);
       border-radius: 4px; user-select: none;
       transition: opacity 0.08s, background 0.08s;
     }
@@ -334,7 +334,6 @@
     .models-group-content.indented {
       padding-left: 4px;
     }
-    .models-group-content.indented .models-row { border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
     .models-group-content.indented .models-row:last-child { border-bottom: none; }
     /* ── Session folders ── */
     .session-folder { margin: 2px 0; }
@@ -342,7 +341,7 @@
       display: flex; align-items: center; gap: 6px;
       padding: 4px 8px; cursor: pointer;
       font-size: 0.88em; font-weight: 600;
-      color: color-mix(in srgb, var(--fg) 55%, transparent);
+      color: var(--fg-secondary);
       border-radius: 4px; user-select: none;
       transition: opacity 0.08s, background 0.08s;
     }
@@ -353,7 +352,7 @@
     }
     .folder-toggle { font-size: 0.7em; width: 10px; text-align: center; }
     .folder-name { font-weight: inherit; flex: 1; }
-    .folder-count { font-size: 0.85em; opacity: 0.5; }
+    .folder-count { font-size: 0.85em; opacity: 0.75;  }
     .folder-drag-handle {
       cursor: grab; opacity: 0.3; font-size: 0.8em; padding: 0 2px;
       transition: opacity 0.08s;
@@ -365,10 +364,8 @@
       min-height: 0; height: auto;
       transition: opacity 0.08s, color 0.08s;
     }
-    .session-folder-header:hover .folder-delete-btn { opacity: 0.5; }
     .folder-delete-btn:hover { opacity: 1 !important; color: var(--color-error); }
     .session-folder-content { padding-left: 4px; }
-    .session-folder-content .list-item { border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
     .session-folder-content .list-item:last-child { border-bottom: none; }
     .session-show-more-btn {
       display: block;
@@ -376,7 +373,7 @@
       background: none;
       border: none;
       color: var(--fg);
-      opacity: 0.4;
+      opacity: 0.75;
       font-size: 0.8em;
       padding: 6px 8px;
       cursor: pointer;
@@ -384,3 +381,4 @@
       transition: opacity 0.15s;
     }
     .session-show-more-btn:hover { opacity: 0.8; }
+}

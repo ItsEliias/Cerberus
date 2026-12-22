@@ -1,27 +1,20 @@
+@layer app {
 /* ── Group Chat ────────────────────────────────────── */
 .msg-group .role {
   font-weight: 600;
 }
 #group-toggle-btn.active,
 .overflow-menu-item#overflow-group-btn.active {
-  color: var(--red);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 /* Group model picker — match app theme */
 #group-model-picker .modal-content {
-  background: var(--bg);
   color: var(--fg);
-  border: 1px solid var(--border);
-}
-#group-model-picker .modal-header {
-  border-bottom: 1px solid var(--border);
 }
 #group-model-picker .memory-item {
   border-radius: 6px;
   transition: background 0.1s;
-}
-#group-model-picker .memory-item:hover {
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 #group-model-picker input[type="checkbox"] {
   accent-color: var(--accent, var(--red));
@@ -46,19 +39,17 @@
 }
 
 /* ── Email document type ── */
-.email-draft-btn:hover { background: var(--hover-bg, rgba(255,255,255,0.05)); }
 
 /* ── Email inbox list ── */
 .email-folder-select {
-  background: transparent; border: 1px solid var(--border); border-radius: 4px;
-  color: var(--fg); font-size: 11px; padding: 2px 6px; cursor: pointer; width: 100%; height: 26px;
+   
+    padding: 2px 6px; cursor: pointer; width: 100%; height: 26px;
 }
 .email-list { overflow-y: auto; max-height: 400px; }
 .email-item {
   display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px;
-  cursor: pointer; border-bottom: 1px solid var(--border); position: relative; transition: background 0.1s;
+  cursor: pointer;  position: relative;
 }
-.email-item:hover { background: var(--hover-bg, rgba(255,255,255,0.03)); }
 .email-item:hover .email-menu-btn { opacity: 0.5; }
 .email-item-spam { opacity: 0.4; }
 .email-item-spam:hover { opacity: 0.75; }
@@ -66,13 +57,13 @@
   display: inline-flex; align-items: center; gap: 4px;
   background: color-mix(in srgb, var(--accent, var(--red)) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 30%, transparent);
-  color: var(--accent, var(--red));
-  border-radius: 10px; padding: 1px 6px; font-size: 9px; font-weight: 600;
-  text-transform: lowercase; letter-spacing: 0.3px;
+  color: var(--accent-text);
+   padding: 1px 6px;  font-weight: 600;
+  text-transform: lowercase;
 }
 .email-spam-unflag {
   background: none; border: none; color: inherit; cursor: pointer;
-  padding: 0 2px; font-size: 10px; line-height: 1; opacity: 0.6;
+  padding: 0 2px; font-size: 10px; line-height: 1; opacity: 0.75;
 }
 .email-spam-unflag:hover { opacity: 1; color: var(--fg); }
 /* Unread state is now a subtle icon, not full styling */
@@ -103,16 +94,9 @@
   padding-bottom: 0 !important;
   margin-top: 0 !important;
   margin-bottom: 0 !important;
-  border-color: transparent !important;
+  border-color: transparent;
   opacity: 0;
   transform: translateX(-10px) scale(0.985);
-  transition:
-    opacity 0.18s ease,
-    transform 0.22s ease,
-    max-height 0.23s ease,
-    padding 0.23s ease,
-    margin 0.23s ease,
-    border-color 0.18s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -134,12 +118,12 @@
    visually flip while the pointer is still over it. */
 .email-card-done:not(.active):hover {
   opacity: 0.75 !important;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
-.email-card-done.active { opacity: 0.95; color: var(--accent-primary, var(--red)); }
+.email-card-done.active { opacity: 0.95; color: var(--accent-text); }
 .email-card-done.active:hover {
   opacity: 0.95 !important;
-  color: var(--accent-primary, var(--red)) !important;
+  color: var(--accent-text);
 }
 .email-card-done.just-checked {
   animation: check-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -165,11 +149,11 @@
 /* Expanded email preview in library — override .memory-item row layout */
 .doclib-card.email-card-expanded.memory-item {
   cursor: default !important;
-  background: var(--bg) !important;
+  background: var(--bg);
   border: 1px solid var(--border) !important;
   display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
+  flex-direction: column;
+  align-items: stretch;
   /* Fill the available grid height instead of the old hardcoded 70vh —
      the modal already caps height (90dvh on mobile, auto on desktop), so
      the card just needs to flex into whatever remains. */
@@ -179,7 +163,7 @@
   max-height: none !important;
   padding: 0 !important;
   overflow: hidden !important;
-  gap: 0 !important;
+  gap: 0;
 }
 .doclib-card.email-card-expanded.memory-item > div:first-child {
   /* The summary content (subject, date) - acts as the title bar. Left padding
@@ -274,7 +258,7 @@
   display: flex; align-items: center; gap: 6px;
   min-width: 0;
 }
-.email-reader-meta-row strong { opacity: 0.5; font-weight: 600; flex-shrink: 0; min-width: 36px; }
+.email-reader-meta-row strong {  font-weight: 600; flex-shrink: 0; min-width: 36px; }
 .email-reader-meta-row > span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   min-width: 0; flex: 1;
@@ -288,10 +272,9 @@
 .recipient-chip {
   display: inline-flex; align-items: center;
   gap: 5px;
-  padding: 1px 8px; font-size: 10px;
+  padding: 1px 8px;
   background: color-mix(in srgb, var(--fg) 6%, transparent);
   border: 1px solid var(--border);
-  border-radius: 10px;
   color: var(--fg);
   white-space: nowrap;
   cursor: pointer;
@@ -324,18 +307,16 @@
 .recipient-chip-copy:hover,
 .recipient-chip-copy.copied {
   opacity: 1;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 .recipient-chip-copy[hidden] {
   display: none !important;
 }
 .recipient-chip:hover {
   background: color-mix(in srgb, var(--accent-primary, var(--red)) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent-primary, var(--red)) 40%, transparent);
 }
 .recipient-chip.expanded {
   background: color-mix(in srgb, var(--accent-primary, var(--red)) 15%, transparent);
-  border-color: var(--accent-primary, var(--red));
   max-width: 500px;
 }
 @container docpane (max-width: 460px) {
@@ -364,7 +345,7 @@
    no scrollbar chrome. */
 @media (max-width: 768px) {
   .recipient-chips {
-    flex-wrap: nowrap !important;
+    flex-wrap: nowrap;
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scrollbar-width: none;
@@ -403,8 +384,7 @@
   padding: 14px;
   min-height: 0;
   /* Use the OS colored emoji font for incoming mail content */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
-               "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla";
+  font-family: var(--font-body);
   font-variant-emoji: emoji;
 }
 /* When rendering HTML emails, override pre-wrap so layout works */
@@ -418,7 +398,6 @@
    sanitizer rewrites `<span style="background:yellow">…</span>` to <mark>. */
 .email-reader-body mark {
   background: color-mix(in srgb, var(--accent, var(--red)) 22%, transparent);
-  color: inherit;
   padding: 0 2px;
   border-radius: 2px;
 }
@@ -452,7 +431,7 @@
   gap: 6px;
 }
 .from-sender-loading { display: flex; justify-content: center; padding: 24px 0; }
-.from-sender-empty { padding: 16px 12px; font-size: 11px; opacity: 0.6; }
+.from-sender-empty { padding: 16px 12px; font-size: 11px; opacity: 0.75;  }
 /* Chat-bubble feel — each email row is a self-contained darker bubble. */
 .from-sender-row {
   position: relative;
@@ -557,12 +536,12 @@
 .from-sender-row:hover .from-sender-att { opacity: 0.85; }
 .from-sender-date {
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 .from-sender-folder {
-  font-size: 9px;
-  opacity: 0.6;
+  font-size: 10px;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   background: color-mix(in srgb, var(--fg) 10%, transparent);
@@ -582,7 +561,7 @@
 }
 .from-sender-header-empty {
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.75;
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
@@ -600,7 +579,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
   position: relative;
   top: -4px;
@@ -638,7 +617,7 @@
 .from-sender-toggle.is-active {
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 40%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 1;
   /* Grow vertically to match the chip's height when the filter is engaged. */
   align-self: stretch;
@@ -674,7 +653,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  flex: 1 1 auto;
   min-width: 0;
 }
 .from-sender-chips:empty { flex: 0 0 0; }
@@ -701,7 +679,6 @@
   font-size: 12px;
   color: var(--fg);
   cursor: pointer;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 .from-sender-suggest-item:last-child { border-bottom: none; }
 .from-sender-suggest-item.active {
@@ -710,7 +687,7 @@
 .from-sender-suggest-item .suggest-name { font-weight: 500; }
 .from-sender-suggest-item .suggest-addr {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   margin-left: auto;
   white-space: nowrap;
   overflow: hidden;
@@ -726,7 +703,7 @@
   gap: 4px;
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 999px;
   padding: 2px 4px 2px 8px;
   font-size: 11px;
@@ -754,7 +731,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
+  opacity: 0.75;
   position: relative;
   top: -4px;
   transition: opacity 0.12s, background 0.12s;
@@ -820,7 +797,7 @@
 .email-summary-header {
   display: flex; align-items: center; gap: 5px;
   font-size: 10px; font-weight: 600; text-transform: uppercase;
-  color: var(--accent-primary, var(--red)); opacity: 0.85;
+  color: var(--accent-text); opacity: 0.85;
   margin-bottom: 6px; letter-spacing: 0.4px;
 }
 .email-summary-content {
@@ -846,12 +823,12 @@
   display: flex; align-items: center; gap: 5px;
   padding: 6px 14px;
   font-size: 10px; font-weight: 600; text-transform: uppercase;
-  color: var(--fg); opacity: 0.7;
+  color: var(--fg); opacity: 0.75;
   cursor: pointer; user-select: none;
   letter-spacing: 0.4px;
 }
 .email-reader-atts-wrap > .email-reader-atts {
-  border-bottom: none !important;
+  border-bottom: none;
 }
 .email-reader-atts-wrap.collapsed > .email-reader-atts { display: none; }
 .email-reader-atts-wrap.collapsed .email-summary-chevron { transform: rotate(-90deg); }
@@ -863,8 +840,8 @@
   border: 0;
   border-top: 1px solid var(--border) !important;
   border-radius: 0;
-  outline: 0 !important;
-  box-shadow: none !important;
+  outline: 0;
+  box-shadow: none;
   /* Neutralise any rich-mail HTML that injects a yellow / colored bg
      or border onto blockquote ancestors. */
   background: transparent !important;
@@ -876,8 +853,8 @@
 .email-quote-fold *,
 .email-quote-fold *::before,
 .email-quote-fold *::after {
-  outline-color: transparent !important;
-  box-shadow: none !important;
+  outline-color: transparent;
+  box-shadow: none;
 }
 .email-quote-fold blockquote,
 .email-quote-fold blockquote[type="cite"],
@@ -887,7 +864,7 @@
   /* Override the .msg blockquote rule that sets a colored left border via
      var(--hl-function) — that's where the "yellow" outline was coming from. */
   border-left-color: var(--border) !important;
-  border-radius: 0 !important;
+  border-radius: 0;
   background: transparent !important;
 }
 /* JS marks the last .email-quote-fold in each email body with this class,
@@ -922,10 +899,10 @@
 /* The original blockquote's left stripe is redundant when each turn is
    already a card — drop it inside thread bodies. */
 .email-thread-turn-body blockquote {
-  border-left: none !important;
+  border-left: none;
   margin: 0 !important;
   padding: 0 !important;
-  background: transparent !important;
+  background: transparent;
 }
 /* Flatten the inner blockquote: no rounded corners, no yellow tint
    inherited from rich-mail HTML. Subtle left border + neutral bg. */
@@ -934,8 +911,7 @@
   padding: 8px 12px;
   border: 0;
   border-left: 2px solid var(--border);
-  border-radius: 0 !important;
-  background: transparent !important;
+  border-radius: 0;
   color: inherit;
 }
 /* "From … · Date …" chip appended to the summary line */
@@ -945,7 +921,7 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
-  opacity: 0.55;
+  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -971,20 +947,19 @@
   font-size: 10px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.4px;
   /* Force neutral page colors regardless of any rich-mail HTML wrapping us */
-  color: var(--fg) !important;
+  color: var(--fg);
   background: transparent !important;
   background-color: transparent !important;
-  text-shadow: none !important;
-  font-style: normal !important;
-  opacity: 0.7;
+  text-shadow: none;
+  font-style: normal;
+  opacity: 0.75;
   user-select: none;
   border-radius: 0;
 }
 .email-quote-fold .email-fold-summary > * {
   /* Prevent inline-color attrs on summary children (icon SVGs, meta span)
      from picking up a forced color from ancestor email HTML. */
-  color: inherit !important;
-  background: transparent !important;
+  color: inherit;
 }
 .email-quote-fold .email-fold-summary::-webkit-details-marker,
 .email-quote-fold .email-fold-summary::marker { display: none; content: none; }
@@ -1012,16 +987,16 @@
   padding: 4px 0;
   cursor: pointer;
   list-style: none; list-style-type: none;
-  font-size: 9.5px; font-weight: 600; text-transform: uppercase;
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: var(--fg); opacity: 0.55;
+  color: var(--fg); opacity: 0.75;
   user-select: none;
 }
 /* Suppress the global `summary::before { content: '▶' }` rule from
    leaking the chevron-emoji onto our header — we use the trailing SVG
    chevron only. */
 .email-sig-fold .email-fold-summary::before,
-.email-quote-fold .email-fold-summary::before { content: none !important; }
+.email-quote-fold .email-fold-summary::before { content: none; }
 .email-sig-fold .email-fold-summary::-webkit-details-marker,
 .email-sig-fold .email-fold-summary::marker { display: none; content: none; }
 .email-sig-fold .email-fold-summary:hover { opacity: 1; }
@@ -1032,4 +1007,5 @@
   font-size: 11px; line-height: 1.45;
   color: color-mix(in srgb, var(--fg) 75%, transparent);
   white-space: pre-wrap;
+}
 }

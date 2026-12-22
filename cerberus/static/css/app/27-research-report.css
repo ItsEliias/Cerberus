@@ -1,3 +1,4 @@
+@layer app {
 /* ── Generate Visual Report button (deep research) ── */
 .view-report-btn {
   display: inline-flex;
@@ -56,7 +57,7 @@
   gap: 6px;
   font-size: 0.78em;
   color: var(--fg-dim, var(--fg));
-  opacity: 0.5;
+  opacity: 0.75;
   padding: 4px 0;
 }
 .continue-research-hint svg {
@@ -71,9 +72,9 @@
 }
 .research-timer {
   font-size: 0.8em;
-  opacity: 0.6;
+  opacity: 0.75;
   margin-top: 4px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--fg-dim, var(--fg));
 }
 
@@ -96,7 +97,7 @@
 }
 .research-synapse-compact .rs-stage { height: 130px; }
 .research-synapse-compact .rs-meta { padding: 4px 8px 5px; font-size: 10px; }
-.research-synapse-compact .rs-label-sub { font-size: 8px; }
+.research-synapse-compact .rs-label-sub { font-size: 10px; }
 .research-synapse svg {
   display: block;
   width: 100%;
@@ -164,13 +165,13 @@
 .research-synapse .rs-label {
   fill: var(--fg);
   font-size: 10px;
-  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   pointer-events: none;
   opacity: 0.85;
 }
 .research-synapse .rs-label-sub {
-  font-size: 9px;
-  opacity: 0.7;
+  font-size: 10px;
+  opacity: 0.75;
 }
 .research-synapse .rs-meta {
   display: flex;
@@ -178,14 +179,14 @@
   gap: 6px;
   flex-wrap: wrap;
   padding: 6px 10px 8px;
-  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--fg-dim, var(--fg));
   opacity: 0.85;
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 .research-synapse .rs-meta .rs-status {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-weight: 600;
 }
 .research-synapse .rs-meta b {
@@ -199,7 +200,7 @@
   stroke: var(--color-success, #4caf50);
 }
 .research-synapse.rs-complete .rs-meta .rs-status { color: var(--color-success, #4caf50); }
-.research-synapse.rs-error .rs-meta .rs-status { color: var(--red); }
+.research-synapse.rs-error .rs-meta .rs-status { color: var(--accent-text); }
 
 /* ── Raw findings items (inside sources-style box) ── */
 .finding-item {
@@ -224,4 +225,5 @@
 .finding-item:last-child .finding-summary {
   border-bottom: none;
   margin-bottom: 0;
+}
 }

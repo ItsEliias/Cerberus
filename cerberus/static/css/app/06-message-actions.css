@@ -1,3 +1,4 @@
+@layer app {
 /* Context detail popup */
 .ctx-detail-popup {
       position: fixed;
@@ -39,7 +40,7 @@
     }
     .ctx-compact-btn:hover {
       border-color: var(--accent, var(--red));
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     .ctx-compact-btn:disabled {
       opacity: 0.5;
@@ -47,7 +48,7 @@
     }
     .compact-wave {
       display: inline-block;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       letter-spacing: 1px;
       font-size: 0.9em;
     }
@@ -62,7 +63,7 @@
       padding: 2px 8px;
       border-radius: 10px;
       cursor: pointer;
-      opacity: 0.6;
+      opacity: 0.75;
       transition: opacity 0.15s, background 0.15s;
       white-space: nowrap;
       position: relative;
@@ -101,7 +102,7 @@
       width: 16px;
       text-align: center;
     }
-    .memory-used-badge.pinned { color: var(--red); }
+    .memory-used-badge.pinned { color: var(--accent-text); }
     .memory-used-badge.recalled { color: var(--fg); opacity: 0.5; }
     .memory-used-text {
       color: var(--fg);
@@ -119,10 +120,10 @@
       line-height:1;
       display: inline-flex; align-items: center; justify-content: center;
     }
-    .footer-copy-btn:hover { color:var(--accent); }
+    .footer-copy-btn:hover { color:var(--accent-text); }
     /* Delete action — same chrome as copy/download/edit but hover reveals
        the destructive red tint so the user can tell it's not a benign op. */
-    .footer-delete-btn:hover { color: var(--red); }
+    .footer-delete-btn:hover { color: var(--accent-text); }
     .regen-btn {
       background:none; border:none;
       color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
@@ -130,7 +131,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .regen-btn:hover { color:var(--accent); }
+    .regen-btn:hover { color:var(--accent-text); }
     .fork-btn {
       background:none; border:none;
       color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
@@ -138,7 +139,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .fork-btn:hover { color:var(--accent); }
+    .fork-btn:hover { color:var(--accent-text); }
     .msg-action-btn {
       background:none; border:none;
       color:var(--muted, var(--color-muted-alt)); font-size:1.1rem; cursor:pointer;
@@ -146,10 +147,10 @@
       transition: color .15s;
       line-height:1;
     }
-    .msg-action-btn:hover { color:var(--accent); }
+    .msg-action-btn:hover { color:var(--accent-text); }
     .msg-action-btn[data-action="shorten"] {   font-size:1.25rem; }
     .msg-delete-btn { position:relative; top:1px; }
-    .msg-delete-btn:hover { color:var(--red); }
+    .msg-delete-btn:hover { color:var(--accent-text); }
     .msg-more-btn {
       font-size:0.7rem; letter-spacing:0.5px;
     }
@@ -170,7 +171,6 @@
       width:100%;
       background:none;
       border:none;
-      border-bottom:1px solid color-mix(in srgb, var(--border) 40%, transparent);
       color:var(--fg);
       font-size:0.8rem;
       padding:5px 8px;
@@ -197,7 +197,7 @@
       margin-left:auto;
       font-size:0.85em;
       font-family:inherit;
-      opacity:0.6;
+      opacity: 0.75;
     }
     .variant-divider {
       opacity:0.25;
@@ -232,7 +232,7 @@
       padding:4px 6px;
       font-size:1em;
       font-family:inherit;
-      opacity:0.7;
+      opacity: 0.75;
       line-height:1;
     }
     .variant-btn:hover { opacity:1; color:var(--fg); }
@@ -245,17 +245,17 @@
       padding:4px 4px;
       font-size:1em;
       font-family:inherit;
-      opacity:0.7;
+      opacity: 0.75;
       line-height:1;
     }
     .variant-num:hover { opacity:1; color:var(--fg); }
     .variant-num:disabled { opacity:0.5; cursor:default; }
     .variant-slash {
-      opacity:0.4;
+      opacity: 0.75;
       font-size:1em;
     }
     .stopped-indicator {
-      color:var(--red);
+      color:var(--accent-text);
       margin-top:8px;
       font-size:0.85em;
       opacity:0.8;
@@ -294,21 +294,21 @@
       font-size:0.85em;
     }
     .msg-edit-save:hover { border-color:var(--color-save-green, #4caf50); color:var(--color-save-green, #4caf50); }
-    .msg-edit-cancel:hover { border-color:var(--red); color:var(--red); }
+    .msg-edit-cancel:hover { border-color:var(--red); color:var(--accent-text); }
 
     /* Edited indicator — similar to stopped-indicator */
     .edited-indicator {
       color:var(--fg);
       margin-top:8px;
       font-size:0.85em;
-      opacity:0.4;
+      opacity: 0.75;
       font-style:italic;
     }
     .continue-btn {
       background:none;
       border:none;
       color:var(--fg);
-      opacity:0.5;
+      opacity: 0.75;
       cursor:pointer;
       font-size:2.6em;
       padding:2px 2px 0;
@@ -333,14 +333,14 @@
       opacity:1;
     }
     .rounds-exhausted .rounds-exhausted-label {
-      color:color-mix(in srgb, var(--fg) 60%, transparent);
+      color:var(--fg-secondary);
       font-size:0.95em;
     }
     .rounds-exhausted .continue-btn {
       font-size:0.9em;
       font-weight:600;
       opacity:1;
-      color:var(--bg);
+      color:var(--on-accent);
       background:var(--accent, var(--red));
       border-radius:999px;
       padding:4px 14px;
@@ -375,7 +375,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .edit-btn:hover { color:var(--accent); }
+    .edit-btn:hover { color:var(--accent-text); }
     .edit-textarea {
       width:100%; background:var(--bg); color:var(--fg);
       border:1px solid var(--border); border-radius:6px;
@@ -401,7 +401,6 @@
     }
     pre .copy-code { top:6px; }
     pre .copy-code.bottom { top:auto; bottom:6px; }
-    pre:hover .copy-code { opacity:0.7; }
     pre .copy-code:hover { opacity:1; }
     pre .copy-code.copied {
       opacity: 1;
@@ -428,14 +427,13 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .edit-code.bottom { top:auto; bottom:6px; }
-    pre:hover .edit-code { opacity:0.7; }
     pre .edit-code:hover { opacity:1; }
     /* When the edit-code button is in "save" mode (checkmark), use the
        theme accent so it matches the EDITING outline + label that are
        also accent-coloured — clearer that this is the confirm action. */
     pre .edit-code.active {
       opacity: 1;
-      color: var(--accent-primary, var(--red));
+      color: var(--accent-text);
       border-color: var(--accent-primary, var(--red));
       background: color-mix(in srgb, var(--accent-primary, var(--red)) 12%, var(--bg));
     }
@@ -448,7 +446,6 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .use-code.bottom { top:auto; bottom:6px; }
-    pre:hover .use-code { opacity:0.7; }
     pre .use-code:hover { opacity:1; }
     pre .use-code.used {
       opacity: 1;
@@ -463,7 +460,7 @@
     .setup-trigger-link:hover,
     .setup-clickable-provider:hover,
     .setup-clickable-code:hover {
-      color: var(--accent, var(--red)) !important;
+      color: var(--accent-text) !important;
       opacity: 0.9;
     }
 
@@ -480,14 +477,13 @@
     pre.editing {
       outline: 2px solid var(--accent-primary, var(--red));
       outline-offset: -2px;
-      background: color-mix(in srgb, var(--accent-primary, var(--red)) 6%, var(--bg)) !important;
     }
     pre.editing code.editing { outline:none; cursor:text; }
     pre.editing::before {
       content: 'EDITING';
       position: absolute; top: 0; left: 0;
       padding: 2px 8px;
-      font-size: 9px; font-weight: 700; letter-spacing: 0.5px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
       background: var(--accent-primary, var(--red));
       color: #fff;
       border-radius: 0 0 4px 0;
@@ -505,7 +501,6 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .run-code.bottom { top:auto; bottom:6px; }
-    pre:hover .run-code { opacity:0.7; }
     pre .run-code:hover { opacity:1; color:var(--hl-function, #61afef); border-color:var(--hl-function, #61afef); }
 
     /* Compact (single-line) code blocks: slim buttons so the row doesn't
@@ -577,15 +572,15 @@
     }
     .code-runner-pre {
       margin:0; padding:0;
-      font-family:'Fira Code', 'Courier New', monospace;
+      font-family:var(--font-mono);
       font-size:0.9em; line-height:1.5;
       white-space:pre-wrap; word-break:break-word;
       color:var(--fg);
       background:none !important;
       border:none !important;
     }
-    .code-runner-error { color:var(--red); }
-    .code-runner-loading { font-style:italic; color:var(--red); padding:4px 0; }
+    .code-runner-error { color:var(--accent-text); }
+    .code-runner-loading { font-style:italic; color:var(--accent-text); padding:4px 0; }
     /* Labeled copy pill — pinned top-right INSIDE the run-output panel, not
        in a separate footer. Panel is position:relative so absolute works. */
     .code-runner-copy-inline {
@@ -599,7 +594,7 @@
     }
     .code-runner-copy-inline:hover {
       border-color: var(--accent-primary, var(--red));
-      color: var(--accent-primary, var(--red));
+      color: var(--accent-text);
     }
     /* Reserve room on the right so the output text doesn't slide under
        either the Copy pill or the Close X. Applies to both the chat run
@@ -611,18 +606,14 @@
       position:fixed;
       top: 16px; right: 16px;
       left: auto; bottom: auto;
-      background:var(--panel); color:var(--fg);
-      border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-      border-left: 3px solid var(--accent);
-      padding:8px 12px; border-radius:6px; font-size:12px; opacity:0;
+      
+      padding:8px 12px;   opacity:0;
       /* Off-screen to the right by default; .show slides to 0;
          removing .show transitions to -120% (off-screen left). */
       transform: translateX(120%);
       transition: opacity .35s cubic-bezier(0.22, 1, 0.36, 1),
                   transform .45s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 9999; pointer-events: none;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-      backdrop-filter: blur(12px);
       max-width: min(360px, calc(100vw - 32px));
       min-width: min(220px, calc(100vw - 32px));
       min-height: 34px;
@@ -630,7 +621,7 @@
       align-items: center;
       box-sizing: border-box;
     }
-    .toast.show { opacity:1; transform: translateX(0); }
+    .toast.show { opacity:1;  }
     .toast .toast-checkmark {
       display: inline-flex;
       align-items: center;
@@ -659,12 +650,6 @@
     }
     .toast.exiting {
       opacity: 0;
-      transform: translateX(-120%);
-    }
-    .toast.error {
-      border-color: color-mix(in srgb, var(--color-error) 40%, transparent);
-      border-left-color: var(--color-error);
-      color: var(--color-error);
     }
     /* When the notes panel is docked to the right, the default top-right toast
        sits directly over the Archive / View-toggle buttons in the panel header.
@@ -699,3 +684,4 @@
       font-size:1em; line-height:1; padding:2px 5px;
       cursor:pointer;
     }
+}

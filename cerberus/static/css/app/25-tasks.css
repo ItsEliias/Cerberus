@@ -1,3 +1,4 @@
+@layer app {
 /* ── Tasks ── */
 .tasks-modal-content { max-width: 600px; width: min(600px, 92vw); background: var(--bg); font-size: 12px; }
 
@@ -65,7 +66,7 @@
   font-size: 10px;
   font-weight: 500;
   line-height: 1;
-  color: color-mix(in srgb, var(--fg) 62%, transparent);
+  color: var(--fg-secondary);
   border-radius: 999px;
   padding: 1px 0;
   white-space: nowrap;
@@ -151,7 +152,7 @@
 }
 .task-log-stop:hover {
   opacity: 1;
-  color: var(--red, #f87171);
+  color: var(--accent-text);
 }
 
 /* Slim single-line row for skipped (noop) runs — body/actions stripped, font
@@ -159,7 +160,7 @@
    from a "real" entry without flooding the feed visually. */
 .task-log-row.is-skipped {
   padding: 4px 8px;
-  opacity: 0.45;
+  opacity: 0.75;
   font-size: 11px;
   background: transparent;
 }
@@ -185,7 +186,7 @@
   padding: 1px 7px;
   margin-right: 4px;
   border-radius: 10px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
   vertical-align: 1px;
@@ -224,17 +225,13 @@
 .task-log-row-body pre {
   margin: 4px 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
   border-radius: 4px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11px;
   max-height: 180px;
   overflow: auto;
 }
 .task-log-row-body code {
-  font-size: 11px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -272,7 +269,7 @@
   border-left: 2px solid color-mix(in srgb, var(--fg) 20%, transparent);
   opacity: 0.85;
 }
-.task-log-row-body a { color: var(--accent, #60a5fa); text-decoration: none; }
+.task-log-row-body a { color: var(--accent-text); text-decoration: none; }
 .task-log-row-body a:hover { text-decoration: underline; }
 .task-log-row-body strong { font-weight: 650; color: var(--fg); }
 /* Email-summary tables — render compactly instead of default browser ugliness. */
@@ -311,7 +308,7 @@
   background: none;
   border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
   border-radius: 5px;
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   font-family: inherit;
   font-size: 10px;
   padding: 1px 6px;
@@ -366,8 +363,7 @@ a.chat-link[href^="#research-"] {
   font-size: 11px;
   cursor: pointer;
   padding: 2px 0;
-  color: transparent;          /* hide raw "Show more" text */
-}
+  color: transparent;          /* hide raw "Show more" text */;}
 .task-log-row-toggle::before {
   color: color-mix(in srgb, var(--accent, var(--fg)) 80%, transparent);
   opacity: 0.8;
@@ -388,11 +384,9 @@ a.chat-link[href^="#research-"] {
 .task-log-prompt pre {
   margin: 4px 0 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
   border-radius: 4px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11px;
   opacity: 0.75;
   max-height: 200px;
   overflow: auto;
@@ -420,7 +414,7 @@ a.chat-link[href^="#research-"] {
    margin reset undoes the global `.modal-body button { margin-top:6px }`
    that was punting the hit-target down. */
 .task-card .memory-item-actions {
-  opacity: 0.55;
+  opacity: 0.85;
   pointer-events: auto;
   position: relative;
   z-index: 5;
@@ -446,7 +440,7 @@ a.chat-link[href^="#research-"] {
 .task-card .task-builtin-badge { position: relative; top: -4px; }
 .task-ai-mark {
   flex: 0 0 auto;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 0.78;
   position: relative;
   top: -4px;
@@ -457,7 +451,7 @@ a.chat-link[href^="#research-"] {
 /* Bigger ⋮ dropdown on mobile (its buttons carry inline styles → !important). */
 @media (max-width: 768px) {
   .task-dropdown { min-width: 160px !important; padding: 6px !important; }
-  .task-dropdown button { font-size: 13px !important; padding: 10px 12px !important; gap: 10px !important; }
+  .task-dropdown button { font-size: 13px; padding: 10px 12px !important; gap: 10px; }
   .task-dropdown button svg { width: 15px !important; height: 15px !important; }
   .task-card .task-status-badge {
     padding-left: 5px;
@@ -499,25 +493,25 @@ a.chat-link[href^="#research-"] {
 
 .task-card-schedule {
   font-size: 10.5px;
-  opacity: 0.5;
+  opacity: 0.75;
   margin-left: auto;
 }
 
 .task-card-output {
   font-size: 10px;
-  opacity: 0.45;
+  opacity: 0.75;
 }
 
 .task-card-prompt {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   margin: 4px 0;
   line-height: 1.4;
 }
 
 .task-card-meta {
   font-size: 10.5px;
-  opacity: 0.45;
+  opacity: 0.75;
   margin-bottom: 6px;
 }
 
@@ -536,7 +530,7 @@ a.chat-link[href^="#research-"] {
   background: none;
   color: var(--fg);
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.75;
   transition: opacity 0.15s, background 0.15s;
 }
 .task-btn:hover { opacity: 1; }
@@ -550,12 +544,12 @@ a.chat-link[href^="#research-"] {
 }
 .task-btn-primary:hover { opacity: 0.85; }
 
-.task-btn-danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+.task-btn-danger { color: var(--accent-text); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
 .task-btn-danger:hover { opacity: 1; border-color: var(--red); }
 
 .tasks-clock {
   font-size: 10px;
-  opacity: 0.35;
+  opacity: 0.72;
   text-align: center;
   padding: 6px 0 8px;
 }
@@ -574,12 +568,12 @@ a.chat-link[href^="#research-"] {
 }
 .task-preset-icon { font-size: 20px; margin-bottom: 2px; }
 .task-preset-label { font-size: 12px; font-weight: 600; }
-.task-preset-desc { font-size: 10px; opacity: 0.5; line-height: 1.3; }
+.task-preset-desc { font-size: 10px; opacity: 0.75; line-height: 1.3;  }
 
 .task-form { display: flex; flex-direction: column; gap: 4px; }
 .task-form-label {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   font-weight: 500;
   display: block;
   /* Consistent rhythm: 8px above each label (section gap), 4px below to the
@@ -616,11 +610,11 @@ select.task-form-input { text-overflow: ellipsis; }
 .task-toggle-btn {
   flex: 1; padding: 4px 8px; font-size: 10px; font-family: inherit;
   border: 1px solid var(--border); border-radius: 6px; background: transparent;
-  color: var(--fg); opacity: 0.4; cursor: pointer; transition: all 0.15s;
+  color: var(--fg); opacity: 0.75; cursor: pointer; transition: all 0.15s;
 }
 .task-toggle-btn:hover { opacity: 0.7; border-color: var(--fg); }
 .task-toggle-btn.active {
-  opacity: 1; border-color: var(--red); color: var(--red);
+  opacity: 1; border-color: var(--red); color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 
@@ -634,7 +628,7 @@ select.task-form-input { text-overflow: ellipsis; }
   min-width: 48px;
   font-size: 11px;
 }
-.task-time-sep { opacity: 0.4; font-size: 11px; }
+.task-time-sep { opacity: 0.75; font-size: 11px;  }
 
 .task-history-header {
   display: flex;
@@ -655,10 +649,10 @@ select.task-form-input { text-overflow: ellipsis; }
   gap: 4px;
   font-size: 11px;
 }
-.task-run-time { margin-left: auto; font-size: 10px; opacity: 0.45; }
+.task-run-time { margin-left: auto; font-size: 10px; opacity: 0.75;  }
 .task-run-result {
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.75;
   margin-top: 4px;
   line-height: 1.4;
   white-space: pre-wrap;
@@ -689,13 +683,7 @@ select.task-form-input { text-overflow: ellipsis; }
   min-width: 0;
   max-width: 100%;
   padding: 5px 8px;
-  font-family: inherit;
   font-size: 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  transition: border-color 0.15s;
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: textfield;
@@ -706,11 +694,7 @@ input.settings-select::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-input.settings-select::placeholder { color: color-mix(in srgb, var(--fg) 35%, transparent); }
-.settings-select:focus {
-  outline: none;
-  border-color: var(--red);
-}
+input.settings-select::placeholder { color: var(--fg-muted); }
 
 /* Default-chat fallback chain editor. Each row mirrors the primary
    endpoint/model selectors, indented under them to read as a chain. */
@@ -729,7 +713,7 @@ input.settings-select::placeholder { color: color-mix(in srgb, var(--fg) 35%, tr
 }
 .settings-fallback-num {
   font-size: 11px;
-  opacity: 0.4;
+  opacity: 0.75;
   min-width: 14px;
   text-align: right;
 }
@@ -821,14 +805,13 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   margin-right: 4px;
   width: 22px;
   height: 22px;
-  line-height: 1;
   font-size: 15px;
   /* Nudge the × glyph 5px left within the button (button size unchanged). */
   text-indent: -5px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: transparent;
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  color: var(--fg-secondary);
   cursor: pointer;
   transition: border-color 0.12s, color 0.12s, background 0.12s;
   position: relative;
@@ -839,7 +822,7 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
 }
 .settings-fallback-remove:hover {
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 .settings-fallback-add {
@@ -850,13 +833,13 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   border: 1px dashed var(--border);
   border-radius: 6px;
   background: transparent;
-  color: color-mix(in srgb, var(--fg) 65%, transparent);
+  color: var(--fg-secondary);
   cursor: pointer;
   transition: border-color 0.12s, color 0.12s;
 }
 .settings-fallback-add:hover {
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
 }
 .settings-input {
   flex: 1;
@@ -900,7 +883,6 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
 }
 .contact-row {
   padding: 6px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
 }
 .contact-row:last-child { border-bottom: none; }
 .contact-row-edit { margin-top: 4px; }
@@ -916,20 +898,19 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   width: max-content;
   padding: 4px !important;
   margin-top: 4px;
-  background: var(--panel) !important;
-  border: 1px solid var(--border) !important;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px !important;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4) !important;
-  backdrop-filter: none !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  backdrop-filter: none;
 }
 .sort-dropdown-item {
   cursor: pointer;
   padding: 6px 8px !important;
-  font-size: 11px !important;
-  border-radius: 6px !important;
-  border-bottom: none !important;
+  font-size: 11px;
+  border-radius: 6px;
+  border-bottom: none;
   white-space: nowrap;
-  transition: background 0.1s;
 }
 .sort-dropdown-item:hover {
   background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
@@ -953,7 +934,7 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   }
   #session-sort-dropdown .sort-dropdown-item {
     padding: 12px 14px !important;
-    font-size: 14px !important;
+    font-size: 14px;
   }
   #session-rearrange-toggle { display: none !important; }
 
@@ -972,4 +953,5 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   .session-bulk-btn svg { width: 20px; height: 20px; }
   #session-select-all-dot { font-size: 22px !important; padding: 6px; }
   #session-select-all-label { font-size: 14px !important; padding: 4px; }
+}
 }
