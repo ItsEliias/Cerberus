@@ -164,7 +164,9 @@ async def test_private_addresses_are_blocked(sandbox, host_service):
     for host in (gateway, own, "169.254.169.254", "host.docker.internal"):
         for target in (port, 8090, 80):
             code, output = await sandbox.run(f"curl -s --max-time 3 http://{host}:{target}/", 10)
-            assert code == 28 and not output.strip(), (host, target, code, output)
+            # 28 is no answer at all. On Linux, Docker's host name doesn't exist (6).
+            expected = (6, 28) if host == "host.docker.internal" else (28,)
+            assert code in expected and not output.strip(), (host, target, code, output)
     page = await sandbox.browser.call("browser_navigate", {"url": f"http://{gateway}:{port}/"})
     assert "private page" not in json.dumps(page)
     # By name too: the block is on the address, not on what it is called.
