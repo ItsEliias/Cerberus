@@ -230,21 +230,20 @@ def searxng_search_api(query: str, count: Optional[int] = None, categories: str 
             fallback = dict(active_params)
             fallback.pop("engines", None)
             logger.info(
-                "SearXNG pinned engines returned 0 results for %r; retrying default engines",
-                query,
+                "SearXNG pinned engines returned 0 results; retrying default engines"
             )
             parsed, data = _run(fallback)
-        logger.info(f"SearXNG JSON API returned {len(parsed)} results for: {query}")
+        logger.info(f"SearXNG JSON API returned {len(parsed)} results")
         if not parsed:
             unresponsive = data.get("unresponsive_engines") if isinstance(data, dict) else None
             if unresponsive:
-                logger.info(f"SearXNG unresponsive engines for {query!r}: {unresponsive}")
+                logger.info(f"SearXNG unresponsive engines: {unresponsive}")
         return parsed
     except Exception as e:
         logger.warning(f"SearXNG JSON API search failed: {e}")
         html_results = searxng_search(query, max_results=count)
         if html_results:
-            logger.info(f"SearXNG HTML fallback returned {len(html_results)} results for: {query}")
+            logger.info(f"SearXNG HTML fallback returned {len(html_results)} results")
         return html_results
 
 
@@ -314,7 +313,7 @@ def _brave_search_impl(query: str, count: int, time_filter: Optional[str] = None
         if time_filter in time_map:
             params["freshness"] = time_map[time_filter]
 
-    logger.info(f"Executing Brave search with query: {enhanced_query}")
+    logger.info("Executing Brave search")
     try:
         response = httpx.get(
             "https://api.search.brave.com/res/v1/web/search",
@@ -494,7 +493,10 @@ def google_pse_search(query: str, count: Optional[int] = None, time_filter: Opti
         )
         if response.status_code == 429:
             raise RateLimitError("Google PSE rate limit hit")
-        response.raise_for_status()
+        if not 200 <= response.status_code < 300:
+            # raise_for_status() would quote the URL, which carries the API key,
+            # in an error that is shown to whoever searched.
+            raise RuntimeError(f"Google PSE returned HTTP {response.status_code}")
     except httpx.RequestError as e:
         error_logger.error(f"Google PSE search failed: {e}")
         return []

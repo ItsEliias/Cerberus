@@ -823,7 +823,7 @@ def setup_chat_routes(
                 _is_first_research = not _prior_json and _history_len <= 2 and not compare_mode
 
                 if _is_first_research:
-                    logger.info(f"First research message — asking clarifying questions for: {message[:60]}")
+                    logger.info("First research message — asking clarifying questions")
                     yield f'data: {json.dumps({"type": "model_info", "model": sess.model, "suffix": "Research"})}\n\n'
                     # Set DB mode to research_pending so the NEXT message auto-triggers research
                     set_session_mode(session, "research_pending")

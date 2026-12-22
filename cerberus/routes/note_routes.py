@@ -332,8 +332,8 @@ async def dispatch_reminder(
             # previous "silently no-op when cfg has no smtp_host" was invisible).
             logger.info(
                 f"dispatch_reminder[email] note_id={note_id} owner={owner!r} "
-                f"smtp_host={cfg.get('smtp_host')!r} smtp_user={cfg.get('smtp_user')!r} "
-                f"from={from_addr!r} recipient={recipient!r} "
+                f"smtp_host={bool(cfg.get('smtp_host'))} smtp_user={bool(cfg.get('smtp_user'))} "
+                f"from={bool(from_addr)} recipient={bool(recipient)} "
                 f"account_name={cfg.get('account_name')!r}"
             )
             missing = []

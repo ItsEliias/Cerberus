@@ -74,10 +74,9 @@ from src.generated_images import GENERATED_IMAGE_HEADERS, resolve_generated_imag
 from starlette.responses import RedirectResponse
 
 # ========= LOGGING =========
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-)
+from src.log_safety import configure_logging
+
+configure_logging(logging.INFO, '%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # ========= APP =========
@@ -545,13 +544,13 @@ async def session_not_found_handler(request: Request, exc: SessionNotFoundError)
 @app.exception_handler(InvalidFileUploadError)
 async def invalid_file_upload_handler(request: Request, exc: InvalidFileUploadError):
     return JSONResponse(status_code=400, content={"error": "INVALID_FILE_UPLOAD", "message": str(exc)})
+
 @app.exception_handler(SecretStorageError)
 async def secret_storage_error_handler(request: Request, exc: SecretStorageError):
     # Saving a password or API key while the app key is missing. The message
     # says what to restore; it holds no secret.
     logger.error("Secret not saved: %s", exc)
     return JSONResponse(status_code=503, content={"error": "SECRET_STORAGE_ERROR", "message": str(exc), "detail": str(exc)})
-
 
 @app.exception_handler(LLMServiceError)
 async def llm_service_error_handler(request: Request, exc: LLMServiceError):

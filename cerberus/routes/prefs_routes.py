@@ -61,18 +61,32 @@ def _save_for_user(user: Optional[str], prefs: dict):
     _save(all_prefs)
 
 
+def _without_passwords(prefs: dict) -> dict:
+    """Prefs also hold the CalDAV accounts. Those have their own routes, which
+    never return the password; don't hand it out here either."""
+    def strip(account):
+        return {**account, "password": ""} if isinstance(account, dict) and account.get("password") else account
+
+    safe = dict(prefs)
+    if "caldav" in safe:
+        safe["caldav"] = strip(safe["caldav"])
+    if isinstance(safe.get("caldav_accounts"), list):
+        safe["caldav_accounts"] = [strip(a) for a in safe["caldav_accounts"]]
+    return safe
+
+
 def setup_prefs_routes():
     router = APIRouter(prefix="/api/prefs", tags=["preferences"])
 
     @router.get("")
     async def get_all_prefs(request: Request):
         user = get_current_user(request)
-        return _load_for_user(user)
+        return _without_passwords(_load_for_user(user))
 
     @router.get("/{key}")
     async def get_pref(request: Request, key: str):
         user = get_current_user(request)
-        prefs = _load_for_user(user)
+        prefs = _without_passwords(_load_for_user(user))
         return {"key": key, "value": prefs.get(key)}
 
     @router.put("/{key}")

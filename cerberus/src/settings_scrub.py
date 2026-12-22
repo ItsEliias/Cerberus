@@ -11,6 +11,7 @@ must NOT leak to them — load-bearing when the app is reachable over a Cloudfla
 tunnel / reverse proxy. Scrubbing is deep (recurses nested dicts/lists) and keyed
 on secret-shaped names.
 """
+import re
 
 _SECRET_KEY_PATTERNS = (
     "_api_key", "_apikey", "_password", "_passwd", "_pass", "_pwd",
@@ -26,8 +27,16 @@ _SENSITIVE_KEY_EXACT = (
 )
 
 
+def _canonical_key_name(name: str) -> str:
+    """`apiKey`, `api-key` and `APIKey` all become `api_key`."""
+    n = (name or "").replace("-", "_")
+    n = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", n)
+    n = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", n)
+    return n.lower()
+
+
 def is_secret_key(name: str) -> bool:
-    n = (name or "").lower()
+    n = _canonical_key_name(name)
     if n in _SECRET_KEY_ALLOW:
         return False
     if n in _SENSITIVE_KEY_EXACT:

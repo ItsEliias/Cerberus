@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/mcp", tags=["mcp"])
 
 
+def _mask_env(env) -> dict:
+    """Names of a server's environment variables. The values are usually API
+    keys, and nothing in the UI needs them back."""
+    return {k: ("***" if v else "") for k, v in env.items()} if isinstance(env, dict) else {}
+
+
 def _mcp_oauth_base_dir() -> Path:
     """Directory that may contain OAuth files managed by Cerberus."""
     return Path(MCP_OAUTH_DIR).resolve(strict=False)
@@ -134,7 +140,8 @@ def setup_mcp_routes(mcp_manager: McpManager):
                     "transport": srv.transport,
                     "command": srv.command,
                     "args": json.loads(srv.args) if srv.args else [],
-                    "env": json.loads(srv.env) if srv.env else {},
+                    # Names only: the values are usually API keys.
+                    "env": _mask_env(json.loads(srv.env) if srv.env else {}),
                     "url": srv.url,
                     "is_enabled": srv.is_enabled,
                     "status": status.get("status", "disconnected"),
@@ -198,7 +205,6 @@ def setup_mcp_routes(mcp_manager: McpManager):
         _apply_mcp_oauth_env(parsed_env, parsed_oauth_config)
 
         # Write OAuth credentials file if provided (for Google MCP servers)
-        logger.info(f"MCP add_server: oauth_file={oauth_file!r}")
         if oauth_file:
             try:
                 oauth_data = json.loads(oauth_file)

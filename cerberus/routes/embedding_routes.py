@@ -328,7 +328,8 @@ def setup_embedding_routes():
         except Exception:
             pass
 
-        logger.info(f"Custom embedding endpoint set: {url}")
+        from src.log_safety import redact_url
+        logger.info("Custom embedding endpoint set: %s", redact_url(url))
         return {"success": True, "url": url, "model": model}
 
     @router.delete("/endpoint")

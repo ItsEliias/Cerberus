@@ -1376,7 +1376,7 @@ def _resolve_tool_blocks(round_response: str, native_tool_calls: list, round_num
                 tool_blocks.append(block)
                 logger.info(f"  -> converted: {tc_name} -> {block.tool_type}")
             else:
-                logger.warning(f"  -> FAILED to convert native call: {tc_name} args={tc_args[:200]}")
+                logger.warning("  -> FAILED to convert native call: %s (%d chars of arguments)", tc_name, len(tc_args or ""))
         if tool_blocks:
             used_native = True
     if not used_native:
