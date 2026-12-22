@@ -43,7 +43,7 @@ def _capture_openai_payload(monkeypatch, model, temperature):
             json={"choices": [{"message": {"content": "OK"}}]},
         )
 
-    monkeypatch.setattr(llm_core.httpx, "post", fake_post)
+    monkeypatch.setattr(llm_core, "model_post", fake_post)
     result = llm_core.llm_call(
         "https://api.openai.com/v1/chat/completions",
         model,

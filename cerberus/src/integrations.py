@@ -10,10 +10,14 @@ import httpx
 from core.atomic_io import SECRET_FILE_MODE, atomic_write_json, set_aside_unreadable_json
 from src.secret_storage import can_decrypt, decrypt, encrypt, is_encrypted, may_upgrade_plaintext
 from src.constants import DATA_DIR, INTEGRATIONS_FILE, SETTINGS_FILE
+from src.url_safety import AsyncPinnedTransport, env_blocks_private
 
 log = logging.getLogger(__name__)
 
 DATA_FILE = INTEGRATIONS_FILE
+
+# Far above what a tool result can use (12,000 characters).
+_MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 
 # ---------------------------------------------------------------------------
 # Presets
@@ -420,7 +424,13 @@ async def execute_api_call(
             auth = httpx.BasicAuth(parts[0], parts[1])
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        # The model picks the path and the target may answer with anything, so
+        # judge the address at connect time and bound the body.
+        transport = AsyncPinnedTransport(
+            block_private=env_blocks_private("INTEGRATION_API_BLOCK_PRIVATE_IPS"),
+            max_bytes=_MAX_RESPONSE_BYTES,
+        )
+        async with httpx.AsyncClient(timeout=30.0, transport=transport) as client:
             response = await client.request(
                 method,
                 url,

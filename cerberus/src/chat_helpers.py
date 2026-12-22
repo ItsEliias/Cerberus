@@ -7,12 +7,12 @@ import json
 import time
 import ipaddress
 import logging
-import httpx
 from urllib.parse import urlparse
 from fastapi import HTTPException
 from fastapi import UploadFile
 from typing import List, Optional
 
+from src.url_safety import model_get
 from src.upload_limits import format_byte_limit, get_chat_upload_max_bytes
 
 logger = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ def _probe_lmstudio_models(url: str) -> Optional[list]:
     authority = host if parsed.port is None else f"{host}:{parsed.port}"
     probe_url = f"{parsed.scheme or 'http'}://{authority}/api/v1/models"
     try:
-        r = httpx.get(probe_url, timeout=1.0)
+        r = model_get(probe_url, timeout=1.0)
     except Exception:
         return None
     try:

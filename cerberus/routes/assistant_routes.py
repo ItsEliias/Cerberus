@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from core.database import SessionLocal, CrewMember, ScheduledTask
 from src.auth_helpers import get_current_user
 from src.task_scheduler import compute_next_run
+from routes.session_routes import _current_user_is_admin
 
 
 class CheckInUpdate(BaseModel):
@@ -175,7 +176,7 @@ def setup_assistant_routes(task_scheduler) -> APIRouter:
                 crew_db.personality = payload.personality
             if payload.model is not None:
                 crew_db.model = payload.model or None
-            if payload.endpoint_url:
+            if payload.endpoint_url and payload.endpoint_url != crew_db.endpoint_url:
                 from src.endpoint_resolver import endpoint_url_denial
                 denial = endpoint_url_denial(db, payload.endpoint_url, owner)
                 if denial:

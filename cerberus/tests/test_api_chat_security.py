@@ -161,6 +161,10 @@ class _EndpointQuery:
         return rows[0] if rows else None
 
 
+    def all(self):
+        return list(self.rows)
+
+
 class _DB:
     def __init__(self, rows):
         self.query_obj = _EndpointQuery(rows)
@@ -216,7 +220,7 @@ class _Request:
 
 
 class _WebhookManager:
-    async def fire(self, event, payload):
+    def fire_and_forget(self, event, payload):
         return None
 
 
@@ -305,6 +309,8 @@ async def test_api_chat_direct_base_url_allows_mocked_public_endpoint(monkeypatc
         "_resolve_hostname_ips",
         lambda host: [ipaddress.ip_address("93.184.216.34")],
     )
+    monkeypatch.setattr(webhook_routes, "ModelEndpoint", _ModelEndpoint)
+    monkeypatch.setattr(webhook_routes, "SessionLocal", lambda: _DB([]))
 
     session_manager = _SessionManager()
     sync_chat = _sync_chat_endpoint(webhook_routes, session_manager)

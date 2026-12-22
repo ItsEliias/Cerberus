@@ -1230,6 +1230,7 @@ class TaskScheduler:
         try:
             import httpx
             from src.integrations import load_integrations
+            from src.url_safety import AsyncPinnedTransport
             for integ in load_integrations():
                 if not integ.get("enabled"):
                     continue
@@ -1249,7 +1250,8 @@ class TaskScheduler:
                 # Miniflux: fetch unread entries (cached 3 min across tasks)
                 if preset == "miniflux":
                     async def _fetch_miniflux(_base=base_url, _headers=dict(headers)):
-                        async with httpx.AsyncClient(timeout=10) as client:
+                        transport = AsyncPinnedTransport(max_bytes=20 * 1024 * 1024)
+                        async with httpx.AsyncClient(timeout=10, transport=transport) as client:
                             resp = await client.get(
                                 f"{_base}/v1/entries",
                                 params={"status": "unread", "limit": 15, "order": "published_at", "direction": "desc"},
