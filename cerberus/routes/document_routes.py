@@ -1907,9 +1907,11 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
             references = in_reply_to
             if _imap:
                 try:
-                    with _imap(doc.source_email_account_id or None) as conn:
+                    # Owner-scoped, and by UID: fetch() takes a sequence number,
+                    # which would address the reply to some other sender.
+                    with _imap(doc.source_email_account_id or None, owner=user or "") as conn:
                         conn.select(_q(doc.source_email_folder), readonly=True)
-                        status, data = conn.fetch(doc.source_email_uid.encode(), "(RFC822.HEADER)")
+                        status, data = conn.uid("FETCH", doc.source_email_uid.encode(), "(RFC822.HEADER)")
                     if status == "OK" and data and data[0]:
                         raw_hdr = data[0][1]
                         m = _email_mod.message_from_bytes(raw_hdr)

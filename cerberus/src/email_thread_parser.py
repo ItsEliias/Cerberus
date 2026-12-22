@@ -118,6 +118,30 @@ _GMAIL_ATTRIB = re.compile(
 )
 
 
+# Mail is written by strangers and the patterns above backtrack, so they never see
+# a whole body: only short lines with the whitespace squeezed out. A real
+# attribution line is far below this length.
+_MAX_ATTRIB_LINE = 300
+# Threads beyond these are not conversations; the caller shows them unsplit.
+_MAX_QUOTE_CONTAINERS = 500
+_MAX_HTML_DEPTH = 1000
+
+
+def _attrib_probe(line: str) -> str:
+    """One line in the form the attribution patterns are tried on ("" if too long)."""
+    line = " ".join(line.split())
+    return line if len(line) <= _MAX_ATTRIB_LINE else ""
+
+
+def _has_attribution(text: str, *, outlook: bool = False) -> bool:
+    lines = (_attrib_probe(line.lstrip("> \t\xa0")) for line in text.splitlines())
+    probe = "\n".join(line for line in lines if line) + "\n"
+    return bool(
+        _WROTE_LINE_RE.search(probe) or _ORIG_RE.search(probe) or _CJK_ATTRIB_LINE_RE.search(probe)
+        or (outlook and _OUTLOOK_HEADER_RE.search(probe))
+    )
+
+
 def _extract_quote_meta(text_or_html: str) -> str | None:
     """Pull a '<sender> · <date>' chip from a quoted block. Preserves
     angle-bracketed email addresses (`<foo@bar.com>`) so callers can
@@ -208,7 +232,7 @@ def _normalize_body(text: str) -> str:
     # Trim trailing whitespace (incl. NBSP / form-feed / tab) so blank
     # lines that mail clients fill with non-breaking spaces still count
     # as blank for the collapse step below.
-    text = re.sub(r"[^\S\n]+(\n|$)", r"\1", text)
+    text = "\n".join(line.rstrip() for line in text.split("\n"))
     # Collapse 3+ consecutive newlines (vertical-space soup) into 2.
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text
@@ -278,11 +302,7 @@ def _parse_plaintext(text: str) -> list[dict[str, Any]] | None:
         stripped_lines.append(re.sub(r"^(?:>\s?)+", "", line) if n > 0 else line)
 
     has_quotes = any(l > 0 for l in base_levels)
-    has_attrib = bool(
-        _WROTE_LINE_RE.search(text) or _ORIG_RE.search(text)
-        or _OUTLOOK_HEADER_RE.search(text) or _CJK_ATTRIB_LINE_RE.search(text)
-    )
-    if not has_quotes and not has_attrib:
+    if not has_quotes and not _has_attribution(text, outlook=True):
         return None
 
     turns: list[dict[str, Any]] = []
@@ -339,9 +359,10 @@ def _parse_plaintext(text: str) -> list[dict[str, Any]] | None:
             cur_level = depth
         prev_base = base
 
-        is_gmail = bool(re.match(rf"^\s*On\s.+?\s{_WROTE}\s*:\s*$", stripped, re.IGNORECASE))
-        is_cjk = bool(_CJK_ATTRIB_LINE_RE.match(stripped))
-        is_orig = bool(_ORIG_RE.search("\n" + stripped))
+        probe = _attrib_probe(stripped)
+        is_gmail = bool(_WROTE_LINE_RE.match(probe))
+        is_cjk = bool(_CJK_ATTRIB_LINE_RE.match(probe))
+        is_orig = bool(_ORIG_RE.search(probe))
         outlook_end = _outlook_header_block_end(stripped_lines, base_levels, i)
         is_outlook = outlook_end > i
 
@@ -448,8 +469,15 @@ def _parse_html(html: str) -> list[dict[str, Any]] | None:
 
     # Find all quote containers, then keep only the top-level ones (those
     # whose nearest ancestor that's also a quote container is None).
-    all_quotes = [t for t in soup.find_all(True) if _is_quote_container(t)]
-    if not all_quotes:
+    all_quotes = []
+    depth = {id(soup): 0}
+    for t in soup.find_all(True):
+        depth[id(t)] = depth[id(t.parent)] + 1
+        if depth[id(t)] > _MAX_HTML_DEPTH:
+            return None
+        if _is_quote_container(t):
+            all_quotes.append(t)
+    if not all_quotes or len(all_quotes) > _MAX_QUOTE_CONTAINERS:
         return None
 
     def has_quote_ancestor(t) -> bool:
@@ -487,16 +515,15 @@ def _parse_html(html: str) -> list[dict[str, Any]] | None:
         if sib is last_top:
             after_last = True
             continue
-        # Skip any other top-level quotes between (they get walked below)
-        if after_last and sib in tops:
-            continue
         if after_last:
             tail_nodes.append(sib)
 
     def _strip_trailing_attribution(html_chunk: str) -> str:
+        # The attribution is the last thing in the chunk, so only its end is searched.
+        kept, html_chunk = html_chunk[:-2000], html_chunk[-2000:]
         text = re.sub(r"<[^>]+>", " ", html_chunk)
-        if not (_WROTE_LINE_RE.search(text) or _ORIG_RE.search(text) or _CJK_ATTRIB_LINE_RE.search(text)):
-            return html_chunk
+        if not _has_attribution(text):
+            return kept + html_chunk
         html_chunk = re.sub(
             rf"(?:<br\s*/?>|</p>|</div>|\n)?\s*On\s.+?\s{_WROTE}\s*:\s*(?:</[^>]+>)*\s*$",
             "",
@@ -514,7 +541,7 @@ def _parse_html(html: str) -> list[dict[str, Any]] | None:
             html_chunk,
             flags=re.DOTALL,
         )
-        return html_chunk
+        return kept + html_chunk
 
     head_html = _strip_trailing_attribution("".join(str(n) for n in head_nodes))
     tail_html = "".join(str(n) for n in tail_nodes)
@@ -559,10 +586,9 @@ def _parse_html(html: str) -> list[dict[str, Any]] | None:
         body_text = re.sub(r"<[^>]+>", " ", body_html).strip()
         body_text = _html.unescape(body_text)
         body_text_collapsed = re.sub(r"\s+", " ", body_text).strip()
-        is_attrib_only = bool(body_text_collapsed) and (
-            _CJK_ATTRIB_LINE_RE.match(body_text_collapsed)
-            or re.match(rf"^\s*On\s.+?\s{_WROTE}\s*:\s*$", body_text_collapsed, re.IGNORECASE)
-            or _OUTLOOK_HEADER_RE.match(body_text_collapsed)
+        attrib_probe = _attrib_probe(body_text_collapsed)
+        is_attrib_only = bool(attrib_probe) and (
+            _CJK_ATTRIB_LINE_RE.match(attrib_probe) or _WROTE_LINE_RE.match(attrib_probe)
         )
         if is_attrib_only and len(direct_nested) == 1:
             # Skip emitting this wrapper. Pass attribution as meta for child.

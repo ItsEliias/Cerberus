@@ -34,14 +34,17 @@ from fastapi import APIRouter, Query, UploadFile, File, BackgroundTasks, HTTPExc
 from fastapi.responses import FileResponse
 from src.constants import DATA_DIR
 
+from src.email_tls import explain_tls_errors, mail_ssl_context
+from src.imap_delete import delete_uids, move_uids
 from src.llm_core import llm_call_async
 from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTES
 from src.url_safety import env_blocks_private
 
 from routes.email_helpers import (
     _strip_think, _extract_reply, _apply_email_style_mechanics, require_owner, require_user, _assert_owns_account,
+    require_email_read, require_email_draft, require_email_send,
     _q, _attach_compose_uploads, _cleanup_compose_uploads,
-    _load_settings, _save_settings, _get_email_config,
+    _load_settings, _save_settings, _get_email_config, _blank_email_config, EmailNotConfiguredError,
     _send_smtp_message, _smtp_security_mode,
     _check_mail_hosts, _private_mail_hosts_blocked, PinnedSMTP, PinnedSMTP_SSL,
     _IMAP_TIMEOUT_SECONDS, _open_imap_connection,
@@ -49,7 +52,7 @@ from routes.email_helpers import (
     _extract_attachment_text, _list_attachments_from_msg,
     _extract_attachment_to_disk, _extract_html, _extract_text,
     _fetch_sender_thread_context, _pre_retrieve_context,
-    _EMAIL_REPLY_SYS_PROMPT_BASE, _POOL_HOOKS,
+    email_summary_messages, email_reply_messages, _POOL_HOOKS,
     _friendly_email_auth_error,
     SendEmailRequest, ExtractStyleRequest,
     ATTACHMENTS_DIR, COMPOSE_UPLOADS_DIR, SCHEDULED_DB,
@@ -64,6 +67,7 @@ CERBERUS_MAIL_ORIGIN = "cerberus-ui"
 
 def _email_tag_owner_aliases(account_id: str | None, owner: str = "") -> list[str]:
     aliases = [owner or ""]
+    unowned_account = False
     try:
         from core.database import SessionLocal as _SL, EmailAccount as _EA
         db = _SL()
@@ -82,17 +86,32 @@ def _email_tag_owner_aliases(account_id: str | None, owner: str = "") -> list[st
                     resolved_account_id = None
             row = db.get(_EA, resolved_account_id) if resolved_account_id else None
             if row:
+                unowned_account = not (row.owner or "").strip()
                 aliases.extend([row.owner or "", row.imap_user or "", row.from_address or ""])
         finally:
             db.close()
     except Exception:
         pass
+    others = _other_usernames(owner) if owner else set()
     out = []
     for a in aliases:
         a = (a or "").strip()
+        # The mailbox addresses are free text the user typed. One that spells
+        # another user's name must not unlock that user's tag rows.
+        if a and a != owner and a.lower() in others:
+            continue
+        # Rows without an owner only belong with an account without one, not
+        # with every account that has a blank field.
+        if owner and not a and not unowned_account:
+            continue
         if a not in out:
             out.append(a)
     return out or [""]
+
+
+def _other_usernames(owner: str) -> set[str]:
+    from core.auth import AuthManager
+    return {str(u).strip().lower() for u in AuthManager().users} - {(owner or "").strip().lower()}
 
 
 def _email_tag_owner_clause(account_id: str | None, owner: str = "") -> tuple[str, list[str]]:
@@ -290,33 +309,20 @@ def _resolve_send_config(account_id: str | None = None, owner: str = "") -> dict
 
 
 def _store_email_flag(conn, uid: str, flag: str, add: bool = True) -> bool:
+    # No fallback to store(): it takes a sequence number, so a stale UID would
+    # flag an unrelated message.
+    if not _uid_exists(conn, uid):
+        return False
     op = "+FLAGS" if add else "-FLAGS"
-    if _uid_exists(conn, uid):
-        status, _ = conn.uid("STORE", _uid_bytes(uid), op, flag)
-    else:
-        status, _ = conn.store(_uid_bytes(uid), op, flag)
+    status, _ = conn.uid("STORE", _uid_bytes(uid), op, flag)
     return status == "OK"
 
 
 def _move_email_message(conn, uid: str, dest: str, role: str = "") -> bool:
     dest = _resolve_mail_folder(conn, dest, role or _folder_role_from_name(dest))
-    if _uid_exists(conn, uid):
-        status, _ = conn.uid("MOVE", _uid_bytes(uid), _q(dest))
-        if status == "OK":
-            return True
-        status, _ = conn.uid("COPY", _uid_bytes(uid), _q(dest))
-        if status != "OK":
-            return False
-        status, _ = conn.uid("STORE", _uid_bytes(uid), "+FLAGS", "\\Deleted")
-    else:
-        status, _ = conn.copy(_uid_bytes(uid), _q(dest))
-        if status != "OK":
-            return False
-        status, _ = conn.store(_uid_bytes(uid), "+FLAGS", "\\Deleted")
-    if status == "OK":
-        conn.expunge()
-        return True
-    return False
+    if not _uid_exists(conn, uid):
+        return False
+    return move_uids(conn, [uid], _q(dest))
 
 
 def _apply_cerberus_headers(msg, kind: str | None = None, ref_id: str | None = None):
@@ -956,7 +962,7 @@ def setup_email_routes():
         except Exception as e:
             logger.error(f"Failed to list emails: {e}")
             detail = str(e).strip()
-            return {"emails": [], "total": 0, "error": f"Mail operation failed: {detail[:180]}" if detail else "Mail operation failed"}
+            return {"emails": [], "total": 0, "error": f"Mail operation failed: {detail[:300]}" if detail else "Mail operation failed"}
         finally:
             if conn:
                 try:
@@ -974,7 +980,7 @@ def setup_email_routes():
         account_id: str | None = Query(None),
         has_attachments: int = Query(0),
         cache_bust: str | None = Query(None, alias="_"),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """List emails. Uses an 8s in-memory cache + offloads blocking IMAP
         calls to a worker thread so the event loop never stalls."""
@@ -1021,7 +1027,7 @@ def setup_email_routes():
     async def list_contacts(
         q: str = Query(""),
         limit: int = Query(20),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Distinct name/address pairs aggregated from the email_tags table
         — used by the from-sender sidebar's autocomplete to convert typed
@@ -1068,7 +1074,7 @@ def setup_email_routes():
         folder: str = Query("INBOX"),
         limit: int = Query(50),
         account_id: str | None = Query(None),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Search emails server-side via IMAP SEARCH. Matches subject, from, or body text."""
         if not q or len(q) < 2:
@@ -1249,8 +1255,8 @@ def setup_email_routes():
                 try:
                     if sender_addr:
                         _rs = _c.execute(
-                            "SELECT signature_text FROM sender_signatures WHERE from_address = ?",
-                            (sender_addr.lower().strip(),),
+                            f"SELECT signature_text FROM sender_signatures WHERE from_address = ? AND {owner_clause}",
+                            (sender_addr.lower().strip(), *owner_params),
                         ).fetchone()
                         if _rs and _rs[0]:
                             cached_sender_sig = _rs[0]
@@ -1330,7 +1336,7 @@ def setup_email_routes():
         folder: str = Query("INBOX"),
         account_id: str | None = Query(None),
         mark_seen: bool = Query(True),
-        owner: str = Depends(require_owner),
+        owner: str = Depends(require_email_read),
     ):
         """Read email body. Cached for 30m, sync IMAP work runs in a thread."""
         ck = _read_cache_key(account_id, folder, uid, owner=owner)
@@ -1399,7 +1405,7 @@ def setup_email_routes():
             pass
 
     @router.get("/attachments/{uid}")
-    async def list_attachments(uid: str, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def list_attachments(uid: str, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """List attachments for an email."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1416,7 +1422,7 @@ def setup_email_routes():
             return {"attachments": [], "error": "Mail operation failed"}
 
     @router.get("/attachment/{uid}/{index}")
-    async def download_attachment(uid: str, index: int, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def download_attachment(uid: str, index: int, folder: str = Query("INBOX"), account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """Download a specific attachment by email UID and attachment index. Saves to local disk and returns the file."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1428,7 +1434,7 @@ def setup_email_routes():
             msg = email_mod.message_from_bytes(raw)
 
             # Extract to a per-email folder
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -1463,7 +1469,7 @@ def setup_email_routes():
             raw = msg_data[0][1]
             msg = email_mod.message_from_bytes(raw)
 
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -1671,7 +1677,7 @@ def setup_email_routes():
             raw = msg_data[0][1]
             msg = email_mod.message_from_bytes(raw)
 
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -1743,9 +1749,10 @@ def setup_email_routes():
         try:
             with _imap(account_id, owner=owner) as conn:
                 conn.select(_q(folder))
-                if not _store_email_flag(conn, uid, "\\Deleted", add=True):
+                if not _uid_exists(conn, uid):
                     return {"success": False, "error": "Email not found"}
-                conn.expunge()
+                if not delete_uids(conn, [uid]):
+                    return {"success": False, "error": "The mail server refused to delete this email"}
             _invalidate_list_cache(account_id, folder)
             return {"success": True}
         except Exception as e:
@@ -1808,17 +1815,17 @@ def setup_email_routes():
                             uids.update(_search_uids(conn, f'(FROM {addr_q} SUBJECT {_search_quote("Reminder:")})'))
                         if not uids:
                             continue
-                        for uid in sorted(uids, key=lambda b: int(b)):
-                            if permanent:
-                                conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                            else:
-                                copy_st, _ = conn.uid("COPY", uid, _q("Trash"))
-                                if copy_st == "OK":
-                                    conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                                else:
-                                    conn.uid("STORE", uid, "+FLAGS", "\\Deleted")
-                            deleted += 1
-                        conn.expunge()
+                        ordered = sorted(uids, key=lambda b: int(b))
+                        if permanent:
+                            done = delete_uids(conn, ordered)
+                        else:
+                            # Never drop a message that could not be put in Trash.
+                            trash = _resolve_mail_folder(conn, "Trash", "trash")
+                            done = move_uids(conn, ordered, _q(trash))
+                        if done:
+                            deleted += len(ordered)
+                        else:
+                            logger.warning(f"Reminder cleanup in {folder_name!r} was refused by the mail server")
                     except Exception as e:
                         logger.warning(f"Skipped reminder cleanup in {folder_name!r}: {e}")
             _invalidate_list_cache(account_id)
@@ -1842,7 +1849,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/folders")
-    async def list_folders(account_id: str | None = Query(None), owner: str = Depends(require_owner)):
+    async def list_folders(account_id: str | None = Query(None), owner: str = Depends(require_email_read)):
         """List IMAP folders."""
         try:
             with _imap(account_id, owner=owner) as conn:
@@ -1968,7 +1975,7 @@ def setup_email_routes():
         _cleanup_compose_uploads(attachments)
 
     @router.post("/schedule")
-    async def schedule_email(req: dict, owner: str = Depends(require_owner)):
+    async def schedule_email(req: dict, owner: str = Depends(require_email_send)):
         """Schedule an email to be sent at a specific time. ISO8601 UTC."""
         import sqlite3
         import uuid as _uuid
@@ -2034,7 +2041,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/scheduled")
-    async def list_scheduled(owner: str = Depends(require_owner)):
+    async def list_scheduled(owner: str = Depends(require_email_read)):
         """List all scheduled (pending) emails."""
         import sqlite3
         try:
@@ -2057,7 +2064,7 @@ def setup_email_routes():
             return {"scheduled": [], "error": "Mail operation failed"}
 
     @router.delete("/scheduled/{sid}")
-    async def cancel_scheduled(sid: str, owner: str = Depends(require_owner)):
+    async def cancel_scheduled(sid: str, owner: str = Depends(require_email_send)):
         """Cancel a scheduled email."""
         import sqlite3
         try:
@@ -2074,7 +2081,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.get("/resolve-contact")
-    async def resolve_contact(name: str = Query(..., description="Name to search for"), owner: str = Depends(require_owner)):
+    async def resolve_contact(name: str = Query(..., description="Name to search for"), owner: str = Depends(require_email_read)):
         """Search Sent folder for a contact by name. Returns matching email addresses."""
         try:
             with _imap(owner=owner) as conn:
@@ -2122,7 +2129,7 @@ def setup_email_routes():
             return {"contacts": [], "error": "Mail operation failed"}
 
     @router.post("/send")
-    async def send_email(req: SendEmailRequest, background_tasks: BackgroundTasks, owner: str = Depends(require_owner)):
+    async def send_email(req: SendEmailRequest, background_tasks: BackgroundTasks, owner: str = Depends(require_email_send)):
         """Queue an email for SMTP delivery. Returns immediately; send runs in background.
 
         Uses req.account_id to pick the sending account (falls back to default)."""
@@ -2299,7 +2306,7 @@ def setup_email_routes():
         }
 
     @router.post("/draft")
-    async def save_draft(req: SendEmailRequest, owner: str = Depends(require_owner)):
+    async def save_draft(req: SendEmailRequest, owner: str = Depends(require_email_draft)):
         """Save email as draft in IMAP Drafts folder.
 
         IMAP append is sync; offload via asyncio.to_thread so the event loop
@@ -2307,7 +2314,10 @@ def setup_email_routes():
         """
         if req.account_id:
             _assert_owns_account(req.account_id, owner)
-        cfg = _get_email_config(req.account_id, owner=owner)
+        try:
+            cfg = _get_email_config(req.account_id, owner=owner)
+        except EmailNotConfiguredError as e:
+            return {"success": False, "error": str(e)}
 
         # Multipart plain+HTML when the WYSIWYG composer supplied HTML, so a
         # reopened draft keeps its formatting; plain MIMEText otherwise.
@@ -2454,7 +2464,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.post("/summarize")
-    async def summarize_email(data: dict, owner: str = Depends(require_owner)):
+    async def summarize_email(data: dict, owner: str = Depends(require_email_read)):
         """Generate a quick AI summary of an email body."""
         try:
             from src.endpoint_resolver import resolve_endpoint
@@ -2507,10 +2517,7 @@ def setup_email_routes():
             tok_key = "max_completion_tokens" if _uses_max_completion_tokens(model) else "max_tokens"
             payload = {
                 "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are an email summarizer. Format: 1-3 short bullet points (use '- '). Cover: main point, action items, deadlines. If the email has attachments (marked '--- ATTACHMENTS ---'), USE THEIR CONTENTS — pull invoice totals, deadlines, key clauses, concrete numbers/dates from PDFs/docs into the bullets. Be terse.\n\nOUTPUT FORMAT: Put ONLY the bullet points between these exact markers, each on its own line:\n<<<SUMMARY>>>\n- ...\n<<<END>>>\nAny reasoning must come BEFORE <<<SUMMARY>>> (ideally inside <think>...</think>). Only the text between the markers is kept."},
-                    {"role": "user", "content": f"From: {sender}\nSubject: {subject}\n\n{body_for_llm[:12000]}\n\n---\n\nSummarize the email. Output the bullets between <<<SUMMARY>>> and <<<END>>>."},
-                ],
+                "messages": email_summary_messages(sender, subject, body_for_llm),
                 tok_key: 8192,
                 "temperature": 0.3,
                 "stream": False,
@@ -2572,7 +2579,7 @@ def setup_email_routes():
             return {"success": False, "error": "Mail operation failed"}
 
     @router.post("/ai-reply")
-    async def ai_reply(data: dict, owner: str = Depends(require_owner)):
+    async def ai_reply(data: dict, owner: str = Depends(require_email_draft)):
         """Generate an AI-drafted reply to an email using the user's writing style."""
         try:
             from src.endpoint_resolver import resolve_endpoint
@@ -2713,24 +2720,9 @@ def setup_email_routes():
                 except Exception as _e:
                     logger.warning(f"sender-thread-context failed: {_e}")
 
-            system_prompt = _EMAIL_REPLY_SYS_PROMPT_BASE
-            if style:
-                system_prompt += f"\n\nWRITING STYLE TO MATCH:\n{style}"
-            if context_snippets:
-                system_prompt += "\n\nRELEVANT CONTEXT FROM PAST EMAILS AND CONTACTS:\n" + "\n\n---\n\n".join(context_snippets[:5])
-            if referenced:
-                system_prompt += (
-                    "\n\nREFERENCED MATERIAL — the last few emails from this sender, "
-                    "plus any text extracted from their attachments. Use this to "
-                    "answer numbered questions or refer to documents they previously "
-                    "sent. Do NOT cite this material verbatim unless the sender "
-                    "directly asked about something in it.\n\n" + referenced[:18000]
-                )
-
-            user_msg = (
-                f"Recipient: {to}\nSubject: {subject}\n\n"
-                f"Original email and any current draft:\n{original_body[:6000]}\n\n"
-                f"Draft a reply. Return only the reply body text."
+            messages = email_reply_messages(
+                f"Recipient: {to}\nSubject: {subject}", original_body[:6000],
+                style=style, context_snippets=context_snippets, referenced=referenced,
             )
 
             # Build a candidate chain so a stale session-stored API key
@@ -2775,10 +2767,7 @@ def setup_email_routes():
             try:
                 reply = await llm_call_async_with_fallback(
                     _candidates,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_msg},
-                    ],
+                    messages=messages,
                     temperature=0.7,
                     max_tokens=1024 if fast_reply else 6144,
                     timeout=60 if fast_reply else 180,
@@ -2828,7 +2817,10 @@ def setup_email_routes():
     @router.get("/config")
     async def get_email_config(owner: str = Depends(require_user)):
         """Get email configuration (passwords masked)."""
-        cfg = _get_email_config(owner=owner)
+        try:
+            cfg = _get_email_config(owner=owner)
+        except EmailNotConfiguredError:
+            cfg = _blank_email_config()
         cfg["smtp_password"] = "***" if cfg["smtp_password"] else ""
         cfg["imap_password"] = "***" if cfg["imap_password"] else ""
         # Include preferences from settings.json
@@ -3195,12 +3187,19 @@ def setup_email_routes():
                 private_blocked and smtp_host != saved_hosts.smtp_host
             )
             try:
-                if smtp_security == "ssl":
-                    smtp = PinnedSMTP_SSL(smtp_host, smtp_port, timeout=10, block_private=smtp_block_private)
-                else:
-                    smtp = PinnedSMTP(smtp_host, smtp_port, timeout=10, block_private=smtp_block_private)
-                    if smtp_security == "starttls":
-                        smtp.starttls()
+                with explain_tls_errors(smtp_host):
+                    if smtp_security == "ssl":
+                        smtp = PinnedSMTP_SSL(
+                            smtp_host, smtp_port, timeout=10, context=mail_ssl_context(smtp_host),
+                            block_private=smtp_block_private)
+                    else:
+                        smtp = PinnedSMTP(smtp_host, smtp_port, timeout=10, block_private=smtp_block_private)
+                        if smtp_security == "starttls":
+                            try:
+                                smtp.starttls(context=mail_ssl_context(smtp_host))
+                            except Exception:
+                                smtp.close()
+                                raise
                 try:
                     smtp.login(smtp_user, smtp_pass)
                     smtp_result = {"ok": True}

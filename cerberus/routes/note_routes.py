@@ -297,7 +297,7 @@ async def dispatch_reminder(
     email_error = ""
     if channel == "email":
         try:
-            from routes.email_routes import _get_email_config
+            from routes.email_routes import _get_email_config, EmailNotConfiguredError
             from email.mime.text import MIMEText
             from email.mime.multipart import MIMEMultipart
             from datetime import datetime as _dt
@@ -306,7 +306,14 @@ async def dispatch_reminder(
             # configured in Integrations). Falls back to the default
             # account when no explicit choice is saved.
             _acc_id = (settings.get("reminder_email_account_id") or "").strip() or None
-            cfg = _get_email_config(account_id=_acc_id, owner=owner or "")
+            try:
+                cfg = _get_email_config(account_id=_acc_id, owner=owner or "")
+            except EmailNotConfiguredError:
+                # The setting is global, so for everyone but its owner it names
+                # someone else's account. Use this user's own default instead.
+                if not _acc_id:
+                    raise
+                cfg = _get_email_config(owner=owner or "")
             if not (cfg.get("smtp_host") and cfg.get("smtp_user") and cfg.get("smtp_password")):
                 try:
                     from core.database import SessionLocal as _SL, EmailAccount as _EA

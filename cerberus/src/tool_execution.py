@@ -877,12 +877,21 @@ async def execute_tool_block(
         # MCP tool dispatch
         mcp = get_mcp_manager()
         if mcp:
+            from src.email_mcp_args import EMAIL_TOOL_PREFIX, with_email_owner
+            args_ok = True
             try:
-                args = json.loads(content) if content.strip().startswith("{") else {}
+                args = json.loads(content) if content.strip() else {}
+                args_ok = isinstance(args, dict)
             except (json.JSONDecodeError, TypeError):
-                args = {}
+                args_ok = False
             desc = f"mcp: {tool}"
-            result = await mcp.call_tool(tool, args)
+            if not args_ok and tool.startswith(EMAIL_TOOL_PREFIX):
+                # Empty arguments mean "the default mailbox", so a malformed
+                # call must not turn into one.
+                result = {"error": "Email tool arguments must be a JSON object.", "exit_code": 1}
+            else:
+                args = with_email_owner(tool, args if args_ok else {}, owner)
+                result = await mcp.call_tool(tool, args)
         else:
             desc = f"mcp: {tool}"
             result = {"error": "MCP manager not available", "exit_code": 1}
