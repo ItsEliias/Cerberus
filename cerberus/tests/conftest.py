@@ -78,6 +78,22 @@ for _svc in ("services", "services.docs", "services.memory",
     except Exception:
         pass
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_leftover_secrets(monkeypatch):
+    """Values another test encrypted don't count as this test's stored secrets.
+
+    The app refuses to make a new key while encrypted values exist, and the
+    database is shared by the whole run. Tests of that rule set their own.
+    """
+    from src import secret_storage
+
+    monkeypatch.setattr(secret_storage, "_database_probe", None)
+    monkeypatch.setattr(secret_storage, "_STORE_FILES", ())
+
+
 def pytest_configure(config):
     """Register the dynamic taxonomy ``sub_*`` markers before collection.
 
@@ -103,7 +119,6 @@ def pytest_collection_modifyitems(config, items):
     reorder, or deselect tests, mutate fixtures or the environment, or import any
     production module. See ``tests/_taxonomy.py`` for the classification rules.
     """
-    import pytest
     from tests._taxonomy import markers_for_path
 
     for item in items:
