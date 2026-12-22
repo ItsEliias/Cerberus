@@ -127,6 +127,8 @@ Core (`requirements.txt`) and optional (`requirements-optional.txt`):
 | NumPy | BSD-3-Clause |
 | ChromaDB (chromadb-client) | Apache-2.0 |
 | fastembed | Apache-2.0 |
+| LiteParse (includes PDFium and Tesseract) | Apache-2.0 (PDFium: BSD-3-Clause / Apache-2.0) |
+| tessdata, tessdata.fast-eng | MIT (language data: Apache-2.0) |
 | StackOne Defender (stackone-defender, bundled model) | Apache-2.0 |
 | youtube-transcript-api | MIT |
 | markdown | BSD-3-Clause |

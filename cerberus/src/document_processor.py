@@ -110,16 +110,24 @@ def _process_text_file(path: str) -> str:
 
 
 def _process_pdf(path: str, owner: str | None = None) -> str:
-    """Process PDF file with text extraction (pypdf). Uses VL model for image-heavy pages."""
+    """Extract a PDF's text. Scanned pages are read on this machine
+    (src/pdf_ocr.py); the vision model is asked only when that finds nothing."""
     try:
         from pypdf import PdfReader
         pdf_text = ""
         reader = PdfReader(path)
+        pages = list(reader.pages)
+        texts = [(page.extract_text() or "").strip() for page in pages]
+        from src.pdf_ocr import fill_scanned_pages
+        recognized = fill_scanned_pages(path, texts)
 
-        for page_num, page in enumerate(reader.pages):
-            page_text = (page.extract_text() or "").strip()
+        for page_num, page in enumerate(pages):
+            page_text = recognized.get(page_num + 1) or texts[page_num]
             if page_text:
                 pdf_text += f"\n\n[Page {page_num + 1} text]:\n{page_text}"
+
+            if page_num + 1 in recognized:
+                continue
 
             # For pages with images but little text, try VL model
             try:

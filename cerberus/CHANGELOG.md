@@ -14,6 +14,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 - Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
 
+#### Documents
+- Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network
+
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)

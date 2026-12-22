@@ -12,12 +12,15 @@ logger = logging.getLogger(__name__)
 
 
 def extract_pdf_text(file_path: str) -> str:
-    """Extract text from a PDF file using pypdf (permissive, BSD)."""
+    """Extract a PDF's text, recognizing scanned pages (src/pdf_ocr.py)."""
     try:
         from pypdf import PdfReader
         reader = PdfReader(file_path)
-        text = "".join((page.extract_text() or "") for page in reader.pages)
-        return text
+        pages = [(page.extract_text() or "") for page in reader.pages]
+        from src.pdf_ocr import INDEX_BUDGET_S, fill_scanned_pages
+        for number, text in fill_scanned_pages(file_path, pages, budget_s=INDEX_BUDGET_S).items():
+            pages[number - 1] = f"\n{text}\n"
+        return "".join(pages)
     except ImportError:
         logger.warning("pypdf not installed, cannot extract PDF text")
         return ""

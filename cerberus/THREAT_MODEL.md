@@ -75,6 +75,18 @@ The state survives restarts and context compaction. Held calls go to `/api/appro
 
 **Not covered:** a chat that has read outside content can still fetch a page, write a file or save a memory without approval unless the detector flagged something. A saved memory reaches later chats wrapped as untrusted, but doesn't make them stricter.
 
+## Scanned PDFs
+
+A PDF can be built to attack the program that opens it. Text recognition (`src/pdf_ocr.py`) uses PDFium and Tesseract, so it runs in its own process that gives up its access before it opens the file:
+
+- **Linux:** Landlock limits file reads to the library and its language data. Seccomp refuses sockets, new programs and calls that reach other processes.
+- **macOS:** `sandbox-exec` denies everything except reading Python, its packages and system libraries.
+- **Everywhere:** no environment variables, no file writes, a memory limit (Linux), a CPU limit and a deadline.
+
+Each run first tries to read a file, open a connection, write a file and start a program. If any of those works, it stops without opening the PDF. Systems without these walls, Windows included, don't get text recognition. The process answers in JSON, and only text is taken from it.
+
+The PDF's own text layer is still read by `pypdf` inside the app.
+
 ## Security Headers
 
 `core/middleware.py:SecurityHeadersMiddleware` sets headers on every response:
