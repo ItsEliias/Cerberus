@@ -2154,7 +2154,21 @@ async function _checkServerStream(sessionId) {
     if (window.chatModule && window.chatModule.hasActiveStream && window.chatModule.hasActiveStream(sessionId)) return;
 
     const res = await fetch(`${API_BASE}/api/chat/stream_status/${sessionId}`);
-    if (!res.ok) return; // 404 = no active stream
+    if (!res.ok) {
+      // 404 = no active stream. If a restart is why, offer to carry on.
+      const { showInterruptedRun } = await import('./interruptedRun.js');
+      await showInterruptedRun(document.getElementById('chat-history'), sessionId, (message) => {
+        const box = document.getElementById('message');
+        const send = document.querySelector('.send-btn');
+        if (!box || !send) return;
+        // The turn used tools, so it can only carry on in agent mode.
+        const agent = document.getElementById('mode-agent-btn');
+        if (agent && !agent.classList.contains('active')) agent.click();
+        box.value = message;
+        send.click();
+      }, () => getCurrentSessionId() === sessionId);
+      return;
+    }
     const info = await res.json();
     if (info.status !== 'streaming') return;
 

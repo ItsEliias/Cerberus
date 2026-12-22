@@ -28,6 +28,18 @@ def is_cors_preflight(method: str, headers) -> bool:
     return method == "OPTIONS" and "access-control-request-method" in headers
 
 
+def require_person(request: Request) -> None:
+    """Refuse Cerberus's own agent tools.
+
+    The `app_api` tool calls the API in the user's name. That must not let an
+    agent press the buttons that exist to check on it, such as approving its own
+    request or clearing the log of what it did.
+    """
+    if (request.headers.get(INTERNAL_TOOL_HEADER)
+            or getattr(request.state, "current_user", None) == "internal-tool"):
+        raise HTTPException(403, "Only a person can do this")
+
+
 def require_admin(request: Request):
     """Raise 403 if the current user isn't an admin.
     Allows access when auth is explicitly disabled, or when the request carries

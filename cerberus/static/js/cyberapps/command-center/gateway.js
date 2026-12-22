@@ -281,7 +281,7 @@ async function _loadApprovals(root) {
   }
 }
 
-function _renderApprovals(root, items) {
+async function _renderApprovals(root, items) {
   const section = root.querySelector('#gw-approvals-section');
   const list = root.querySelector('#gw-approvals-list');
   if (!section || !list) return;
@@ -291,24 +291,8 @@ function _renderApprovals(root, items) {
     return;
   }
   section.hidden = false;
-  list.innerHTML = items.map(it => _buildApprovalCard(it)).join('');
-}
-
-function _buildApprovalCard(it) {
-  const rid = String(it.request_id || '');
-  const tool = String(it.tool || '');
-  const preview = String(it.preview || '');
-  return `
-    <div class="cc-gw-approval-card" data-id="${_esc(rid)}">
-      <div class="cc-gw-approval-tool">// ${_esc(tool)}</div>
-      <div class="cc-gw-approval-preview">${_esc(preview)}</div>
-      <div class="cc-gw-approval-actions">
-        <button class="cc-gw-approve-btn" data-id="${_esc(rid)}" data-action="approve">✓ APPROVE</button>
-        <button class="cc-gw-reject-btn"  data-id="${_esc(rid)}" data-action="reject">✕ REJECT</button>
-      </div>
-      <div class="cc-gw-approval-state" hidden></div>
-    </div>
-  `.trim();
+  const { buildApprovalCard } = await import('./approval-card.js');
+  list.innerHTML = items.map(it => buildApprovalCard(it)).join('');
 }
 
 function _onApprovalClick(root, e) {
@@ -323,52 +307,15 @@ function _onApprovalClick(root, e) {
 async function _decideApproval(root, id, action) {
   const card = root.querySelector(`.cc-gw-approval-card[data-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
   if (!card) return;
-  const buttons = card.querySelectorAll('button[data-action]');
-  const stateEl = card.querySelector('.cc-gw-approval-state');
-  // Disable BOTH buttons during the in-flight request to prevent double-submit.
-  buttons.forEach(b => { b.disabled = true; });
-  if (stateEl) { stateEl.hidden = false; stateEl.textContent = '// WAITING…'; stateEl.className = 'cc-gw-approval-state'; }
-
-  const method = action === 'approve' ? 'PATCH' : 'DELETE';
-  const url = `${BASE}/api/gateway/approve/${encodeURIComponent(id)}`;
-
-  try {
-    const r = await fetch(url, { method, credentials: 'same-origin' });
-    if (!r.ok) {
-      const detail = await _readErrorDetail(r);
-      _markCardFailure(card, buttons, stateEl, detail || `// FAILED (${r.status})`);
-      return;
-    }
-    // Success: brief in-card toast, then remove and refresh counts.
-    if (stateEl) {
-      stateEl.textContent = action === 'approve' ? '// APPROVED' : '// REJECTED';
-      stateEl.classList.add('cc-gw-approval-state--ok');
-    }
-    setTimeout(() => {
-      card.remove();
-      _loadGatewayStatus(root);    // refresh badge + recent activity
-      _loadApprovals(root);        // ensure section hides if list is now empty
-    }, 600);
-  } catch (_) {
-    _markCardFailure(card, buttons, stateEl, '// NETWORK ERROR');
-  }
-}
-
-async function _readErrorDetail(resp) {
-  try {
-    const j = await resp.json();
-    if (j && (j.detail || j.message)) return `// ${j.detail || j.message}`;
-  } catch (_) {}
-  return '';
-}
-
-function _markCardFailure(card, buttons, stateEl, message) {
-  buttons.forEach(b => { b.disabled = false; });
-  if (stateEl) {
-    stateEl.hidden = false;
-    stateEl.textContent = message;
-    stateEl.className = 'cc-gw-approval-state cc-gw-approval-state--err';
-  }
+  const { decideApproval } = await import('./approval-card.js');
+  const final = await decideApproval(card, action);
+  if (!final) return;
+  // Leave the outcome up long enough to read, then refresh the counts.
+  setTimeout(() => {
+    card.remove();
+    _loadGatewayStatus(root);    // refresh badge + recent activity
+    _loadApprovals(root);        // ensure section hides if list is now empty
+  }, card.querySelector('.cc-gw-approval-state--err') ? 6000 : 1500);
 }
 
 // ---- Cron jobs list ----

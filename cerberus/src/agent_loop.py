@@ -2672,6 +2672,7 @@ async def stream_agent_loop(
                     tool_name=block.tool_type,
                     tool_args={"content": block.content},
                     preview=_preview,
+                    owner=owner or "",
                 )
                 logger.info("Approval gate: %s request_id=%s", block.tool_type, _req_id)
                 yield (
@@ -2834,6 +2835,8 @@ async def stream_agent_loop(
 
             # Emit tool_output (include ui_event data if present)
             tool_output_data = {"type": "tool_output", "tool": block.tool_type, "command": cmd_display, "output": output_text, "exit_code": result.get("exit_code")}
+            if result.get("error") or result.get("success") is False:
+                tool_output_data["failed"] = True
             if "ui_event" in result:
                 tool_output_data["ui_event"] = result["ui_event"]
                 for k in ("toggle_name", "state", "mode", "model", "endpoint_url", "theme_name", "colors"):

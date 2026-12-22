@@ -27,6 +27,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Webhook manager panel in the CC WORKSPACE tab
 - Scheduled-task manager panel in the CC WORKSPACE tab
 - COMMAND tab — replaced placeholder mocks with live task + model data
+- Action log — every tool call an agent makes, written down before it runs (Command Center → Observe, kept for 30 days)
+- Carry on after a restart — a turn that a restart cut off says what was finished and what is unclear, and continues only when you ask
+- Clearer approvals — cards say what the action would do, agent requests can be answered in the agent's own chat, and waiting requests survive a restart
 - Keyboard shortcuts overlay (`?`) + quick-search overlay
 - Expanded keyboard shortcuts: `r`, `t`, `p`, `g`, `Shift+R`, `Cmd+Enter`, `Cmd+/`
 - Browser notifications for agent and room completion events
@@ -89,6 +92,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 ### Fixed
 
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
+- Calendar changes from the gateway can no longer skip approval by using a short action name, a wrapper or a batch
+- An agent can no longer approve its own request through the `app_api` tool
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
 
 ### Changed
