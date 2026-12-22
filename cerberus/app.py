@@ -58,7 +58,9 @@ from core.constants import (
     REQUEST_TIMEOUT, OPENAI_API_KEY, AUTH_FILE,
 )
 from core.database import SessionLocal, ApiToken
-from core.middleware import SecurityHeadersMiddleware, is_cors_preflight
+from core.middleware import (
+    RejectCrossSiteWrites, SecurityHeadersMiddleware, get_application_route_path, is_cors_preflight,
+)
 from core.auth import AuthManager, normalize_known_username
 from core.exceptions import (
     SessionNotFoundError, InvalidFileUploadError,
@@ -67,6 +69,7 @@ from core.exceptions import (
 
 import bcrypt as _bcrypt
 
+from src.api_token_policy import api_token_denial
 from src.app_helpers import abs_join
 from src.generated_images import GENERATED_IMAGE_HEADERS, resolve_generated_image_path
 from starlette.responses import RedirectResponse
@@ -107,6 +110,9 @@ app.add_middleware(
         "X-TZ-Offset",
     ],
 )
+
+# ========= CROSS-SITE REQUESTS =========
+app.add_middleware(RejectCrossSiteWrites, allowed_origins=allowed_origins)
 
 # ========= RESPONSE COMPRESSION (gzip) =========
 # The frontend's text assets (style.css, index.html, the JS bundles) shipped
@@ -182,7 +188,6 @@ if AUTH_ENABLED:
         "/api/auth/logout",
         "/api/auth/status",
         "/api/auth/features",
-        "/api/auth/settings",
         "/api/auth/integrations/presets",
         "/api/health",
         "/api/version",
@@ -191,14 +196,6 @@ if AUTH_ENABLED:
     }
     AUTH_EXEMPT_PREFIXES = [
         "/static",
-        # Command Center is loaded in an iframe from the Cerberus sidebar.
-        # Chrome refuses to send SameSite=Lax session cookies on iframe
-        # navigations, so a cookie-gated route would 302 to /login and the
-        # browser would block framing it. The upstream React app is bound
-        # to localhost via the proxy and surfaces a view of data the parent
-        # Cerberus app already trusts; allowing the iframe path through the
-        # auth gate restores Chrome/Vivaldi parity with Safari.
-        "/command-center",
     ]
     # Dynamic paths whose own handler proves identity via a path-embedded
     # secret instead of the session/bearer auth. The route handler at
@@ -216,7 +213,7 @@ if AUTH_ENABLED:
     def _is_auth_exempt(path: str) -> bool:
         if path in AUTH_EXEMPT_EXACT:
             return True
-        if any(path.startswith(p) for p in AUTH_EXEMPT_PREFIXES):
+        if any(path == p or path.startswith(p + "/") for p in AUTH_EXEMPT_PREFIXES):
             return True
         return any(p.match(path) for p in AUTH_EXEMPT_PATTERNS)
 
@@ -231,6 +228,7 @@ if AUTH_ENABLED:
 
     def _token_cache_invalidate():
         nonlocal_dict = app.state.__dict__
+        nonlocal_dict["_token_cache_version"] = nonlocal_dict.get("_token_cache_version", 0) + 1
         nonlocal_dict["_token_cache_dirty"] = True
     app.state.invalidate_token_cache = _token_cache_invalidate
     app.state._token_cache = _token_cache
@@ -241,6 +239,10 @@ if AUTH_ENABLED:
         global _token_cache
         from collections import defaultdict
         new_map = defaultdict(list)
+        # A token revoked while the query below runs bumps the version, and the
+        # cache then stays dirty instead of keeping that token until some later
+        # change.
+        version = getattr(app.state, "_token_cache_version", 0)
         db = SessionLocal()
         try:
             rows = db.query(ApiToken).filter(ApiToken.is_active == True).all()
@@ -259,7 +261,8 @@ if AUTH_ENABLED:
             db.close()
         _token_cache = dict(new_map)
         app.state._token_cache = _token_cache
-        app.state._token_cache_dirty = False
+        if getattr(app.state, "_token_cache_version", 0) == version:
+            app.state._token_cache_dirty = False
 
     # Headers that prove a request was forwarded by a proxy/tunnel (cloudflared,
     # nginx, Caddy, Tailscale Funnel, …). cloudflared connects to the app FROM
@@ -291,7 +294,7 @@ if AUTH_ENABLED:
 
     class AuthMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request: Request, call_next):
-            path = request.url.path
+            path = get_application_route_path(request.scope)
             # A genuine CORS preflight (OPTIONS + Access-Control-Request-Method)
             # carries no credentials by design and must reach CORSMiddleware to be
             # answered. AuthMiddleware is the outermost middleware, so gating the
@@ -355,7 +358,12 @@ if AUTH_ENABLED:
                             matched_owner = owner
                             matched_scopes = scopes or []
                             break
+                    if matched_owner and matched_owner not in auth_manager.users:
+                        matched_id = None  # account deleted since the last cache rebuild
                     if matched_id:
+                        denial = api_token_denial(path, matched_scopes)
+                        if denial:
+                            return JSONResponse(status_code=403, content={"error": denial, "detail": denial})
                         # Update last_used_at off the hot path. Doing it
                         # inline used to keep the request open across an
                         # extra commit; do it fire-and-forget instead.
@@ -520,6 +528,7 @@ memory_manager    = components["memory_manager"]
 memory_vector     = components.get("memory_vector")
 upload_handler    = components["upload_handler"]
 personal_docs_mgr = components["personal_docs_manager"]
+app.state.personal_docs_manager = personal_docs_mgr
 api_key_manager   = components["api_key_manager"]
 preset_manager    = components["preset_manager"]
 chat_processor    = components["chat_processor"]
@@ -565,6 +574,7 @@ app.include_router(auth_router)
 
 # Uploads
 from routes.upload_routes import setup_upload_routes
+app.state.upload_handler = upload_handler
 upload_router, upload_cleanup_func = setup_upload_routes(upload_handler)
 app.include_router(upload_router)
 upload_cleanup_task = None
@@ -687,6 +697,7 @@ app.include_router(setup_editor_draft_routes())
 # Scheduled tasks + event bus
 from src.task_scheduler import TaskScheduler
 task_scheduler = TaskScheduler(session_manager)
+app.state.task_scheduler = task_scheduler
 from src.event_bus import set_task_scheduler
 set_task_scheduler(task_scheduler)
 from routes.task_routes import setup_task_routes
@@ -979,8 +990,10 @@ async def _proxy_command_center(request: Request, path: str = ""):
     upstream_path = "/" + path if path else "/"
     if request.url.query:
         upstream_path = f"{upstream_path}?{request.url.query}"
-    # Strip hop-by-hop + host headers before forwarding
-    _strip = {"host", "content-length", "connection", "accept-encoding"}
+    # Strip hop-by-hop + host headers before forwarding, and the caller's own
+    # credentials: the upstream is a separate service and never needs them.
+    _strip = {"host", "content-length", "connection", "accept-encoding",
+              "cookie", "authorization", "x-cerberus-internal-token", "x-cerberus-owner"}
     fwd_headers = {k: v for k, v in request.headers.items() if k.lower() not in _strip}
     body = await request.body()
     try:
@@ -990,7 +1003,7 @@ async def _proxy_command_center(request: Request, path: str = ""):
     except _httpx.RequestError as e:
         return Response(f"command-center upstream unreachable: {e}", status_code=502, media_type="text/plain")
     _strip_resp = {"content-encoding", "transfer-encoding", "connection", "content-length",
-                   "x-frame-options", "content-security-policy"}
+                   "x-frame-options", "content-security-policy", "set-cookie"}
     resp_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in _strip_resp}
     content = upstream.content
     ctype = upstream.headers.get("content-type", "")

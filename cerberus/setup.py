@@ -104,11 +104,15 @@ def create_default_admin():
             password = password or __import__("secrets").token_urlsafe(18)
 
         username = username or "admin"
+        if len(password.encode("utf-8")) > 72:
+            print("  [error] The admin password must be at most 72 bytes")
+            return "failed"
         hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
         auth_data = {
             "users": {
                 username: {
                     "password_hash": hashed,
+                    "password_policy": "bcrypt-72-v1",
                     "is_admin": True,
                 }
             }

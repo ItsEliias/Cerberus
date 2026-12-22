@@ -147,6 +147,11 @@ async def _auto_summarize_pass(days_back: int = 1, account_id: str | None = None
                     .order_by(_EA.is_default.desc(), _EA.created_at.asc())
                     .all()
                 )
+                from src.auth_helpers import owner_account_gone
+                active = [r for r in rows if not owner_account_gone(r.owner)]
+                if rows and not active:
+                    return "No mailbox to scan"
+                rows = active
                 ids = [r.id for r in rows]
                 names = {r.id: r.name for r in rows}
             finally:
@@ -985,6 +990,7 @@ def _scheduled_poll_once() -> dict:
     invoke from a cron job (single-shot) or the long-running poller.
     """
     import sqlite3
+    from src.auth_helpers import owner_account_gone
     sent = []
     failed = []
     try:
@@ -1007,6 +1013,8 @@ def _scheduled_poll_once() -> dict:
                 row_account_id = r[9] if len(r) > 9 else None
                 cerberus_kind = r[10] if len(r) > 10 else "scheduled"
                 row_owner = (r[11] if len(r) > 11 else "") or _owner_for_email_account(row_account_id)
+                if owner_account_gone(row_owner):
+                    raise RuntimeError("The sender no longer has an account")
                 cfg = _get_email_config(row_account_id, owner=row_owner)
                 has_atts = bool(attachments)
                 if has_atts:

@@ -18,11 +18,11 @@ on a GET would be unsafe (Lax cookies ride top-level GET navigations), so GET
 
 import html
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from core.middleware import require_admin
-from src.auth_helpers import get_current_user
+from src.auth_helpers import _auth_disabled, get_current_user
 
 from companion import pairing as _pairing
 
@@ -50,6 +50,14 @@ def owner_can_see(row_owner, owner) -> bool:
     SQL filter.
     """
     return row_owner is None or row_owner == owner
+
+
+def require_models_scope(request: Request) -> None:
+    """A bearer token needs the chat scope to list models."""
+    if not getattr(request.state, "api_token", False):
+        return
+    if _pairing.COMPANION_SCOPE not in set(getattr(request.state, "api_token_scopes", None) or []):
+        raise HTTPException(403, "API token missing required scope: chat")
 
 
 def mint_pairing_token(owner: str, invalidate=None) -> tuple[str, str]:
@@ -103,12 +111,15 @@ def setup_companion_routes() -> APIRouter:
         rows -- the same rule as owner_filter. Read-only; never returns api_key
         material.
         """
+        require_models_scope(request)
         import json as _json
 
         from core.database import SessionLocal, ModelEndpoint
         from src.endpoint_resolver import build_chat_url
 
         owner = token_owner(request)
+        # With auth switched off there is one user, who sees every endpoint.
+        single_user = owner is None and not getattr(request.state, "api_token", False) and _auth_disabled()
         out = []
         db = SessionLocal()
         try:
@@ -119,7 +130,7 @@ def setup_companion_routes() -> APIRouter:
             if owner:
                 q = q.filter((ModelEndpoint.owner == owner) | (ModelEndpoint.owner == None))  # noqa: E711
             for ep in q.all():
-                if not owner_can_see(ep.owner, owner):
+                if not single_user and not owner_can_see(ep.owner, owner):
                     continue
                 try:
                     model_ids = _json.loads(ep.cached_models) if ep.cached_models else []

@@ -4,12 +4,11 @@ Deliberately dependency-light (stdlib only) and separate from
 ``routes/auth_routes.py`` so it can be imported and unit-tested without dragging
 in the FastAPI app / auth / database import chain.
 
-``/api/auth/settings`` is auth-exempt — the frontend (and the pre-login page)
-read it for keybinds + TTS prefs, so non-admin and unauthenticated callers get a
-*scrubbed* copy. Secrets (provider API keys, IMAP/SMTP passwords, OAuth tokens)
-must NOT leak to them — load-bearing when the app is reachable over a Cloudflare
-tunnel / reverse proxy. Scrubbing is deep (recurses nested dicts/lists) and keyed
-on secret-shaped names.
+``/api/auth/settings`` needs a signed-in browser. Admins get every setting;
+other users get only the keys in ``USER_SETTINGS_ALLOWLIST``. With auth switched
+off there is no user to check, and the caller gets a *scrubbed* copy: secrets
+(provider API keys, IMAP/SMTP passwords, OAuth tokens) are blanked. Scrubbing is
+deep (recurses nested dicts/lists) and keyed on secret-shaped names.
 """
 
 _SECRET_KEY_PATTERNS = (
@@ -58,3 +57,40 @@ def scrub_settings(settings: dict) -> dict:
     if not isinstance(settings, dict):
         return {}
     return {k: _scrub_value(k, v) for k, v in (settings or {}).items()}
+
+
+# What the frontend reads for every signed-in user. Anything else (hosts, URLs,
+# webhook ids, prompts, path roots, admin model picks) is left out, including
+# settings added later.
+USER_SETTINGS_ALLOWLIST = frozenset({
+    "agent_context_window",
+    "agent_max_tool_calls",
+    "image_gen_enabled",
+    "image_quality",
+    "keybinds",
+    "reminder_channel",
+    "research_endpoint_id",
+    "research_model",
+    "search_provider",
+    "search_result_count",
+    "search_safesearch",
+    "skill_autosave_min_confidence",
+    "skill_max_injected",
+    "stt_enabled",
+    "stt_language",
+    "stt_model",
+    "stt_provider",
+    "tts_enabled",
+    "tts_model",
+    "tts_provider",
+    "tts_speed",
+    "tts_voice",
+    "vision_enabled",
+})
+
+
+def project_user_settings(settings: dict) -> dict:
+    """Return only the settings a signed-in non-admin may see."""
+    if not isinstance(settings, dict):
+        return {}
+    return scrub_settings({k: v for k, v in settings.items() if k in USER_SETTINGS_ALLOWLIST})
