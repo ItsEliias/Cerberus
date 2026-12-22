@@ -89,7 +89,7 @@ function _render(credentials) {
     const name = document.createElement('strong');
     name.textContent = c.name;
     const detail = document.createElement('div');
-    detail.style.cssText = 'font-size:11px;opacity:0.65;';
+    detail.style.cssText = 'font-size:11px;color:var(--fg-secondary);';
     detail.textContent = describeCredential(c);
     text.append(name, detail);
     row.append(
