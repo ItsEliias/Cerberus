@@ -129,7 +129,7 @@ async function rerollPane(paneIdx, overrideTimeout) {
       if (data.error) {
         aiBody.innerHTML = '<div style="color:var(--color-error);font-size:0.85em;">Error: ' + escapeHtml(data.error) + '</div>';
       } else if (!data.results || data.results.length === 0) {
-        aiBody.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 50%, transparent);font-size:0.85em;font-style:italic;">No results found</div>';
+        aiBody.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;font-style:italic;">No results found</div>';
       } else {
         aiBody.appendChild(_renderSearchResults(data));
       }

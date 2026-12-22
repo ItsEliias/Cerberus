@@ -9,41 +9,11 @@
          // section labels and HUD chrome to cc-* inner-tab elements.
          Both must live here because CSS (variables + rules) does not cross
          iframe boundaries. body.jx2-active is set statically on <body>. -->
+    <link rel="stylesheet" href="/static/css/fonts.css">
     <link rel="stylesheet" href="/static/jarvis-v2/tokens.css">
     <link rel="stylesheet" href="/static/jarvis-v2/tool-tabs-hud.css">
     <link rel="stylesheet" href="/static/js/cyberapps/command-center/council-graph.css">
     <style>
-      /* Self-hosted fonts — @font-face must be declared inside the iframe
-         because CSS font declarations do NOT cross iframe boundaries. */
-      @font-face {
-        font-family: 'Orbitron';
-        font-weight: 400 900;
-        font-style: normal;
-        font-display: swap;
-        src: url('/static/fonts/Orbitron.woff2') format('woff2');
-      }
-      @font-face {
-        font-family: 'JetBrains Mono';
-        font-weight: 400;
-        font-style: normal;
-        font-display: swap;
-        src: url('/static/fonts/JetBrainsMono.woff2') format('woff2');
-      }
-      @font-face {
-        font-family: 'JetBrains Mono';
-        font-weight: 500;
-        font-style: normal;
-        font-display: swap;
-        src: url('/static/fonts/JetBrainsMono.woff2') format('woff2');
-      }
-      @font-face {
-        font-family: 'JetBrains Mono';
-        font-weight: 600;
-        font-style: normal;
-        font-display: swap;
-        src: url('/static/fonts/JetBrainsMono.woff2') format('woff2');
-      }
-
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
       html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg, #060708); }
       #cc-root { width: 100%; height: 100vh; overflow: hidden; }
@@ -64,9 +34,9 @@
       #cc-loader-shield svg { width: 100%; height: 100%; }
       #cc-loader-text {
         position: relative; z-index: 2; margin-top: 20px;
-        font-family: 'JetBrains Mono','Fira Code','Courier New',monospace;
-        font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
-        color: var(--cc-crimson, #c0392b);
+        font-family: var(--font-mono);
+        font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+        color: var(--accent-text);
         text-shadow: 0 0 8px var(--cc-crimson, #c0392b);
         animation: cc-loader-blink 1.2s step-end infinite;
       }
@@ -143,11 +113,12 @@
       }
 
       // Seed from localStorage (same origin as the parent page)
-      const _DEFAULT = { bg:'#1a1d23', fg:'#c5c9d0', panel:'#111111', border:'#3a2a2a', red:'#c0392b' };
+      // The defaults come from tokens.css. The parent page has already moved a
+      // saved copy of the old slate default to the current one.
       try {
         const saved = JSON.parse(localStorage.getItem('cerberus-theme'));
-        _applyTheme((saved && saved.colors) ? saved.colors : _DEFAULT);
-      } catch (_) { _applyTheme(_DEFAULT); }
+        if (saved && saved.colors) _applyTheme(saved.colors);
+      } catch (_) { /* keep the defaults */ }
 
       // Real-time updates — parent calls postMessage whenever applyColors() runs
       window.addEventListener('message', (e) => {
