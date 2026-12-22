@@ -38,17 +38,29 @@ def _load_settings():
 
 
 def _save_settings(settings):
-    from core.atomic_io import atomic_write_json
-    atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
+    from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+    atomic_write_json(str(SETTINGS_FILE), settings, indent=2, mode=SECRET_FILE_MODE)
 
 
 def _get_carddav_config():
     import os
+    from src.secret_storage import decrypt, encrypt, is_encrypted, may_upgrade_plaintext
     settings = _load_settings()
+    if "carddav_password" in settings:
+        stored = settings["carddav_password"]
+        password = decrypt(stored) if isinstance(stored, str) else ""
+        if password and not is_encrypted(stored) and may_upgrade_plaintext():
+            # Saved by an older version in plaintext; encrypt it in place.
+            try:
+                _save_settings({**settings, "carddav_password": encrypt(password)})
+            except Exception as e:
+                logger.error("Could not encrypt the stored CardDAV password: %s", e)
+    else:
+        password = os.environ.get("CARDDAV_PASSWORD", "")
     return {
         "url": settings.get("carddav_url", os.environ.get("CARDDAV_URL", "")),
         "username": settings.get("carddav_username", os.environ.get("CARDDAV_USERNAME", "")),
-        "password": settings.get("carddav_password", os.environ.get("CARDDAV_PASSWORD", "")),
+        "password": password,
     }
 
 
@@ -784,6 +796,11 @@ def setup_contacts_routes():
                         settings[key] = _validate_carddav_url(data[key])
                     except ValueError as e:
                         raise HTTPException(400, str(e))
+                elif key == "carddav_password":
+                    if data[key] == "***":
+                        continue  # the mask GET /config returned, not a new password
+                    from src.secret_storage import encrypt
+                    settings[key] = encrypt(str(data[key] or ""))
                 else:
                     settings[key] = data[key]
         _save_settings(settings)

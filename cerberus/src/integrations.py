@@ -7,9 +7,8 @@ from typing import Dict, List, Optional, Any
 
 import httpx
 
-from core.atomic_io import atomic_write_json
-from core.platform_compat import safe_chmod
-from src.secret_storage import decrypt, encrypt, is_encrypted
+from core.atomic_io import SECRET_FILE_MODE, atomic_write_json, set_aside_unreadable_json
+from src.secret_storage import can_decrypt, decrypt, encrypt, is_encrypted, may_upgrade_plaintext
 from src.constants import DATA_DIR, INTEGRATIONS_FILE, SETTINGS_FILE
 
 log = logging.getLogger(__name__)
@@ -185,6 +184,28 @@ def _decrypt_integration_secrets(integrations: List[Dict[str, Any]]) -> List[Dic
     return decoded
 
 
+def _keep_unreadable_api_keys(integrations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Put back keys the app couldn't decrypt.
+
+    They load as "", and every save rewrites the whole file, so without this a
+    save made while the app key is missing or wrong would erase them all.
+    """
+    try:
+        with open(DATA_FILE, "r", encoding="utf-8") as f:
+            on_disk = json.load(f)
+    except (OSError, ValueError):
+        return integrations
+    unreadable = {
+        item.get("id"): item["api_key"]
+        for item in (on_disk if isinstance(on_disk, list) else [])
+        if isinstance(item, dict) and is_encrypted(item.get("api_key")) and not can_decrypt(item["api_key"])
+    }
+    for item in integrations:
+        if not item.get("api_key") and item.get("id") in unreadable:
+            item["api_key"] = unreadable[item["id"]]
+    return integrations
+
+
 def _has_plaintext_api_key(integrations: List[Dict[str, Any]]) -> bool:
     return any(
         bool(item.get("api_key")) and not is_encrypted(str(item.get("api_key")))
@@ -215,8 +236,12 @@ def load_integrations() -> List[Dict[str, Any]]:
         if len(valid_integrations) != len(integrations):
             log.error("Invalid integrations file rows: ignored non-object entries")
         integrations = valid_integrations
-        if _has_plaintext_api_key(integrations):
-            save_integrations(_decrypt_integration_secrets(integrations))
+        if _has_plaintext_api_key(integrations) and may_upgrade_plaintext():
+            try:
+                save_integrations(_decrypt_integration_secrets(integrations))
+            except Exception as exc:
+                # The plaintext file still works; try again on the next load.
+                log.error("Could not encrypt integration keys: %s", exc)
         return _decrypt_integration_secrets(integrations)
     except (json.JSONDecodeError, IOError) as exc:
         log.error("Failed to load integrations: %s", exc)
@@ -226,8 +251,9 @@ def load_integrations() -> List[Dict[str, Any]]:
 def save_integrations(integrations: List[Dict[str, Any]]) -> None:
     """Persist integrations list to disk with API keys encrypted at rest."""
     _ensure_data_dir()
-    atomic_write_json(DATA_FILE, _encrypt_integration_secrets(integrations), indent=2)
-    safe_chmod(DATA_FILE, 0o600)
+    stored = _keep_unreadable_api_keys(_encrypt_integration_secrets(integrations))
+    set_aside_unreadable_json(DATA_FILE, list)
+    atomic_write_json(DATA_FILE, stored, indent=2, mode=SECRET_FILE_MODE)
 
 
 def get_integration(integration_id: str) -> Optional[Dict[str, Any]]:
@@ -567,7 +593,6 @@ def migrate_from_settings() -> None:
     # Clear migrated keys
     settings.pop("miniflux_url", None)
     settings.pop("miniflux_api_key", None)
-    with open(settings_path, "w", encoding="utf-8") as f:
-        json.dump(settings, f, indent=2)
+    atomic_write_json(settings_path, settings, indent=2, mode=SECRET_FILE_MODE)
 
     log.info("Migrated Miniflux integration from settings.json")

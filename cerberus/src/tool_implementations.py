@@ -3867,14 +3867,8 @@ async def do_manage_contact(content: str, owner: Optional[str] = None) -> Dict:
 
 def _load_vault_config() -> Dict:
     """Load Vaultwarden config from data/vault.json."""
-    from pathlib import Path
-    p = Path(VAULT_FILE)
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return {}
+    from src import vault_store
+    return vault_store.load(str(VAULT_FILE))
 
 
 async def _run_bw(args: list, session: Optional[str] = None, input_text: Optional[str] = None) -> tuple:
@@ -4020,23 +4014,12 @@ async def do_vault_unlock(content: str, owner: Optional[str] = None) -> Dict:
     if not session:
         return {"error": "bw returned empty session", "exit_code": 1}
 
-    # Save session to vault.json
-    from pathlib import Path
-    p = Path(VAULT_FILE)
-    cfg = {}
-    if p.exists():
-        try:
-            cfg = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    # Save session to vault.json, encrypted
+    from src import vault_store
+    cfg = _load_vault_config()
     cfg["session"] = session
     from datetime import datetime as _dt
     cfg["unlocked_at"] = _dt.utcnow().isoformat()
-    p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    try:
-        import os as _os
-        _os.chmod(str(p), 0o600)
-    except Exception:
-        pass
+    vault_store.save(str(VAULT_FILE), cfg)
 
     return {"output": "Vault unlocked. Session saved.", "exit_code": 0}
