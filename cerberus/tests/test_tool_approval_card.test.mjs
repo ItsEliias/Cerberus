@@ -92,12 +92,13 @@ test('draws each waiting action once and not in another chat', async () => {
 });
 
 test('the gateway tab sends each decision to the right endpoint', async () => {
-  const { _approvalUrl } = await import('../static/js/cyberapps/command-center/gateway.js');
-  assert.equal(_approvalUrl('a', 'chat'), '/api/approvals/a');
-  assert.equal(_approvalUrl('a', 'task'), '/api/approvals/a');
-  assert.equal(_approvalUrl('a', 'agent', 'g/1'), '/api/agents/g%2F1/thread/approve/a');
-  assert.equal(_approvalUrl('a', 'gateway'), '/api/gateway/approve/a');
-  assert.equal(_approvalUrl('a', ''), '/api/gateway/approve/a');
+  const { approvalUrl } = await import('../static/js/cyberapps/command-center/approval-card.js');
+  const url = (origin, agent_id) => approvalUrl({ request_id: 'a', origin, agent_id });
+  assert.equal(url('chat'), '/api/approvals/a');
+  assert.equal(url('task'), '/api/approvals/a');
+  assert.equal(url('agent', 'g/1'), '/api/agents/g%2F1/thread/approve/a');
+  assert.equal(url('gateway'), '/api/gateway/approve/a');
+  assert.equal(url(''), '/api/gateway/approve/a');
 });
 
 test('a new question from the assistant leaves approval cards alone', async () => {

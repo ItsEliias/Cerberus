@@ -4,7 +4,7 @@ import logging
 import sqlite3
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import event, create_engine, Column, String, Text, Boolean, DateTime, Integer, ForeignKey, JSON, Index, func, text
+from sqlalchemy import event, create_engine, Column, String, Text, Boolean, DateTime, Integer, Float, ForeignKey, JSON, Index, func, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.ext.declarative import declarative_base, declared_attr
@@ -939,6 +939,67 @@ class GatewayMessage(Base):
     __table_args__ = (
         Index("ix_gateway_messages_owner_ts", "owner", "timestamp"),
     )
+
+
+class AgentRun(Base):
+    """One agent turn, written as it happens so a restart leaves a record.
+
+    See src/agent_journal.py. New tables need no migration: create_all makes
+    them on the next start.
+    """
+    __tablename__ = "agent_runs"
+
+    id          = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    owner       = Column(String, nullable=False, default="")
+    source      = Column(String, nullable=False)    # chat | agent_thread | task | follow_up
+    session_id  = Column(String, nullable=True, index=True)
+    agent_id    = Column(String, nullable=True)
+    model       = Column(String, nullable=True)
+    request     = Column(Text, nullable=True)       # start of the message that began the turn
+    partial     = Column(Text, nullable=True)       # reply text as of the last action
+    status      = Column(String, nullable=False)    # running | done | waiting | stopped | error | interrupted
+    marks       = Column(String, nullable=False, default="")   # "outside,flagged": see src/injection_guard.py
+    boot_id     = Column(String, nullable=False)    # which server process owns the turn
+    started_at  = Column(DateTime, default=utcnow_naive)
+    ended_at    = Column(DateTime, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)   # interrupted turn was continued or dismissed
+
+    __table_args__ = (
+        Index("ix_agent_runs_owner_started", "owner", "started_at"),
+    )
+
+
+class AgentAction(Base):
+    """One tool call inside an AgentRun. Written before the tool starts."""
+    __tablename__ = "agent_actions"
+
+    id         = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    run_id     = Column(String, ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    seq        = Column(Integer, nullable=False)
+    tool       = Column(String, nullable=False)
+    effect     = Column(String, nullable=False)     # reads | changes
+    arguments  = Column(Text, nullable=True)        # shortened, secrets hidden
+    output     = Column(Text, nullable=True)        # shortened, secrets hidden
+    exit_code  = Column(Integer, nullable=True)
+    status     = Column(String, nullable=False)     # started | ok | failed | blocked | waiting | rejected | expired | unknown
+    request_id = Column(String, nullable=True, index=True)   # approval request, if one was needed
+    started_at = Column(DateTime, default=utcnow_naive)
+    ended_at   = Column(DateTime, nullable=True)
+
+
+class PendingApproval(Base):
+    """A tool call waiting for a person's yes. Mirrors src/agent_approval.py so
+    a restart doesn't lose it. The row is deleted when it is decided or expires,
+    and the arguments are encrypted because they hold whole emails and files."""
+    __tablename__ = "pending_approvals"
+
+    request_id = Column(String, primary_key=True)
+    owner      = Column(String, nullable=False, default="")
+    agent_id   = Column(String, nullable=False, default="")
+    thread_id  = Column(String, nullable=False, default="")
+    tool_name  = Column(String, nullable=False)
+    payload    = Column(EncryptedText, nullable=False)   # JSON: see agent_approval._PAYLOAD_KEYS
+    created_at = Column(Float, nullable=False)           # epoch seconds, same clock as the TTL
 
 
 def _migrate_add_gateway_messages_table():
