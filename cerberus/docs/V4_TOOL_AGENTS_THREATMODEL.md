@@ -419,3 +419,24 @@ sandbox per chat. There is no host fallback.
 - **Not covered:** a page can still receive anything the agent types into it,
   and your own public address counts as public. Chromium's process sandbox is
   off, so the container is the wall between a hostile page and Docker.
+
+---
+
+## Claude subscription sandbox agent
+
+`src/claude_agent.py` runs the owner's own Claude Code with every built-in tool
+off. Its only tools act in one sandbox per chat. The assumption is that the model
+will be fooled by a page, so the walls don't depend on it.
+
+- **Login:** Claude Code and its login stay outside the sandbox. Cerberus never
+  reads the login. Claude Code's environment is an allowlist with no API keys.
+- **Tools:** Claude Code's start-up report must list the sandbox tools and
+  nothing else, or the task stops. Its settings, hooks, memory, plugins and
+  connectors aren't loaded.
+- **Network:** as for the sandboxed browser, plus all of IPv6 and the mail ports.
+- **Who:** one admin account, from its own browser session. Not API tokens,
+  gateway chats, scheduled jobs, swarms, or the agent's own `app_api` tool.
+- **After:** the chat is marked as having read outside content, so risky actions
+  by another model in it wait for approval.
+- **Not covered:** the chat's own text goes to a model that has the open web, so
+  a hostile page could get that text sent out.

@@ -6,6 +6,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Changed
 - The agent's browser now runs in an OpenSandbox container, one per chat, and can't reach your computer or home network. It no longer runs on the host, so it needs the sandbox server
+- Docker: the Claude login now lives in its own volume instead of your home folder's `~/.claude`. Sign in once with `docker compose exec -u "${PUID:-1000}" cerberus claude auth login`
+- Claude (Subscription) uses the model you pick, checks your login with Claude Code itself, and refuses logins billed per token
 
 ### Added
 
@@ -14,6 +16,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 
 #### Sandbox
+- Sandbox agent — Claude on your own subscription, working in a private sandbox with a shell, files and a browser. Off by default, one account only (Settings → Add Models, `docs/CLAUDE_AGENT_MODE.md`)
+- Test the sandbox — one button that starts the sandboxes and checks they can't reach your home network
 - Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
 #### Command Center

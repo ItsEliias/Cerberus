@@ -287,8 +287,15 @@ your computer. Without a working sandbox server the agent has no browser.
    docker pull mcr.microsoft.com/playwright/mcp:v0.0.88
    ```
 
-2. Check that it works and that your network is out of reach. Run this from
-   `cerberus/`, with your router's address added at the end:
+2. Build the Claude sandbox agent's image, which the check also covers:
+
+   ```bash
+   docker build -t cerberus/agent-sandbox:1 docker/agent-sandbox
+   ```
+
+3. Check that they work and that your network is out of reach. Run this from
+   `cerberus/`, with your router's address added at the end. **Test the sandbox**
+   in Settings → Add Models does the same without the extra address:
 
    ```bash
    python scripts/check_sandbox_browser.py 192.168.1.1
@@ -301,3 +308,16 @@ Cerberus checks it each time and refuses to start the browser without it.
 
 Your network's own public address is still public. If your router's admin page
 answers there, turn that off on the router.
+
+---
+
+## Your Claude login in Docker
+
+Claude Code is in the Cerberus image, and its login has its own Docker volume,
+`claude-login`. Sign in once:
+
+```bash
+docker compose exec -u "${PUID:-1000}" cerberus claude auth login
+```
+
+See [CLAUDE_AGENT_MODE.md](CLAUDE_AGENT_MODE.md) for the sandbox agent that uses it.
