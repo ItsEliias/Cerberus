@@ -1702,7 +1702,9 @@ export function displayMetrics(messageElement, metrics) {
   const isReal = metrics.usage_source === 'real';
   const ctxPct = metrics.context_percent;
   const model = metrics.model || 'Unknown';
-  const cost = _billableCost(model, inputTokens, outputTokens);
+  // Tokens the provider had stored are cheaper, so they count for less here.
+  const cost = _billableCost(model, metrics.cost_input_tokens ?? inputTokens, outputTokens);
+  const cachedTokens = metrics.cached_tokens || 0;
 
   // Nothing useful to show — bail out (only if ALL metrics are missing)
   if (!responseTime && !outputTokens && tps == null && !ctxPct) return;
@@ -1768,6 +1770,7 @@ export function displayMetrics(messageElement, metrics) {
       <div style="font-weight:600;margin-bottom:6px;color:var(--fg);">Message Stats</div>
       <div><span class="ctx-label">Model</span> ${model.split('/').pop()}</div>
       <div><span class="ctx-label">Input</span> ${inputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
+      ${cachedTokens ? `<div><span class="ctx-label">Reused</span> ${cachedTokens.toLocaleString()} tokens (${Math.round(100 * cachedTokens / inputTokens)}% of input)</div>` : ''}
       <div><span class="ctx-label">Output</span> ${outputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
       <div><span class="ctx-label">Total</span> ${totalTok.toLocaleString()} tokens</div>
       <div><span class="ctx-label">Speed</span> ${speedStr}</div>

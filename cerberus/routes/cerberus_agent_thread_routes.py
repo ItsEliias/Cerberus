@@ -30,6 +30,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from core.database import AgentThread, AgentMessage, CerberusAgent, Session as DbSession, SessionLocal
+from src import agent_journal
 from src.auth_helpers import require_user
 from src.injection_guard import reject_agent_loopback
 
@@ -751,14 +752,17 @@ def setup_agent_thread_routes() -> APIRouter:
         # If a write tool was approved and executed since the last turn, inject
         # the result into the message history so the agent can continue.
         import src.agent_approval as _approval_store
-        _executed = _approval_store.pop_executed(agent_id, thread_id)
-        _inject_msgs: list = []
-        if _executed:
+        # One turn can ask for several writes, so take every result, not the first.
+        _results: list = []
+        while (_executed := _approval_store.pop_executed(agent_id, thread_id)):
             _res_data = _executed.get("result") or {}
             _inner = _res_data.get("result", _res_data)
             _res_str = json.dumps(_inner, ensure_ascii=False)[:3000]
+            _results.append(f"{_executed['tool_name']}: {_res_str}")
+        _inject_msgs: list = []
+        if _results:
             _inject_msgs = [
-                {"role": "user", "content": f"[Tool execution results]\n\n{_executed['tool_name']}: {_res_str}"}
+                {"role": "user", "content": "[Tool execution results]\n\n" + "\n\n".join(_results)}
             ]
 
         messages = (
@@ -782,7 +786,7 @@ def setup_agent_thread_routes() -> APIRouter:
             errored = False
             _last_error_msg = ""
             try:
-                async for chunk in stream_agent_loop(
+                async for chunk in agent_journal.record(stream_agent_loop(
                     url, model, messages, headers=headers,
                     owner=owner,
                     tool_policy=_tool_policy,
@@ -790,7 +794,8 @@ def setup_agent_thread_routes() -> APIRouter:
                     session_id=thread_id,
                     max_tool_calls=_max_tool_calls,
                     agent_id=agent_id,
-                ):
+                ), source="agent_thread", owner=owner, session_id=thread_id,
+                        agent_id=agent_id, request=text, model=model):
                     if chunk.startswith("event: error"):
                         errored = True
                         _last_error_msg = _extract_error_from_chunk(chunk)
@@ -868,7 +873,10 @@ def setup_agent_thread_routes() -> APIRouter:
         # status so a rejected check leaves the request still 'pending' and
         # re-submittable after a config fix.
         _enforce_email_recipient_allowlist(pending)
-        entry = _aa.approve(request_id)
+        try:
+            entry = _aa.approve(request_id)
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc))
         if not entry:
             raise HTTPException(404, "Approval request not found or already decided")
 
@@ -881,8 +889,14 @@ def setup_agent_thread_routes() -> APIRouter:
                 session_id=entry["thread_id"],
                 owner=owner,
             )
-            _aa.set_result(request_id, {"desc": desc, "result": result})
-            return {"approved": True, "request_id": request_id, "result": result}
+            stored = {"desc": desc, "result": result}
+            _aa.set_result(request_id, stored)
+            # The tool can run and still fail, so say how it went.
+            failed, message = _aa.outcome_of(stored)
+            return {
+                "approved": True, "request_id": request_id, "result": result,
+                "failed": failed, "message": message,
+            }
         except Exception as exc:
             _aa.set_result(request_id, {"error": str(exc)})
             raise HTTPException(500, f"Tool execution failed: {exc}")
@@ -930,6 +944,7 @@ def setup_agent_thread_routes() -> APIRouter:
                 thread.message_count = 0
                 thread.last_message_at = None
                 db.commit()
+                agent_journal.forget_session(thread.id)
             return {"cleared": True}
         finally:
             db.close()
@@ -1090,7 +1105,10 @@ def setup_gateway_approval_routes() -> APIRouter:
         # caller sees a clean 429 and can wait for the window to clear.
         _enforce_gateway_rate_limit(pending)
 
-        entry = _aa.approve(request_id)
+        try:
+            entry = _aa.approve(request_id)
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc))
         if not entry:
             raise HTTPException(404, "Approval request not found or already decided")
 
@@ -1102,8 +1120,14 @@ def setup_gateway_approval_routes() -> APIRouter:
                 session_id=entry["thread_id"],
                 owner=owner,
             )
-            _aa.set_result(request_id, {"desc": desc, "result": result})
-            return {"approved": True, "request_id": request_id, "result": result}
+            stored = {"desc": desc, "result": result}
+            _aa.set_result(request_id, stored)
+            # The tool can run and still fail, so say how it went.
+            failed, message = _aa.outcome_of(stored)
+            return {
+                "approved": True, "request_id": request_id, "result": result,
+                "failed": failed, "message": message,
+            }
         except Exception as exc:
             _aa.set_result(request_id, {"error": str(exc)})
             raise HTTPException(500, f"Tool execution failed: {exc}")

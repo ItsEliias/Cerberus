@@ -1160,7 +1160,7 @@ html.cc-paused *, html.cc-paused *::before, html.cc-paused *::after {
   font-size: 10px;
   color: var(--fg-secondary);
   margin-top: 6px;
-  max-height: 60px;
+  max-height: 160px;
   overflow-y: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1212,6 +1212,54 @@ html.cc-paused *, html.cc-paused *::before, html.cc-paused *::after {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+.cc-approval-effect,
+.cc-approval-cut,
+.cc-approval-meta,
+.cc-approval-field {
+  font-size: 10px;
+  margin-top: 4px;
+  color: color-mix(in srgb, var(--cc-fg) 75%, transparent);
+}
+.cc-approval-cut { color: var(--cc-crit); }
+.cc-approval-meta { margin: auto 0 auto auto; }
+.cc-approval-field { display: flex; gap: 8px; }
+.cc-approval-field span:first-child { flex: 0 0 90px; opacity: 0.7; }
+.cc-approval-field span:last-child { color: var(--cc-fg); overflow-wrap: anywhere; }
+
+/* Action log (Observability tab) */
+.cc-log-head { display: flex; justify-content: space-between; align-items: center; }
+.cc-log-run {
+  border: 1px solid var(--cc-border);
+  border-radius: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+.cc-log-run summary {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 10px;
+}
+.cc-log-when, .cc-log-src { color: color-mix(in srgb, var(--cc-fg) 60%, transparent); }
+.cc-log-what { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-log-status { color: color-mix(in srgb, var(--cc-fg) 80%, transparent); }
+.cc-log-status--bad { color: var(--cc-crit); }
+.cc-log-steps { padding: 0 10px 8px; }
+.cc-log-step { border-top: 1px solid var(--cc-border); padding: 6px 0; }
+.cc-log-step-head { display: flex; justify-content: space-between; gap: 8px; }
+.cc-log-step pre {
+  margin: 4px 0 0;
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+.cc-log-out { color: color-mix(in srgb, var(--cc-fg) 60%, transparent); }
 
 /* In-card state message — // WAITING…, // APPROVED, // FAILED … */
 .cc-gw-approval-state {
