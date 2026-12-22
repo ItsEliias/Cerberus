@@ -9,7 +9,7 @@ Cerberus is a private AI workspace you run on your own hardware: chat with local
 It exists because most self-hosted "AI agent" stacks execute model-generated shell and Python commands directly on the host machine. That's a real problem — an agent that can be steered by a prompt-injected email, web page, or document can then run arbitrary code with your user's privileges. Cerberus was built to close that gap without giving up capability. It takes a full-featured upstream workspace and wraps it in three deliberate layers:
 
 - **Backbone** — a security-hardened fork of [odysseus](https://github.com/pewdiepie-archdaemon/odysseus) (AGPL-3.0): chat, agents, deep research, documents, email, calendar, memory, and the web UI.
-- **Sandbox** — every agent shell/code action is routed through [OpenSandbox](https://github.com/opensandbox-group/OpenSandbox) (Apache-2.0) and executes in an isolated, ephemeral container, never on the host. The sandbox fails closed: if it's unreachable, the tool errors instead of falling back to a host subprocess.
+- **Sandbox** — every agent shell/code action is routed through [OpenSandbox](https://github.com/opensandbox-group/OpenSandbox) (Apache-2.0) and executes in an isolated, ephemeral container, never on the host. The sandbox fails closed: if it's unreachable, the tool errors instead of falling back to a host subprocess. An admin can also give sandboxes a credential for one HTTPS host (Settings → Sandbox): the key is added to requests outside the container, so neither the agent nor its code sees it.
 - **Connectivity** — a messaging gateway (Discord/Telegram/Slack + cron scheduling) adapted from [hermes-agent](https://github.com/NousResearch/hermes-agent) (MIT), so the workspace can be operated remotely, not just from a browser tab on the host.
 
 The project's origin is itself security-first: before any real data touched the upstream code, it went through a documented Phase 0 audit (see [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md)), and every vendored upstream is pinned to an exact commit in [`PROVENANCE.md`](PROVENANCE.md). User-editable surfaces — skills, notes, documents, fetched web pages, and memories — are treated as **untrusted data**, not trusted instructions; see [`cerberus/THREAT_MODEL.md`](cerberus/THREAT_MODEL.md) for the threat model and [`cerberus/SECURITY.md`](cerberus/SECURITY.md) to report a vulnerability.
@@ -39,7 +39,7 @@ The project's origin is itself security-first: before any real data touched the 
 
 - **Backend:** Python (3.11 in the main CI workflow; Windows desktop build workflow defaults to 3.12), FastAPI, Uvicorn, SQLAlchemy, Pydantic v2, SQLite
 - **Retrieval / memory:** ChromaDB (`chromadb-client`) + `fastembed` (local ONNX embeddings), with keyword fallback
-- **Sandboxed execution:** `opensandbox` SDK (pinned `==0.1.16`) — remote code-interpreter/execd/egress service
+- **Sandboxed execution:** `opensandbox` SDK (pinned `==1.3.1`, with server, execd and egress images at the same release) — sandbox lifecycle, network rules and credentials the agent can use but not read
 - **Search:** self-hosted SearXNG instance (Docker Compose service)
 - **Frontend:** vanilla JS single-page web UI (the "jarvis-v2" theme + Command Center HUD), served as static assets; no SPA framework build step for the main app
 - **Voice:** Kokoro TTS (offline neural TTS)

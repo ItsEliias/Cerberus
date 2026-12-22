@@ -1695,7 +1695,14 @@ class TaskScheduler:
             _task_fallbacks = resolve_utility_fallback_candidates(owner=task.owner or None)
         except Exception:
             _task_fallbacks = []
-        async for event_str in stream_agent_loop(
+        from src import agent_journal
+
+        def _logged_agent_loop(**kw):
+            return agent_journal.record(
+                stream_agent_loop(**kw), source="task", owner=task.owner, session_id=session_id,
+                request=task.name or task.prompt or "", model=model)
+
+        async for event_str in _logged_agent_loop(
             endpoint_url=endpoint_url,
             model=model,
             messages=messages,
