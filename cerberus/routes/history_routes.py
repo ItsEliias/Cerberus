@@ -125,10 +125,21 @@ def setup_history_routes(session_manager) -> APIRouter:
     async def truncate_session(request: Request, session_id: str):
         _verify_session_owner(request, session_id)
         try:
-            body = await request.json()
-            keep_count = body.get("keep_count", 0)
+            try:
+                body = await request.json()
+            except ValueError:
+                raise HTTPException(400, "Request body must be valid JSON")
+            # This deletes messages, so never guess: a missing count used to
+            # mean 0, which emptied the chat, and true counted as 1.
+            keep_count = body.get("keep_count") if isinstance(body, dict) else None
+            if isinstance(keep_count, str) and keep_count.strip().isdecimal():
+                keep_count = int(keep_count)
+            if type(keep_count) is not int or keep_count < 0:
+                raise HTTPException(400, "keep_count must be a non-negative integer")
             result = session_manager.truncate_messages(session_id, keep_count)
             return {"status": "ok", "kept": keep_count, "truncated": result}
+        except HTTPException:
+            raise
         except KeyError:
             raise HTTPException(404, "Session not found")
         except Exception as e:
