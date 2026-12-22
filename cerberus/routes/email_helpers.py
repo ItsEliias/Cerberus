@@ -379,6 +379,7 @@ OWNER_SCOPED_EMAIL_CACHE_TABLES = {
     "email_ai_replies",
     "email_calendar_extractions",
     "email_urgency_alerts",
+    "sender_signatures",
 }
 
 
@@ -390,13 +391,13 @@ def _email_cache_owner_clause(owner: str = "") -> tuple[str, tuple[str, ...]]:
 
 
 def _ensure_owner_scoped_email_cache_table(conn, table: str, create_sql: str, columns: list[str]):
-    """Rebuild legacy Message-ID-only cache tables with owner in the PK."""
+    """Rebuild legacy cache tables, keyed by `columns[0]` alone, with owner in the PK."""
     conn.execute(create_sql)
     try:
         info = conn.execute(f"PRAGMA table_info({table})").fetchall()
         cols = [r[1] for r in info]
         pk_cols = [r[1] for r in sorted((r for r in info if r[5]), key=lambda r: r[5])]
-        if "owner" in cols and pk_cols == ["message_id", "owner"]:
+        if "owner" in cols and pk_cols == [columns[0], "owner"]:
             return
 
         conn.execute(f"ALTER TABLE {table} RENAME TO {table}__old")
@@ -637,16 +638,19 @@ def _init_scheduled_db():
     # action: the LLM extracts the common trailing block across N emails
     # from each sender; the renderer folds it consistently for every
     # future email from that address.
-    conn.execute("""
+    # Learned from one user's mail, so kept per user.
+    _ensure_owner_scoped_email_cache_table(conn, "sender_signatures", """
         CREATE TABLE IF NOT EXISTS sender_signatures (
-            from_address TEXT PRIMARY KEY,
+            from_address TEXT,
+            owner TEXT DEFAULT '',
             signature_text TEXT,
             sample_count INTEGER,
             last_built_at TEXT NOT NULL,
             model_used TEXT,
-            source TEXT
+            source TEXT,
+            PRIMARY KEY (from_address, owner)
         )
-    """)
+    """, ["from_address", "owner", "signature_text", "sample_count", "last_built_at", "model_used", "source"])
     conn.commit()
     conn.close()
 

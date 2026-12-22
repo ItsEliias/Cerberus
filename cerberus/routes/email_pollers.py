@@ -32,7 +32,8 @@ from email.mime.multipart import MIMEMultipart
 from src.llm_core import llm_call_async
 
 from routes.email_helpers import (
-    _strip_think, _extract_reply, _apply_email_style_mechanics, _load_settings, _save_settings, _get_email_config,
+    _strip_think, _extract_reply, _apply_email_style_mechanics, _load_settings, _get_email_config,
+    _account_visible_to_owner, EmailNotConfiguredError,
     _send_smtp_message,
     _imap_connect, _imap, _decode_header,
     _detect_sent_folder, _detect_spam_folder, _imap_move,
@@ -60,6 +61,16 @@ def _owner_for_email_account(account_id: str | None) -> str:
         return ""
 
 
+def _mailboxes_belong_to_several_users() -> bool:
+    from core.database import SessionLocal as _SL, EmailAccount as _EA
+    db = _SL()
+    try:
+        owners = {(o or "").strip().lower() for (o,) in db.query(_EA.owner).filter(_EA.enabled == True)}  # noqa: E712
+        return len(owners - {""}) > 1
+    finally:
+        db.close()
+
+
 # ── Routes ──
 
 async def _emit_progress(progress_cb, message: str):
@@ -77,26 +88,20 @@ async def _run_auto_summarize_once(do_summary: bool = True, do_reply: bool = Tru
                                    do_tag: bool = False, do_spam: bool = False,
                                    do_calendar: bool = False,
                                    days_back: int = 1,
-                                   progress_cb=None) -> str:
-    """One iteration of the email scan. Temporarily flips settings flags
-    so the existing background-loop logic runs exactly once for the requested ops."""
-    settings = _load_settings()
-    prev = {k: settings.get(k, False) for k in
-            ("email_auto_summarize", "email_auto_reply", "email_auto_tag",
-             "email_auto_spam", "email_auto_calendar")}
-    settings["email_auto_summarize"] = bool(do_summary)
-    settings["email_auto_reply"] = bool(do_reply)
-    settings["email_auto_tag"] = bool(do_tag)
-    settings["email_auto_spam"] = bool(do_spam)
-    settings["email_auto_calendar"] = bool(do_calendar)
-    _save_settings(settings)
-    try:
-        return await _auto_summarize_pass(days_back=days_back, progress_cb=progress_cb)
-    finally:
-        s2 = _load_settings()
-        for k, v in prev.items():
-            s2[k] = v
-        _save_settings(s2)
+                                   progress_cb=None, owner: str = "") -> str:
+    """One iteration of the email scan, for the requested operations only.
+
+    `owner` limits it to that user's mailboxes; "" (single-user mode, or the
+    operator's shell) covers all of them. The operations are passed along
+    rather than written to settings.json, where two runs overwrote each other."""
+    ops = {
+        "email_auto_summarize": bool(do_summary),
+        "email_auto_reply": bool(do_reply),
+        "email_auto_tag": bool(do_tag),
+        "email_auto_spam": bool(do_spam),
+        "email_auto_calendar": bool(do_calendar),
+    }
+    return await _auto_summarize_pass(days_back=days_back, progress_cb=progress_cb, owner=owner, ops=ops)
 
 
 def _latest_inbox_fallback_uids(conn, reconnect):
@@ -129,11 +134,13 @@ def _latest_inbox_fallback_uids(conn, reconnect):
         return [], reconnect()
 
 
-async def _auto_summarize_pass(days_back: int = 1, account_id: str | None = None, progress_cb=None) -> str:
+async def _auto_summarize_pass(days_back: int = 1, account_id: str | None = None, progress_cb=None,
+                               owner: str = "", ops: dict | None = None) -> str:
     """Single pass of the auto-summarize/reply scan.
 
-    When account_id is None, iterates over every enabled account in
-    email_accounts and runs one pass per account, concatenating the results.
+    When account_id is None, iterates over every enabled account `owner` may
+    use (all of them for "") and runs one pass per account, concatenating the
+    results.
     """
     # Multi-account fan-out: if the caller didn't pick an account, hit them all.
     if account_id is None:
@@ -147,6 +154,7 @@ async def _auto_summarize_pass(days_back: int = 1, account_id: str | None = None
                     .order_by(_EA.is_default.desc(), _EA.created_at.asc())
                     .all()
                 )
+                rows = [r for r in rows if _account_visible_to_owner(r, owner)]
                 ids = [r.id for r in rows]
                 names = {r.id: r.name for r in rows}
             finally:
@@ -154,32 +162,38 @@ async def _auto_summarize_pass(days_back: int = 1, account_id: str | None = None
         except Exception:
             ids = []
             names = {}
+        if owner and not ids:
+            try:
+                _get_email_config(owner=owner)
+            except EmailNotConfiguredError:
+                return "Nothing to do, no email account configured"
         if len(ids) <= 1:
             # Single-account (or zero rows — fallback to legacy settings.json lookup)
-            return await _auto_summarize_pass_single(days_back=days_back, account_id=(ids[0] if ids else None), progress_cb=progress_cb)
+            return await _auto_summarize_pass_single(days_back=days_back, account_id=(ids[0] if ids else None), progress_cb=progress_cb, owner=owner, ops=ops)
         outs = []
         for idx, aid in enumerate(ids, start=1):
             try:
                 await _emit_progress(progress_cb, f"{names.get(aid, aid[:8])}: starting ({idx}/{len(ids)})")
-                result = await _auto_summarize_pass_single(days_back=days_back, account_id=aid, progress_cb=progress_cb)
+                result = await _auto_summarize_pass_single(days_back=days_back, account_id=aid, progress_cb=progress_cb, owner=owner, ops=ops)
                 outs.append(f"[{names.get(aid, aid[:8])}] {result}")
             except Exception as e:
                 logger.warning(f"auto-summarize pass failed for account {aid}: {e}")
                 outs.append(f"[{names.get(aid, aid[:8])}] error: {e}")
         return "\n".join(outs)
-    return await _auto_summarize_pass_single(days_back=days_back, account_id=account_id, progress_cb=progress_cb)
+    return await _auto_summarize_pass_single(days_back=days_back, account_id=account_id, progress_cb=progress_cb, owner=owner, ops=ops)
 
 
-async def _auto_summarize_pass_single(days_back: int = 1, account_id: str | None = None, progress_cb=None) -> str:
+async def _auto_summarize_pass_single(days_back: int = 1, account_id: str | None = None, progress_cb=None,
+                                      owner: str = "", ops: dict | None = None) -> str:
     """Single pass of the auto-summarize/reply scan for ONE account.
-    Reads current settings flags."""
+    Reads current settings flags; `ops` overrides them for this run."""
     import asyncio
     import sqlite3 as _sql3
     import requests as _req
     from src.endpoint_resolver import resolve_endpoint
     from src.llm_core import _uses_max_completion_tokens, _restricts_temperature
 
-    settings = _load_settings()
+    settings = {**_load_settings(), **(ops or {})}
     auto_sum = settings.get("email_auto_summarize", False)
     auto_reply = settings.get("email_auto_reply", False)
     auto_tag = settings.get("email_auto_tag", False)
@@ -193,7 +207,8 @@ async def _auto_summarize_pass_single(days_back: int = 1, account_id: str | None
     # mailbox, so an unscoped pass would disclose/mutate other tenants' data.
     # One resolution feeds both the mailbox path (account_owner) and upstream's
     # calendar path (_acct_owner, which expects None rather than "").
-    account_owner = _owner_for_email_account(account_id)
+    # `_imap_connect` below refuses an account the caller may not use.
+    account_owner = owner or _owner_for_email_account(account_id)
     _acct_owner = account_owner or None
 
     conn = None
@@ -1007,6 +1022,8 @@ def _scheduled_poll_once() -> dict:
                 row_account_id = r[9] if len(r) > 9 else None
                 cerberus_kind = r[10] if len(r) > 10 else "scheduled"
                 row_owner = (r[11] if len(r) > 11 else "") or _owner_for_email_account(row_account_id)
+                if not row_owner and not row_account_id and _mailboxes_belong_to_several_users():
+                    raise ValueError("This email names no sender account; schedule it again from your mailbox")
                 cfg = _get_email_config(row_account_id, owner=row_owner)
                 has_atts = bool(attachments)
                 if has_atts:
