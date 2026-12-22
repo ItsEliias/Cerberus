@@ -17,6 +17,7 @@ def register_static_mime_types() -> None:
 
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("application/javascript", ".mjs")
+    mimetypes.add_type("application/wasm", ".wasm")
 
 
 register_static_mime_types()
@@ -756,6 +757,8 @@ from routes.mcp_routes import setup_mcp_routes
 mcp_manager = McpManager()
 set_mcp_manager(mcp_manager)
 app.include_router(setup_mcp_routes(mcp_manager))
+from routes.mcp_panel_routes import setup_mcp_panel_routes
+app.include_router(setup_mcp_panel_routes(mcp_manager))
 logger.info("MCP routes initialized")
 
 # AI Interaction tools (debates, pipelines, self-managing AI, UI control)

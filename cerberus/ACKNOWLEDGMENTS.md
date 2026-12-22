@@ -83,6 +83,8 @@ Vendored in `static/lib/` and served directly:
 | [jsPDF](https://github.com/parallax/jsPDF) (bundled in html2pdf) | PDF generation | MIT |
 | [html2canvas](https://github.com/niklasvh/html2canvas) (bundled in html2pdf) | DOM → canvas rasterization | MIT |
 | [node-qrcode](https://github.com/soldair/node-qrcode) (`qrcode.min.js`) | QR-code rendering (2FA setup) | MIT |
+| [livekit-wakeword](https://github.com/livekit/livekit-wakeword) v2.2.0 (`wakeword/`) | On-device wake word, with its "Hey Jarvis" model | Apache-2.0 |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) v1.31.1 (`wakeword/`) | Runs the wake word model in WebAssembly | MIT |
 
 ## Front-end libraries loaded at runtime (CDN)
 
@@ -125,6 +127,8 @@ Core (`requirements.txt`) and optional (`requirements-optional.txt`):
 | NumPy | BSD-3-Clause |
 | ChromaDB (chromadb-client) | Apache-2.0 |
 | fastembed | Apache-2.0 |
+| LiteParse (includes PDFium and Tesseract) | Apache-2.0 (PDFium: BSD-3-Clause / Apache-2.0) |
+| tessdata, tessdata.fast-eng | MIT (language data: Apache-2.0) |
 | StackOne Defender (stackone-defender, bundled model) | Apache-2.0 |
 | youtube-transcript-api | MIT |
 | markdown | BSD-3-Clause |
