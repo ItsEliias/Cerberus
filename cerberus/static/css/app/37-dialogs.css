@@ -962,6 +962,28 @@ body.theme-frosted .modal {
 .tool-approval-state { font-size: 13px; margin-top: 8px; }
 .tool-approval-state:empty { display: none; }
 
+/* Interactive panels from MCP servers (static/js/mcpPanel.js). */
+.mcp-panel { margin: 8px 0 12px; max-width: 100%; }
+.mcp-panel-title { font-size: 12px; color: var(--fg-secondary); margin-bottom: 6px; overflow-wrap: anywhere; }
+.mcp-panel-frame { display: block; width: 100%; border: 0; border-radius: 8px; }
+.mcp-panel--border .mcp-panel-frame { box-sizing: border-box; border: 1px solid var(--border); }
+.mcp-panel-ask {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--fg);
+}
+.mcp-panel-ask-text { margin-bottom: 8px; overflow-wrap: anywhere; }
+.mcp-panel-ask-detail {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0 0 10px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* ─── Onboarding wizard (static/js/onboarding.js) ──────────────────────────
  * Token-only colours. Spec asked for --void-deep / --surface-raise /

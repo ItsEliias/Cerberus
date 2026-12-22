@@ -39,7 +39,8 @@ function _hostStyles() {
     '--color-background-secondary': panel,
     '--color-text-primary': fg,
     '--color-border-primary': border,
-    '--color-text-danger': value('--red'),
+    '--color-text-secondary': value('--fg-secondary'),
+    '--color-text-danger': value('--color-danger'),
     '--color-text-success': value('--green'),
     '--color-text-warning': value('--warn'),
   };
