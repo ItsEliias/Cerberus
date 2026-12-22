@@ -3634,19 +3634,37 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
     if rid and not re.fullmatch(r"[A-Za-z0-9_-]+", rid):
         return {"error": "Invalid research id."}
 
+    from src.auth_helpers import _auth_disabled
+    from src.tool_security import owner_is_admin_or_single_user
+
+    everything = _auth_disabled()
+    root = data_dir.resolve()
+
     def _load(p):
+        """The report as a dict, or None if it can't be read or isn't the
+        caller's. Reports from before owners were recorded belong to nobody;
+        only an admin may still open those."""
         try:
-            return _json.loads(p.read_text(encoding="utf-8"))
+            if p.resolve().parent != root:
+                return None
+            d = _json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             return None
+        if not isinstance(d, dict):
+            return None
+        d_owner = d.get("owner")
+        if everything or (owner and d_owner == owner):
+            return d
+        if not d_owner and owner_is_admin_or_single_user(owner):
+            return d
+        return None
 
     if action in ("read", "open", "view", "get"):
         if not rid:
             return {"error": "Provide the research id (from action='list')."}
-        p = data_dir / f"{rid}.json"
-        if not p.exists():
+        d = _load(data_dir / f"{rid}.json")
+        if d is None:
             return {"error": f"Research '{rid}' not found."}
-        d = _load(p) or {}
         summary = d.get("result") or d.get("raw_report") or d.get("summary") or d.get("report") or "(no report body)"
         srcs = d.get("sources", []) or []
         out = f"# {d.get('query', '(untitled)')}\n\n{summary}"
@@ -3660,7 +3678,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         if not rid:
             return {"error": "Provide the research id to delete (from action='list')."}
         p = data_dir / f"{rid}.json"
-        if p.exists():
+        if _load(p) is not None:
             try:
                 p.unlink()
             except Exception as e:

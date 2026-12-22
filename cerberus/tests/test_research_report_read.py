@@ -30,6 +30,7 @@ def saved_report():
     rid = "rp-testreport1363"
     path = _DATA_DIR / f"{rid}.json"
     path.write_text(json.dumps({
+        "owner": "alice",
         "query": "trending blender video ideas",
         "result": "## Findings\nShort-form Geometry Nodes tutorials are trending.",
         "sources": [{"title": "Example", "url": "https://example.com"}],
@@ -42,7 +43,7 @@ def saved_report():
 
 
 async def test_manage_research_read_returns_report_text(saved_report):
-    res = await do_manage_research(json.dumps({"action": "read", "id": saved_report}))
+    res = await do_manage_research(json.dumps({"action": "read", "id": saved_report}), owner="alice")
     out = res.get("output", "")
     # The agent must get the actual report body (not HTML, not an error).
     assert "Geometry Nodes tutorials are trending" in out
@@ -53,7 +54,7 @@ async def test_manage_research_read_returns_report_text(saved_report):
 async def test_panel_launched_rp_id_is_valid_for_read(saved_report):
     # rp-* ids (panel-launched research) contain a hyphen; the read path's id
     # guard must accept them, not reject them as invalid.
-    res = await do_manage_research(json.dumps({"action": "read", "id": saved_report}))
+    res = await do_manage_research(json.dumps({"action": "read", "id": saved_report}), owner="alice")
     assert "error" not in res, res
 
 
