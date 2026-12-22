@@ -414,7 +414,7 @@ async function _openRoom(container, room) {
       });
     } catch (e) {
       messagesEl.insertAdjacentHTML('beforeend',
-        `<div class="cc-chat-error" style="font-size:9px;padding:4px 0">Error: ${_esc(e.message)}</div>`);
+        `<div class="cc-chat-error" style="font-size:10px;padding:4px 0">Error: ${_esc(e.message)}</div>`);
     } finally {
       sendBtn.disabled = false;
       sendBtn.textContent = 'Send';

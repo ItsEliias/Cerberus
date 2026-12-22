@@ -58,7 +58,7 @@ SOFTWARE.
 **License:** Apache License 2.0
 
 Source: https://github.com/opensandbox-group/OpenSandbox
-Pinned SHA: 476bb979cb46049e72ad231b25b1fac964ce95d0
+Pinned SHA: 0ffc3cf1b75b88027dd208582366944e7bb0dd2d (release-1.3.1)
 
 ```
 Copyright 2025 Alibaba Group Holding Ltd.

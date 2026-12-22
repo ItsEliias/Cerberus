@@ -272,6 +272,8 @@ export function buildObservabilityTab() {
     </div>
   </div>
 
+  <div id="cc-action-log-section"></div>
+
   <div class="cc-obs-spark-section cc-diag-section">
     <div class="cc-section-label">SYSTEM DIAGNOSTICS</div>
     <div id="cc-diag-services" class="cc-diag-services">
@@ -487,58 +489,58 @@ function _ensureDiagStyles() {
 .cc-diag-section { padding-top: 8px; }
 .cc-diag-services {
   display: flex; flex-direction: column;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
 }
 .cc-diag-row {
   display: flex; align-items: center; gap: 12px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  border-bottom: 1px solid var(--cc-border, var(--border));
 }
 .cc-diag-row:last-child { border-bottom: none; }
 .cc-diag-service-name {
   font-size: 11px;
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  color: var(--cc-fg, var(--fg));
   min-width: 100px;
   letter-spacing: 0.06em;
 }
 .cc-diag-dot {
   width: 8px; height: 8px; border-radius: 50%;
-  background: var(--cc-border, var(--border, #3a2a2a));
+  background: var(--cc-border, var(--border));
   flex-shrink: 0;
 }
 .cc-diag-dot--ok   { background: var(--green, var(--cc-ok, #50fa7b)); }
 .cc-diag-dot--warn { background: var(--warn, var(--cc-warn, #f0ad4e)); }
-.cc-diag-dot--err  { background: var(--cc-crimson, var(--red, #c0392b)); }
-.cc-diag-dot--off  { background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 25%, transparent); }
-.cc-diag-dot--unknown { background: var(--cc-border, var(--border, #3a2a2a)); }
+.cc-diag-dot--err  { background: var(--cc-crimson, var(--red)); }
+.cc-diag-dot--off  { background: color-mix(in srgb, var(--cc-fg, var(--fg)) 25%, transparent); }
+.cc-diag-dot--unknown { background: var(--cc-border, var(--border)); }
 .cc-diag-status {
   font-size: 10px; letter-spacing: 0.08em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 60%, transparent);
+  color: var(--fg-secondary);
   flex: 1; min-width: 0;
 }
 .cc-diag-latency {
   font-size: 10px; letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 40%, transparent);
+  color: var(--fg-muted);
   white-space: nowrap;
 }
 .cc-diag-chips {
   display: flex; flex-wrap: wrap; gap: 8px;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
 }
 .cc-diag-chip {
   display: inline-flex; align-items: baseline; gap: 6px;
   padding: 5px 9px;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 4%, transparent);
+  border: 1px solid var(--cc-border, var(--border));
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 4%, transparent);
 }
 .cc-diag-chip-lbl {
-  font-size: 8.5px; letter-spacing: 0.14em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 45%, transparent);
+  font-size: 10px; letter-spacing: 0.14em;
+  color: var(--fg-muted);
 }
 .cc-diag-chip-val {
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
+  font-family: var(--font-display);
   font-size: 11px; letter-spacing: 0.04em;
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  color: var(--cc-fg, var(--fg));
   font-variant-numeric: tabular-nums;
 }
   `.trim();
@@ -563,6 +565,9 @@ function _scheduleDiagRefresh(container) {
 
 export async function loadObservability(container) {
   _ensureDiagStyles();
+  import('./action-log.js')
+    .then((m) => m.loadActionLog(container))
+    .catch(() => { /* the rest of the tab doesn't depend on it */ });
   // Fire all three usage fetches AND the diagnostics fetch concurrently;
   // settle independently so one backend wobble doesn't blank the whole tab.
   const [usage, agents, activity] = await Promise.allSettled([

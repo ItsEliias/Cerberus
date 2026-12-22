@@ -173,7 +173,7 @@ async function showModelSelector() {
         renderModelRows();
         uiModule.showToast('Mode: Shuffle off');
         _updateModeLabel();
-        _setModeHint('<span style="color:var(--red)">Shuffle off</span>: choose the models yourself.');
+        _setModeHint('<span style="color:var(--accent-text)">Shuffle off</span>: choose the models yourself.');
         return;
       }
       // Randomly pick models from filtered list for each slot
@@ -198,7 +198,7 @@ async function showModelSelector() {
       renderModelRows();
       uiModule.showToast(state._blindMode ? 'Mode: Shuffle on · Blind on' : 'Mode: Shuffle on');
       _updateModeLabel();
-      _setModeHint('<span style="color:var(--red)">Shuffle</span>: random models picked for each slot (auto-hidden).');
+      _setModeHint('<span style="color:var(--accent-text)">Shuffle</span>: random models picked for each slot (auto-hidden).');
       // Show active state + spin only the dice icon
       diceBtn.classList.add('active');
       const diceSvg = diceBtn.querySelector('svg');
@@ -266,7 +266,7 @@ async function showModelSelector() {
     body.style.padding = '12px 16px';
 
     const desc = document.createElement('p');
-    desc.style.cssText = 'color:color-mix(in srgb, var(--fg) 55%, transparent);font-size:0.85em;margin:0 0 12px;';
+    desc.style.cssText = 'color:var(--fg-secondary);font-size:0.85em;margin:0 0 12px;';
     desc.textContent = 'Select models to compare side-by-side. Send the same prompt to all.';
     body.appendChild(desc);
 
@@ -297,7 +297,7 @@ async function showModelSelector() {
       parts.push(state._parallel
         ? '<span style="color:#5b8def">Parallel</span>'
         : '<span style="color:#e0a050">Sequential</span>');
-      if (_shuffled) parts.push('<span style="color:var(--red)">Shuffle</span>');
+      if (_shuffled) parts.push('<span style="color:var(--accent-text)">Shuffle</span>');
       if (state._saveOnClose) parts.push('<span style="color:var(--color-save-green)">Save</span>');
       cur.innerHTML = parts.join(', ');
     }
@@ -382,7 +382,7 @@ async function showModelSelector() {
 
     // Show loading state immediately with spinner
     const _loadingDiv = document.createElement('div');
-    _loadingDiv.style.cssText = 'color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.85em;padding:12px 0;text-align:left;';
+    _loadingDiv.style.cssText = 'color:var(--fg-muted);font-size:0.85em;padding:12px 0;text-align:left;';
     if (spinnerModule) {
       const _loadSpinner = spinnerModule.create('Loading models', 'right');
       _loadingDiv.appendChild(_loadSpinner.createElement());
@@ -464,7 +464,7 @@ async function showModelSelector() {
         });
         if (matches.length === 0) {
           const empty = document.createElement('div');
-          empty.style.cssText = 'padding:8px 12px;color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.82em;font-style:italic;';
+          empty.style.cssText = 'padding:8px 12px;color:var(--fg-muted);font-size:0.82em;font-style:italic;';
           empty.textContent = 'No matches';
           dropdown.appendChild(empty);
           return;
@@ -569,7 +569,7 @@ async function showModelSelector() {
       if (state._compareMode === 'search') {
         listContainer.innerHTML = '';
         if (!state._cachedProviders) {
-          listContainer.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.85em;padding:12px 0;text-align:left;">Loading search providers\u2026</div>';
+          listContainer.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;padding:12px 0;text-align:left;">Loading search providers\u2026</div>';
           fetch(`${state.API_BASE}/api/search/providers`).then(r => r.json()).then(providers => {
             state._cachedProviders = providers;
             renderModelRows();
@@ -580,7 +580,7 @@ async function showModelSelector() {
         }
         const available = state._cachedProviders.filter(p => p.available);
         if (available.length === 0) {
-          listContainer.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.85em;padding:12px 0;text-align:center;font-style:italic;">No search providers configured</div>';
+          listContainer.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;padding:12px 0;text-align:center;font-style:italic;">No search providers configured</div>';
           if (addBtn) addBtn.style.display = 'none';
           return;
         }
@@ -676,7 +676,7 @@ async function showModelSelector() {
       // Research mode needs search providers too — fetch if not cached
       const needsProviders = state._compareMode === 'research';
       if (needsProviders && !state._cachedProviders) {
-        listContainer.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.85em;padding:12px 0;">Loading search providers\u2026</div>';
+        listContainer.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;padding:12px 0;">Loading search providers\u2026</div>';
         fetch(`${state.API_BASE}/api/search/providers`).then(r => r.json()).then(providers => {
           state._cachedProviders = providers;
           renderModelRows();
@@ -689,7 +689,7 @@ async function showModelSelector() {
 
       if (filtered.length === 0) {
         const empty = document.createElement('div');
-        empty.style.cssText = 'color:color-mix(in srgb, var(--fg) 40%, transparent);font-size:0.85em;padding:12px 0;text-align:center;font-style:italic;';
+        empty.style.cssText = 'color:var(--fg-muted);font-size:0.85em;padding:12px 0;text-align:center;font-style:italic;';
         empty.textContent = 'No ' + state._compareMode + ' models available';
         listContainer.appendChild(empty);
         if (addBtn) addBtn.style.display = 'none';
@@ -822,7 +822,7 @@ async function showModelSelector() {
     const timeoutRow = document.createElement('div');
     timeoutRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
     const timeoutLabel = document.createElement('span');
-    timeoutLabel.style.cssText = 'color:color-mix(in srgb, var(--fg) 55%, transparent);font-size:0.82em;';
+    timeoutLabel.style.cssText = 'color:var(--fg-secondary);font-size:0.82em;';
     timeoutLabel.textContent = 'Timeout:';
     const timeoutInput = document.createElement('input');
     timeoutInput.type = 'number';
@@ -831,7 +831,7 @@ async function showModelSelector() {
     timeoutInput.value = String(state._timeout);
     timeoutInput.style.cssText = 'width:60px;padding:4px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:4px;font-size:0.82em;text-align:center;-moz-appearance:textfield;';
     const timeoutSuffix = document.createElement('span');
-    timeoutSuffix.style.cssText = 'color:color-mix(in srgb, var(--fg) 55%, transparent);font-size:0.82em;';
+    timeoutSuffix.style.cssText = 'color:var(--fg-secondary);font-size:0.82em;';
     timeoutSuffix.textContent = 'seconds';
     timeoutRow.appendChild(timeoutLabel);
     timeoutRow.appendChild(timeoutInput);
@@ -953,7 +953,7 @@ async function showModelSelector() {
       const skipBtn = document.createElement('button');
       skipBtn.textContent = 'Skip';
       skipBtn.className = 'cmp-btn-secondary';
-      skipBtn.style.cssText = 'padding:4px 14px;font-size:11px;opacity:0.5;transition:opacity 0.15s;margin-top:8px;';
+      skipBtn.style.cssText = 'padding:4px 14px;font-size:11px;opacity:0.72;transition:opacity 0.15s;margin-top:8px;';
       skipBtn.addEventListener('mouseenter', () => { skipBtn.style.opacity = '1'; });
       skipBtn.addEventListener('mouseleave', () => { skipBtn.style.opacity = '0.5'; });
       skipBtn.addEventListener('click', () => {
@@ -1051,7 +1051,7 @@ async function showModelSelector() {
           // Error + actions below the row
           const detail = document.createElement('div');
           detail.className = 'compare-probe-detail';
-          detail.style.cssText = 'grid-column:1/-1;display:flex;align-items:flex-start;gap:6px;padding:4px 10px 6px;font-size:10px;opacity:0.6;background:color-mix(in srgb, var(--color-error, #f44) 5%, transparent);border-radius:4px;margin-top:-2px;';
+          detail.style.cssText = 'grid-column:1/-1;display:flex;align-items:flex-start;gap:6px;padding:4px 10px 6px;font-size:10px;opacity:0.72;background:color-mix(in srgb, var(--color-error, #f44) 5%, transparent);border-radius:4px;margin-top:-2px;';
           const errSpan = document.createElement('span');
           // Truncate long error messages
           const errText = (result.error || 'Failed');
