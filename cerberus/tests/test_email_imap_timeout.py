@@ -26,7 +26,7 @@ class _FakeSock:
 class _FakeIMAP:
     calls = []
 
-    def __init__(self, host, port, timeout=None):
+    def __init__(self, host, port, timeout=None, **tls):
         self.host = host
         self.port = port
         self.timeout = timeout
@@ -34,7 +34,7 @@ class _FakeIMAP:
         self.starttls_called = False
         _FakeIMAP.calls.append(("connect", self.__class__.__name__, host, port, timeout))
 
-    def starttls(self):
+    def starttls(self, **tls):
         self.starttls_called = True
         _FakeIMAP.calls.append(("starttls", self.host, self.port))
 

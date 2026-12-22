@@ -34,6 +34,7 @@ from fastapi import APIRouter, Query, UploadFile, File, BackgroundTasks, HTTPExc
 from fastapi.responses import FileResponse
 from src.constants import DATA_DIR
 
+from src.email_tls import explain_tls_errors, mail_ssl_context
 from src.imap_delete import delete_uids, move_uids
 from src.llm_core import llm_call_async
 from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTES
@@ -959,7 +960,7 @@ def setup_email_routes():
         except Exception as e:
             logger.error(f"Failed to list emails: {e}")
             detail = str(e).strip()
-            return {"emails": [], "total": 0, "error": f"Mail operation failed: {detail[:180]}" if detail else "Mail operation failed"}
+            return {"emails": [], "total": 0, "error": f"Mail operation failed: {detail[:300]}" if detail else "Mail operation failed"}
         finally:
             if conn:
                 try:
@@ -3184,12 +3185,17 @@ def setup_email_routes():
             smtp_user = (body.get("smtp_user") or imap_user).strip()
             smtp_pass = body.get("smtp_password") or imap_pass
             try:
-                if smtp_security == "ssl":
-                    smtp = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10)
-                else:
-                    smtp = smtplib.SMTP(smtp_host, smtp_port, timeout=10)
-                    if smtp_security == "starttls":
-                        smtp.starttls()
+                with explain_tls_errors(smtp_host):
+                    if smtp_security == "ssl":
+                        smtp = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10, context=mail_ssl_context(smtp_host))
+                    else:
+                        smtp = smtplib.SMTP(smtp_host, smtp_port, timeout=10)
+                        if smtp_security == "starttls":
+                            try:
+                                smtp.starttls(context=mail_ssl_context(smtp_host))
+                            except Exception:
+                                smtp.close()
+                                raise
                 try:
                     smtp.login(smtp_user, smtp_pass)
                     smtp_result = {"ok": True}

@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 from src.auth_helpers import _auth_disabled, get_current_user, is_direct_loopback
+from src.email_tls import MailTLSError, explain_tls_errors, mail_ssl_context
 from src.imap_delete import move_uids
 from src.secret_storage import decrypt as _decrypt
 
@@ -62,7 +63,9 @@ def _send_smtp_message(cfg: dict, from_addr: str, recipients: list[str], message
     security = _smtp_security_mode(cfg)
 
     if security == "ssl":
-        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+        with explain_tls_errors(host):
+            conn = smtplib.SMTP_SSL(host, port, timeout=timeout, context=mail_ssl_context(host))
+        with conn as smtp:
             if user and password:
                 smtp.login(user, password)
             smtp.sendmail(from_addr, recipients, message)
@@ -70,7 +73,8 @@ def _send_smtp_message(cfg: dict, from_addr: str, recipients: list[str], message
 
     with smtplib.SMTP(host, port, timeout=timeout) as smtp:
         if security == "starttls":
-            smtp.starttls()
+            with explain_tls_errors(host):
+                smtp.starttls(context=mail_ssl_context(host))
         if user and password:
             smtp.login(user, password)
         smtp.sendmail(from_addr, recipients, message)
@@ -78,6 +82,8 @@ def _send_smtp_message(cfg: dict, from_addr: str, recipients: list[str], message
 
 def _friendly_email_auth_error(protocol: str, host: str, error: object) -> str:
     """Return a clearer setup error for known provider auth policies."""
+    if isinstance(error, MailTLSError):
+        return str(error)
     raw = str(error or "")
     lower = raw.lower()
     host_lower = (host or "").lower()
@@ -843,7 +849,8 @@ def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int 
     if starttls:
         conn = imaplib.IMAP4(host, port, timeout=timeout)
         try:
-            conn.starttls()
+            with explain_tls_errors(host):
+                conn.starttls(ssl_context=mail_ssl_context(host))
         except Exception:
             # Don't leak the open plain socket if the STARTTLS upgrade is
             # rejected; close it before propagating. (#3174)
@@ -853,7 +860,8 @@ def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int 
                 pass
             raise
     elif port == 993:
-        conn = imaplib.IMAP4_SSL(host, port, timeout=timeout)
+        with explain_tls_errors(host):
+            conn = imaplib.IMAP4_SSL(host, port, timeout=timeout, ssl_context=mail_ssl_context(host))
     else:
         conn = imaplib.IMAP4(host, port, timeout=timeout)
     try:

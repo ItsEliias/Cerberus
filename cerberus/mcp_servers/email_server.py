@@ -35,6 +35,7 @@ server = Server("email")
 EMAIL_SOCKET_TIMEOUT = float(os.environ.get("EMAIL_SOCKET_TIMEOUT", "20"))
 from src.constants import DATA_DIR as _DATA_DIR, APP_DB, EMAIL_CACHE_DB, SETTINGS_FILE as _SETTINGS_FILE, MAIL_ATTACHMENTS_DIR
 from src.email_mcp_args import OWNER_ARG, SINGLE_USER_ARG
+from src.email_tls import explain_tls_errors, mail_ssl_context
 from src.imap_delete import delete_uids, move_uids
 from src.mail_attachment_paths import attachment_scope_dir
 DATA_DIR = Path(_DATA_DIR)
@@ -349,11 +350,13 @@ def _imap_connect(account: str | None = None):
     the mailbox (None = default)."""
     cfg = _load_config(account)
     if cfg["imap_ssl"]:
-        conn = imaplib.IMAP4_SSL(
-            cfg["imap_host"],
-            cfg["imap_port"],
-            timeout=EMAIL_SOCKET_TIMEOUT,
-        )
+        with explain_tls_errors(cfg["imap_host"]):
+            conn = imaplib.IMAP4_SSL(
+                cfg["imap_host"],
+                cfg["imap_port"],
+                ssl_context=mail_ssl_context(cfg["imap_host"]),
+                timeout=EMAIL_SOCKET_TIMEOUT,
+            )
     else:
         conn = imaplib.IMAP4(
             cfg["imap_host"],
@@ -362,7 +365,8 @@ def _imap_connect(account: str | None = None):
         )
         if cfg["imap_starttls"]:
             try:
-                conn.starttls()
+                with explain_tls_errors(cfg["imap_host"]):
+                    conn.starttls(ssl_context=mail_ssl_context(cfg["imap_host"]))
             except Exception:
                 # Don't leak the open plain socket on a rejected STARTTLS. (#3174)
                 try:
@@ -913,7 +917,8 @@ def _smtp_connect(account=None, cfg=None):
             timeout=EMAIL_SOCKET_TIMEOUT,
         )
         try:
-            conn.starttls()
+            with explain_tls_errors(cfg["smtp_host"]):
+                conn.starttls(context=mail_ssl_context(cfg["smtp_host"]))
         except Exception:
             # Don't leak the open plain socket on a rejected STARTTLS. SMTP has
             # no shutdown(); close() is the low-level socket close (no QUIT). (#3174)
@@ -923,11 +928,13 @@ def _smtp_connect(account=None, cfg=None):
                 pass
             raise
     elif security == "ssl":
-        conn = smtplib.SMTP_SSL(
-            cfg["smtp_host"],
-            port,
-            timeout=EMAIL_SOCKET_TIMEOUT,
-        )
+        with explain_tls_errors(cfg["smtp_host"]):
+            conn = smtplib.SMTP_SSL(
+                cfg["smtp_host"],
+                port,
+                context=mail_ssl_context(cfg["smtp_host"]),
+                timeout=EMAIL_SOCKET_TIMEOUT,
+            )
     else:
         conn = smtplib.SMTP(
             cfg["smtp_host"],

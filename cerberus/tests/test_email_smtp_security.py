@@ -12,7 +12,7 @@ from routes.email_helpers import _send_smtp_message
 class _FakeSMTP:
     calls = []
 
-    def __init__(self, host, port, timeout=None):
+    def __init__(self, host, port, timeout=None, **tls):
         self.host = host
         self.port = port
         self.timeout = timeout
@@ -25,7 +25,7 @@ class _FakeSMTP:
     def __exit__(self, exc_type, exc, tb):
         return False
 
-    def starttls(self):
+    def starttls(self, **tls):
         self.starttls_called = True
         _FakeSMTP.calls.append(("starttls", self.host, self.port))
 
