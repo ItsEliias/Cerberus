@@ -12,7 +12,7 @@ import logging
 import httpx
 
 from core.database import McpServer, SessionLocal
-from core.middleware import require_admin
+from core.middleware import is_internal_tool_request, require_admin
 from src.constants import DATA_DIR, MCP_OAUTH_DIR
 from src.mcp_manager import McpManager
 
@@ -108,6 +108,13 @@ def _load_disabled_map():
         db.close()
 
 
+def _reject_internal_tool_mutation(request: Request) -> None:
+    """MCP servers, their tool policy and their OAuth grants are changed by a
+    person in Settings, never by an agent turn through the internal tool bridge."""
+    if is_internal_tool_request(request):
+        raise HTTPException(403, "Change MCP servers and tool policy in Settings > Integrations, not from chat")
+
+
 def setup_mcp_routes(mcp_manager: McpManager):
     """Setup MCP routes with the provided manager."""
 
@@ -165,6 +172,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         registering a stdio server is equivalent to executing arbitrary
         binaries on the host."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         server_id = str(uuid.uuid4())[:8]
 
         # Validate
@@ -282,6 +290,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def reconnect_server(server_id: str, request: Request):
         """Reconnect to an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -318,6 +327,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def toggle_server(server_id: str, request: Request, is_enabled: str = Form(...)):
         """Enable or disable an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -351,6 +361,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def delete_server(server_id: str, request: Request):
         """Remove an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -399,6 +410,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         Expects JSON body: {"disabled": ["tool_name_1", "tool_name_2"]}
         """
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -423,6 +435,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     def oauth_authorize(server_id: str, request: Request):
         """Show OAuth authorization page with Google sign-in link."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -478,6 +491,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         """Handle OAuth callback. Generic MCP OAuth flows resolve via the
         pending-state registry; Google flows fall through to the legacy path."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         from src.mcp_oauth import resolve_pending
         if resolve_pending(state, code):
             return HTMLResponse(_oauth_result_page(
@@ -492,6 +506,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def oauth_exchange(server_id: str, request: Request, callback_url: str = Form(...)):
         """Manual code exchange — user pastes the callback URL from their browser."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         try:
             parsed = urllib.parse.urlparse(callback_url)
             params = urllib.parse.parse_qs(parsed.query)

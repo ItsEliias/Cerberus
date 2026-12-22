@@ -688,14 +688,14 @@ FUNCTION_TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "manage_mcp",
-            "description": "Manage MCP (Model Context Protocol) tool servers: list servers and their tools, add new servers, delete, enable/disable, reconnect, or list all available tools.",
+            "description": "Manage MCP (Model Context Protocol) tool servers: list servers and their tools, add a server whose command the operator has allowlisted, delete, disable, reconnect, or list all available tools. Interpreters and package runners (npx, uvx, python, ...) and re-enabling a disabled server are only available to the user in Settings > Integrations.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["list", "add", "delete", "enable", "disable", "reconnect", "list_tools"]},
-                    "server_id": {"type": "string", "description": "Server ID (for delete/enable/disable/reconnect)"},
+                    "action": {"type": "string", "enum": ["list", "add", "delete", "disable", "reconnect", "list_tools"]},
+                    "server_id": {"type": "string", "description": "Server ID (for delete/disable/reconnect)"},
                     "name": {"type": "string", "description": "Server name (for add)"},
-                    "command": {"type": "string", "description": "Command to run e.g. npx (for add)"},
+                    "command": {"type": "string", "description": "Bare name of an operator-allowlisted command (for add)"},
                     "args": {"type": "array", "items": {"type": "string"}, "description": "Command arguments (for add)"},
                     "env": {"type": "object", "description": "Environment variables (for add)"}
                 },

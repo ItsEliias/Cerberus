@@ -19,6 +19,16 @@ INTERNAL_TOOL_TOKEN = secrets.token_hex(32)
 INTERNAL_TOOL_HEADER = "X-Cerberus-Internal-Token"
 
 
+def is_internal_tool_request(request: Request) -> bool:
+    """True when the request came from the agent tool layer's loopback client.
+
+    Checks the token rather than request.state.current_user: owner
+    impersonation stamps a real (possibly admin) username on these requests.
+    """
+    hdr = request.headers.get(INTERNAL_TOOL_HEADER)
+    return bool(hdr) and secrets.compare_digest(hdr.encode(), INTERNAL_TOOL_TOKEN.encode())
+
+
 def is_cors_preflight(method: str, headers) -> bool:
     """True for a genuine CORS preflight: an OPTIONS request carrying the
     Access-Control-Request-Method header. Such requests are credential-less by
