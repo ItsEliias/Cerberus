@@ -24,19 +24,25 @@ body.jx2-active {
 }
 
 /* Sidebar override */
-body.jx2-active .sidebar,
-body.jx2-active #sidebar,
-body.jx2-active [class*="sidebar"] {
-  background:   var(--panel) !important;
-  border-right: 1px solid var(--jx2-border-hairline) !important;
+@layer app {
+  body.jx2-active .sidebar,
+  body.jx2-active #sidebar,
+  body.jx2-active [class*="sidebar"] {
+    background:   var(--panel) !important;
+    border-right: 1px solid var(--jx2-border-hairline) !important;
+  }
 }
 
 /* Sidebar header / wordmark area */
 body.jx2-active .sidebar-header,
-body.jx2-active .brand-header,
 body.jx2-active .sidebar > header {
-  border-bottom:  1px solid var(--jx2-border-hairline);
   padding-bottom: var(--jx2-space-3);
+}
+@layer app {
+  body.jx2-active .sidebar-header,
+body.jx2-active .sidebar > header {
+    border-bottom:  1px solid var(--jx2-border-hairline);
+  }
 }
 
 /* Session list items — jx2-list-item treatment on existing elements */
@@ -57,52 +63,60 @@ body.jx2-active .sidebar-item {
 body.jx2-active .session-item:hover,
 body.jx2-active .chat-session:hover,
 body.jx2-active .sidebar-item:hover {
-  background:   color-mix(in srgb, var(--red, #c0392b) 8%, transparent) !important;
   border-color: var(--jx2-border-glow);
-  color:        var(--fg) !important;
+  color:        var(--fg);
+}
+@layer app {
+  body.jx2-active .session-item:hover,
+  body.jx2-active .chat-session:hover,
+  body.jx2-active .sidebar-item:hover {
+    background:   color-mix(in srgb, var(--red) 8%, transparent) !important;
+  }
 }
 
 body.jx2-active .session-item.active,
 body.jx2-active .chat-session.active,
 body.jx2-active .sidebar-item.active,
 body.jx2-active .session-item[aria-selected="true"] {
-  background:   color-mix(in srgb, var(--red, #c0392b) 14%, transparent) !important;
-  border-color: var(--red) !important;
-  color:        var(--fg) !important;
+  color:        var(--fg);
+}
+@layer app {
+  body.jx2-active .session-item.active,
+  body.jx2-active .chat-session.active,
+  body.jx2-active .sidebar-item.active,
+  body.jx2-active .session-item[aria-selected="true"] {
+    background:   color-mix(in srgb, var(--red) 14%, transparent) !important;
+    border-color: var(--red) !important;
+  }
 }
 
 /* Top bar / app header */
-body.jx2-active .top-bar,
-body.jx2-active .app-header,
-body.jx2-active header.main-header {
-  background:    var(--panel) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
-  box-shadow:    var(--jx2-glow-lift);
-}
 
 /* Icon rail buttons (sidebar icons) — ghost treatment */
 body.jx2-active .icon-rail button,
-body.jx2-active .nav-icon,
 body.jx2-active .sidebar-icon-btn {
-  color:         var(--jx2-fg-muted);
   border-radius: var(--jx2-radius-md);
   transition:
     color      var(--jx2-dur-fast) var(--jx2-ease-out),
     background var(--jx2-dur-fast) var(--jx2-ease-out);
 }
+@layer app {
+  body.jx2-active .icon-rail button,
+body.jx2-active .sidebar-icon-btn {
+    color:         var(--jx2-fg-muted);
+  }
+}
 
 body.jx2-active .icon-rail button:hover,
-body.jx2-active .nav-icon:hover,
 body.jx2-active .sidebar-icon-btn:hover {
   color:      var(--fg);
-  background: color-mix(in srgb, var(--red, #c0392b) 10%, transparent);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 
 body.jx2-active .icon-rail button.active,
-body.jx2-active .nav-icon.active,
 body.jx2-active .sidebar-icon-btn.active {
-  color:      var(--red);
-  background: color-mix(in srgb, var(--red, #c0392b) 16%, transparent);
+  color:      var(--accent-text);
+  background: color-mix(in srgb, var(--red) 16%, transparent);
   box-shadow: var(--jx2-glow-focus);
 }
 
@@ -112,54 +126,29 @@ body.jx2-active .sidebar-icon-btn.active {
  * ════════════════════════════════════════════════════════════════════ */
 
 /* Chat panel background */
-body.jx2-active .chat-panel,
-body.jx2-active .messages-container,
-body.jx2-active .chat-view {
-  background: var(--bg) !important;
-}
 
 /* Chat bubbles — USER */
-body.jx2-active .user-message,
-body.jx2-active .message-user,
-body.jx2-active .bubble-user {
-  background:    var(--panel) !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-lg) var(--jx2-radius-lg) var(--jx2-radius-sm) var(--jx2-radius-lg) !important;
-  color:         var(--fg) !important;
+body.jx2-active .user-message {
+  background:    var(--panel);
+  border:        1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-lg) var(--jx2-radius-lg) var(--jx2-radius-sm) var(--jx2-radius-lg);
+  color:         var(--fg);
   font-family:   var(--jx2-font-body);
 }
 
 /* Chat bubbles — AI */
-body.jx2-active .ai-message,
-body.jx2-active .message-ai,
-body.jx2-active .bubble-ai,
-body.jx2-active .assistant-message {
-  background:    var(--bg) !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-left:   2px solid color-mix(in srgb, var(--red, #c0392b) 45%, transparent) !important;
-  border-radius: var(--jx2-radius-lg) var(--jx2-radius-lg) var(--jx2-radius-lg) var(--jx2-radius-sm) !important;
-  color:         var(--fg) !important;
-  font-family:   var(--jx2-font-body);
-}
 
 /* Input area */
-body.jx2-active .chat-input-area,
-body.jx2-active .prompt-area,
-body.jx2-active .input-container {
-  background:    var(--panel) !important;
-  border-top:    1px solid var(--jx2-border-hairline) !important;
-}
 
 /* Chat textarea */
 body.jx2-active .chat-input,
-body.jx2-active textarea.prompt-input,
 body.jx2-active #chat-input {
-  background:   var(--bg) !important;
-  border:       1px solid var(--jx2-border-hairline) !important;
-  border-bottom: 1px solid var(--jx2-border-default) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color:        var(--fg) !important;
-  font-family:  var(--jx2-font-body) !important;
+  background:   var(--bg);
+  border:       1px solid var(--jx2-border-hairline);
+  border-bottom: 1px solid var(--jx2-border-default);
+  border-radius: var(--jx2-radius-sm);
+  color:        var(--fg);
+  font-family:  var(--jx2-font-body);
   caret-color:  var(--red);
   transition:
     border-color var(--jx2-dur-fast) var(--jx2-ease-out),
@@ -167,21 +156,20 @@ body.jx2-active #chat-input {
 }
 
 body.jx2-active .chat-input:focus,
-body.jx2-active textarea.prompt-input:focus,
 body.jx2-active #chat-input:focus {
-  border-color: var(--red) !important;
-  box-shadow:   var(--jx2-glow-focus) !important;
-  outline:      none !important;
+  border-color: var(--red);
+  box-shadow:   var(--jx2-glow-focus);
+  outline:      none;
 }
 
 /* Send button */
 body.jx2-active .send-btn,
 body.jx2-active button[type="submit"].send,
 body.jx2-active #send-button {
-  background:   var(--red) !important;
-  border:       1px solid var(--red) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color:        #ffffff !important;
+  background:   var(--red);
+  border:       1px solid var(--red);
+  border-radius: var(--jx2-radius-sm);
+  color:        #ffffff;
   cursor:       pointer;
   transition:
     background var(--jx2-dur-fast) var(--jx2-ease-out),
@@ -191,54 +179,11 @@ body.jx2-active #send-button {
 body.jx2-active .send-btn:hover,
 body.jx2-active button[type="submit"].send:hover,
 body.jx2-active #send-button:hover {
-  background: color-mix(in srgb, var(--red, #c0392b) 75%, white) !important;
-  box-shadow: 0 0 16px color-mix(in srgb, var(--red, #c0392b) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--red) 75%, white);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--red) 45%, transparent);
 }
 
 /* Empty / welcome state — HUD frame treatment (MINIMAL per density rule) */
-.jx2-chat-empty {
-  display:         flex;
-  flex-direction:  column;
-  align-items:     center;
-  justify-content: center;
-  gap:             var(--jx2-space-6);
-  padding:         var(--jx2-space-16) var(--jx2-space-8);
-  text-align:      center;
-}
-
-.jx2-chat-empty__orb {
-  position:      relative;
-  width:         80px;
-  height:        80px;
-  border-radius: 50%;
-  background:    radial-gradient(
-    circle at 35% 35%,
-    color-mix(in srgb, var(--red, #c0392b) 70%, white) 0%,
-    var(--red, #c0392b) 40%,
-    color-mix(in srgb, var(--red, #c0392b) 60%, black) 100%
-  );
-  box-shadow:
-    var(--jx2-glow-ambient),
-    inset 0 0 20px rgba(0, 0, 0, 0.40);
-  animation: jx2-glow-breathe 4s ease-in-out infinite;
-}
-
-.jx2-chat-empty__title {
-  font-family:    var(--jx2-font-display);
-  font-size:      var(--jx2-text-h2);
-  font-weight:    var(--jx2-weight-h2);
-  letter-spacing: var(--jx2-tracking-hud);
-  color:          var(--fg);
-  text-shadow:    var(--jx2-glow-hud-label);
-}
-
-.jx2-chat-empty__sub {
-  font-family: var(--jx2-font-body);
-  font-size:   var(--jx2-text-body);
-  color:       var(--jx2-fg-secondary);
-  max-width:   320px;
-  line-height: 1.6;
-}
 
 /* ════════════════════════════════════════════════════════════════════
  *  SURFACE 3: WORKSPACE TAB
@@ -247,18 +192,15 @@ body.jx2-active #send-button:hover {
  * ════════════════════════════════════════════════════════════════════ */
 
 /* Workspace tab container */
-body.jx2-active .workspace-tab,
-body.jx2-active .tab-panel,
 body.jx2-active [data-tab-panel] {
-  background: var(--bg) !important;
+  background: var(--bg);
 }
 
 /* Workspace tab headers / tab bar */
 body.jx2-active .tab-bar,
-body.jx2-active .tabs-header,
 body.jx2-active [role="tablist"] {
-  background:    var(--panel) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background:    var(--panel);
+  border-bottom: 1px solid var(--jx2-border-hairline);
 }
 
 body.jx2-active [role="tab"],
@@ -285,65 +227,12 @@ body.jx2-active .tab-btn.active {
 }
 
 /* Workspace landing (empty) — full HUD treatment */
-.jx2-workspace-landing {
-  display:         flex;
-  flex-direction:  column;
-  align-items:     center;
-  justify-content: center;
-  min-height:      400px;
-  padding:         var(--jx2-space-12) var(--jx2-space-8);
-  position:        relative;
-  overflow:        hidden;
-}
 
 /* Ambient glow behind landing content */
-.jx2-workspace-landing::before {
-  content:       '';
-  position:      absolute;
-  top:           50%;
-  left:          50%;
-  transform:     translate(-50%, -50%);
-  width:         400px;
-  height:        400px;
-  background:    radial-gradient(
-    circle,
-    color-mix(in srgb, var(--red, #c0392b) 12%, transparent) 0%,
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index:        0;
-}
 
 /* Scanlines on landing surface (hero-only per density rule) */
-.jx2-workspace-landing::after {
-  content:  '';
-  position: absolute;
-  inset:    0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    color-mix(in srgb, var(--red, #c0392b) 1.8%, transparent) 2px,
-    color-mix(in srgb, var(--red, #c0392b) 1.8%, transparent) 3px
-  );
-  pointer-events: none;
-  z-index:        0;
-}
-
-.jx2-workspace-landing > * {
-  position: relative;
-  z-index:  1;
-}
 
 /* Workspace populated — calm (dense data: NO extra effects) */
-body.jx2-active .workspace-content,
-body.jx2-active .editor-area,
-body.jx2-active .code-area {
-  background:  var(--bg) !important;
-  border:      1px solid var(--jx2-border-hairline) !important;
-  color:       var(--fg) !important;
-  font-family: var(--jx2-font-mono) !important;
-}
 
 /* ── MODAL / DIALOG ───────────────────────────────────────────────────
  * Glass panel treatment. Scrim at 50% black (ui-ux-pro-max rule).
@@ -352,25 +241,27 @@ body.jx2-active .code-area {
  * overlay (the overlay is the full-screen scrim and overriding its layout
  * shifted popups right on click — see v343 fix). The .modal-content target
  * is the actual visible popup that the user sees and drags. */
-body.jx2-active .modal-content {
-  background:              color-mix(in srgb, var(--panel) 92%, transparent) !important;
-  backdrop-filter:         blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border:                  1px solid var(--jx2-border-default) !important;
-  border-top:              1px solid var(--jx2-border-glow) !important;
-  box-shadow:              var(--jx2-glow-lift), var(--jx2-glow-ambient) !important;
+@layer app {
+  body.jx2-active .modal-content {
+    background:              color-mix(in srgb, var(--panel) 92%, transparent) !important;
+    backdrop-filter:         blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border:                  1px solid var(--jx2-border-default) !important;
+    border-top:              1px solid var(--jx2-border-glow) !important;
+    box-shadow:              var(--jx2-glow-lift), var(--jx2-glow-ambient) !important;
+  }
 }
 
 /* Modal scrim */
-body.jx2-active .modal-overlay,
-body.jx2-active .dialog-backdrop {
-  background: rgba(9, 9, 10, 0.65) !important;
-}
 
 /* ── SCROLLBAR STYLING ────────────────────────────────────────────────*/
 body.jx2-active ::-webkit-scrollbar {
   width:  6px;
-  height: 6px;
+}
+@layer app {
+  body.jx2-active ::-webkit-scrollbar {
+    height: 6px;
+  }
 }
 
 body.jx2-active ::-webkit-scrollbar-track {
@@ -388,8 +279,12 @@ body.jx2-active ::-webkit-scrollbar-thumb:hover {
 
 /* ── SELECTION COLOR ──────────────────────────────────────────────────*/
 body.jx2-active ::selection {
-  background: color-mix(in srgb, var(--red, #c0392b) 35%, transparent);
   color:      var(--fg);
+}
+@layer app {
+  body.jx2-active ::selection {
+    background: color-mix(in srgb, var(--red) 35%, transparent);
+  }
 }
 
 /* ── ORBIT GLOW — reusable conic-gradient border ring ────────────────
@@ -434,8 +329,13 @@ body.jx2-active ::selection {
 /* ── CODE BLOCKS (dense data — no effects, just tiers) ───────────────*/
 body.jx2-active pre,
 body.jx2-active code {
-  background:  var(--bg) !important;
-  border:      1px solid var(--jx2-border-hairline) !important;
+  border:      1px solid var(--jx2-border-hairline);
   font-family: var(--jx2-font-mono) !important;
-  font-size:   var(--jx2-text-mono) !important;
+}
+@layer app {
+  body.jx2-active pre,
+  body.jx2-active code {
+    background:  var(--bg) !important;
+    font-size:   var(--jx2-text-mono) !important;
+  }
 }

@@ -6,21 +6,46 @@
    ============================================================ */
 
 @font-face {
-  font-family: 'Orbitron';
-  src: url('vendor/fonts/Orbitron.woff2') format('woff2');
-  font-weight: 400 700;
-  font-display: swap;
+  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 100 700; font-display: swap;
+  src: url('vendor/fonts/IBMPlexSans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
+
 @font-face {
-  font-family: 'JetBrains Mono';
+  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 100 700; font-display: swap;
+  src: url('vendor/fonts/IBMPlexSans.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans'; font-style: italic; font-weight: 100 700; font-display: swap;
+  src: url('vendor/fonts/IBMPlexSans-Italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap;
+  src: url('vendor/fonts/JetBrainsMono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap;
   src: url('vendor/fonts/JetBrainsMono.woff2') format('woff2');
-  font-weight: 400 600;
-  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Orbitron'; font-style: normal; font-weight: 400 900; font-display: swap;
+  src: url('vendor/fonts/Orbitron.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
 :root {
   /* ── Crimson spine (brand anchor — never themed away) ── */
-  --red:            #c0392b;
+  --red:            #c0392b;   /* fills, borders, rules */
+  --accent-text:    #ec685b;   /* crimson words and icons: readable on every surface */
+  --on-accent:      #ffffff;   /* words on a crimson fill */
   --crimson-400:    #e04535;   /* hover on core */
   --crimson-300:    #f06b5a;   /* focus rings, highlight */
   --crimson-200:    #ff9080;   /* glow tips */
@@ -28,20 +53,20 @@
   --crimson-glow:   color-mix(in srgb, var(--red) 40%, transparent);
 
   /* ── OLED surface tiers ── */
-  --void:           #060708;   /* deepest bg */
-  --void-mid:       #0d0f12;
-  --surface-base:   #0d0d0f;   /* panels, cards */
-  --surface-raised: #111115;   /* sidebar, active */
-  --surface-modal:  #16161c;   /* modals, popovers */
+  --void:           #070708;   /* deepest bg */
+  --void-mid:       #0e0e11;
+  --surface-base:   #0b0b0d;   /* panels, cards */
+  --surface-raised: #121215;   /* sidebar, active */
+  --surface-modal:  #1a1a1d;   /* modals, popovers */
 
   /* ── Foreground ── */
-  --fg:             #c5c9d0;
-  --fg-primary:     #e8e8ec;
-  --fg-secondary:   #9a9aaa;
-  --fg-muted:       #5a5a6a;
+  --fg:             #e4e4e9;
+  --fg-primary:     #f2f2f5;
+  --fg-secondary:   #acacb0;
+  --fg-muted:       #8f8f94;
 
   /* ── Borders (crimson-tinted, like the shell) ── */
-  --border:          color-mix(in srgb, var(--red) 12%, transparent);  /* hairline */
+  --border:          color-mix(in srgb, var(--red) 20%, transparent);  /* hairline */
   --border-default:  color-mix(in srgb, var(--red) 28%, transparent);
   --border-glow:     color-mix(in srgb, var(--red) 55%, transparent);
 
@@ -52,17 +77,17 @@
   --alert:   #ef4444;
 
   /* Severity (findings) */
-  --sev-critical: #e74c3c;
+  --sev-critical: #ff6b5b;
   --sev-high:     #e67e22;
   --sev-medium:   #f1c40f;
   --sev-low:      #2ecc71;
-  --sev-info:     #3498db;
+  --sev-info:     #5dade2;
 
   /* ── Type ── */
-  --font-display: 'Orbitron', monospace;
-  --font-mono:    'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
-  --font-body:    'JetBrains Mono', 'Fira Code', monospace;
-  --tracking-hud:   0.15em;
+  --font-display: 'Orbitron', sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+  --font-body:    'IBM Plex Sans', system-ui, sans-serif;
+  --tracking-hud:   0.12em;
   --tracking-label: 0.08em;
 
   /* ── Sharp HUD radii ── */
@@ -83,8 +108,9 @@ html, body {
   height: 100%;
   background: var(--void);
   color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -96,9 +122,9 @@ html, body {
 /* ── HUD section header — "// LABEL" in crimson, the shell's signature ── */
 .hud-label {
   font-family: var(--font-mono);
-  font-size: 8.5px; font-weight: 600;
-  letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--red);
+  font-size: 11px; font-weight: 600;
+  letter-spacing: var(--tracking-hud); text-transform: uppercase;
+  color: var(--accent-text);
   text-shadow: var(--glow-hud-label);
 }
 .hud-label::before { content: '// '; font-weight: 400; font-size: 0.9em; }
@@ -106,37 +132,36 @@ html, body {
 /* ── Buttons — tactical outline, crimson on hover ── */
 button {
   font-family: var(--font-mono);
-  font-size: 10px; letter-spacing: var(--tracking-label); text-transform: uppercase;
-  color: var(--fg);
+  font-size: 11px; letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--fg-secondary);
   background: transparent;
   border: 1px solid var(--border-default);
   border-radius: var(--r-sm);
   padding: 5px 11px;
   cursor: pointer;
-  opacity: 0.75;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s, background 0.15s;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
   -webkit-appearance: none; appearance: none;
 }
-button:hover { opacity: 1; border-color: var(--red); color: var(--red); }
-button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; opacity: 1; }
-button.primary {
-  background: color-mix(in srgb, var(--red) 12%, transparent);
-  border-color: var(--red);
-  color: var(--crimson-hot);
-  opacity: 1;
-  box-shadow: inset 0 0 14px color-mix(in srgb, var(--red) 10%, transparent);
+button:hover { border-color: var(--red); color: var(--fg-primary); }
+:where(button, input, textarea, select, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-text); outline-offset: 2px;
 }
-button.primary:hover { background: color-mix(in srgb, var(--red) 22%, transparent); color: #fff; }
+button.primary {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+button.primary:hover { background: color-mix(in srgb, var(--red) 88%, white); color: var(--on-accent); }
 
 input, textarea, select {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-body);
+  font-size: 13px;
   color: var(--fg-primary);
   background: rgba(0,0,0,0.3);
   border: 1px solid var(--border-default);
   border-radius: var(--r-sm);
-  padding: 6px 9px;
-  outline: none;
+  padding: 7px 10px;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--red); }
 
@@ -146,7 +171,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--red); }
   padding: 1px 7px;
   border-radius: var(--r-sm);
   font-family: var(--font-mono);
-  font-size: 8px; font-weight: 700;
+  font-size: 10px; font-weight: 700;
   letter-spacing: 0.1em; text-transform: uppercase;
 }
 .badge.critical { background: color-mix(in srgb, var(--sev-critical) 20%, transparent); color: var(--sev-critical); }

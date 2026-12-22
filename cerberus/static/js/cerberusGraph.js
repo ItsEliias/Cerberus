@@ -663,7 +663,7 @@ function _applyNodePositions() {
     const lifted = _screenLift(p.x, p.y, lift);
     const clickable = isMain || p.z > -0.12;
     const depthScale = 0.82 + (p.z + 1) * 0.12;
-    const alpha = Math.min(1, 0.5 + (p.z + 1) * 0.32);
+    const alpha = Math.min(1, 0.72 + (p.z + 1) * 0.2);
 
     n.el.style.left = `${lifted.x}px`;
     n.el.style.top = `${lifted.y}px`;

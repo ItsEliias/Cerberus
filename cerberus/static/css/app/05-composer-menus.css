@@ -1,0 +1,549 @@
+@layer app {
+/* Message count badge in the chat-meta header (next to the title).
+       Auto-hides when empty so a brand-new chat doesn't show "0 msgs". */
+.chat-meta-count {
+      font-size: inherit;
+      font-weight: 400;
+      color: var(--fg-muted);
+      white-space: nowrap;
+      user-select: none;
+      margin-left: 6px;
+    }
+    .chat-meta-count:empty { display: none; }
+    /* Session cost indicator (next to chevron in header) */
+    .session-cost-display {
+      font-weight: 400;
+      user-select: none;
+      margin-right: 2px;
+    }
+    /* Model picker — input bar drop-up */
+    .model-picker-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .model-picker-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 21px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 500;
+      font-family: inherit;
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      /* 65% mix lifts the model label above the WCAG AA 4.5:1 threshold
+         against the dark chat-bar (40% only reached ~2.9:1). */
+      color: var(--fg-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .model-picker-btn:hover {
+      border-color: var(--border);
+      background: color-mix(in srgb, var(--fg) 8%, transparent);
+      color: var(--fg);
+    }
+    .model-picker-btn #model-picker-label {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .model-picker-btn svg {
+      flex-shrink: 0;
+      opacity: 0.5;
+    }
+    .model-picker-logo {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: -2px;
+    }
+    .model-picker-logo svg {
+      width: 12px;
+      height: 12px;
+      opacity: 0.7;
+    }
+    .model-picker-menu {
+      position: absolute;
+      bottom: calc(100% + 16px);
+      right: 0;
+      z-index: 250;
+      min-width: 420px;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+      padding: 6px;
+      animation: picker-roll-up 0.2s ease-out;
+      transform-origin: bottom right;
+    }
+    .model-picker-menu.closing {
+      animation: picker-roll-down 0.15s ease-in forwards;
+    }
+    .model-picker-menu.hidden { display: none; }
+    .model-picker-search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 30px;
+      gap: 4px;
+      align-items: center;
+      margin-bottom: 4px;
+      transition: grid-template-columns 0.18s ease, gap 0.18s ease;
+    }
+    .model-picker-menu.no-models .model-picker-search-row {
+      margin-bottom: 0;
+    }
+    .model-picker-search-row.searching {
+      grid-template-columns: minmax(0, 1fr) 0px;
+      gap: 0;
+    }
+    .model-picker-search-row.searching .model-picker-action-btn {
+      opacity: 0;
+      transform: translateX(10px) scale(0.88);
+      pointer-events: none;
+    }
+    .model-picker-menu input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      font-size: 0.82em;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: inherit;
+      outline: none;
+      min-width: 0;
+      transition: border-color 0.15s, padding 0.18s ease, background 0.18s ease;
+    }
+    .model-picker-menu input[type="text"]:focus {
+      border-color: var(--red);
+    }
+    .model-picker-menu input[type="text"]::placeholder {
+      color: var(--fg-muted);
+    }
+    .model-picker-action-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--fg) 4%, transparent);
+      color: var(--fg-secondary);
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      transform: translateX(0) scale(1);
+      transition: opacity 0.16s ease, transform 0.18s ease, border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .model-picker-action-btn:hover,
+    .model-picker-action-btn:focus-visible {
+      border-color: var(--red);
+      color: var(--fg);
+      background: color-mix(in srgb, var(--red) 10%, var(--panel));
+      outline: none;
+    }
+    .model-picker-action-btn.primary {
+      color: var(--accent-text);
+      background: color-mix(in srgb, var(--red) 8%, transparent);
+    }
+    .model-picker-action-btn svg {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.28s ease;
+    }
+    .model-picker-action-btn:hover svg,
+    .model-picker-action-btn:focus-visible svg {
+      transform: rotate(90deg);
+    }
+    .model-picker-list {
+      max-height: min(280px, 50dvh);
+      overflow-y: auto;
+    }
+    .model-picker-list.is-empty {
+      max-height: 0;
+      overflow: hidden;
+    }
+    .model-picker-list .model-switch-item {
+      display: flex;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.82em;
+      color: var(--fg);
+      gap: 6px;
+    }
+    .model-picker-list .model-switch-item:hover {
+      background: color-mix(in srgb, var(--red) 8%, transparent);
+    }
+    .model-picker-list .model-switch-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 8px;
+      color: var(--fg-muted);
+      font-size: 0.82em;
+    }
+    .model-picker-list .mp-section-label {
+      font-size: 0.72em;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.75;
+      padding: 6px 8px 2px;
+    }
+    .model-picker-list .mp-section-label:first-child {
+      padding-top: 2px;
+    }
+    /* Model name takes the slack so the endpoint label + favorite dot sit on the right. */
+    .model-picker-list .model-switch-item .mp-model-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .model-picker-list .model-switch-item .model-switch-ep {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.9em;
+      opacity: 0.75;
+    }
+    /* Keyboard navigation highlight (Arrow keys in the search box). */
+    .model-picker-list .model-switch-item.kb-active {
+      background: color-mix(in srgb, var(--red) 14%, transparent);
+    }
+    /* Inline favorite dot — always visible (works on touch), active when on. */
+    .model-picker-list .mp-fav-dot {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 24px;
+      margin: -5px -8px -5px 8px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1;
+      transition: color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .model-picker-list .mp-fav-dot:hover {
+      color: var(--fg-secondary);
+    }
+    .model-picker-list .mp-fav-dot:focus-visible {
+      outline: none;
+      color: var(--fg-secondary);
+    }
+    .model-picker-list .mp-fav-dot.active {
+      color: var(--accent-text);
+      opacity: 1;
+    }
+    .model-picker-list .mp-fav-dot.active:hover {
+      color: var(--accent-text);
+      opacity: 0.72;
+    }
+    .model-picker-list .mp-fav-dot.pulse {
+      animation: mpFavPulse 0.32s ease-out;
+    }
+    @keyframes mpFavPulse {
+      0% { text-shadow: 0 0 0 color-mix(in srgb, var(--accent, var(--red)) 0%, transparent); }
+      45% { text-shadow: 0 0 10px color-mix(in srgb, var(--accent, var(--red)) 60%, transparent); }
+      100% { text-shadow: 0 0 0 color-mix(in srgb, var(--accent, var(--red)) 0%, transparent); }
+    }
+    /* First-run hint when a large catalog has no Recent/Favorites yet. */
+    /* Provider group headers */
+    .model-picker-list .mp-provider-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+      font-size: 0.78em;
+      font-weight: 500;
+      color: var(--fg);
+      border-radius: 4px;
+      user-select: none;
+    }
+    .model-picker-list .mp-provider-header:hover {
+      background: color-mix(in srgb, var(--fg) 6%, transparent);
+    }
+    .model-picker-list .mp-provider-chevron {
+      display: inline-flex;
+      opacity: 0.4;
+      transition: transform 0.2s, opacity 0.15s;
+      flex-shrink: 0;
+    }
+    .model-picker-list .mp-provider-header:hover .mp-provider-chevron {
+      opacity: 0.7;
+    }
+    .model-picker-list .mp-provider-chevron.collapsed {
+      transform: rotate(-90deg);
+    }
+    .model-picker-list .mp-provider-name { flex: 1; }
+    .model-picker-list .mp-provider-count { font-size: 0.85em; opacity: 0.75;  }
+    /* Domino expand (15% faster than sidebar) */
+    .mp-provider-group.mp-just-expanded .model-switch-item {
+      animation: mp-domino-in 0.31s cubic-bezier(0.22, 1.61, 0.36, 1) backwards;
+    }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(1)  { animation-delay: 0.035s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(2)  { animation-delay: 0.07s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(3)  { animation-delay: 0.105s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(4)  { animation-delay: 0.14s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(5)  { animation-delay: 0.175s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(6)  { animation-delay: 0.21s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(7)  { animation-delay: 0.245s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(8)  { animation-delay: 0.28s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(9)  { animation-delay: 0.315s; }
+    .mp-provider-group.mp-just-expanded .model-switch-item:nth-child(10) { animation-delay: 0.35s; }
+    @keyframes mp-domino-in {
+      0%   { opacity: 0; transform: translateY(6px) scale(0.94); }
+      60%  { opacity: 1; }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* Comfortable touch targets on phones / narrow screens. */
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      .model-picker-list .model-switch-item {
+        padding-top: 8px;
+        padding-bottom: 8px;
+      }
+      .model-picker-list .mp-fav-dot {
+        width: 30px;
+        height: 30px;
+        margin: -7px -8px -7px 8px;
+      }
+    }
+    /* Overflow "+" menu */
+    .overflow-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .plus-active-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 6px;
+      height: 6px;
+      background: var(--fg);
+      border-radius: 50%;
+      display: none;
+    }
+    .overflow-plus-btn.has-active .plus-active-dot {
+      display: block;
+    }
+    .overflow-menu {
+      position: fixed;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      min-width: 170px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      z-index: 1000;
+      /* Container spring-in: the rounded panel scales/grows out of the
+         chevron's position before the menu items domino in on top. */
+      transform-origin: bottom left;
+      animation: overflow-menu-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes overflow-menu-pop {
+      0%   { transform: scale(0.6) translateY(8px); opacity: 0; }
+      100% { transform: scale(1)   translateY(0);   opacity: 1; }
+    }
+    .overflow-menu.hidden {
+      display: none;
+    }
+    /* Closing state: JS adds `.closing` to play the fold-in animation,
+       waits for it to finish, then flips to `.hidden`. Container
+       scales/translates back into the chevron while items peel off from
+       the top down so the menu collapses into its anchor. */
+    .overflow-menu.closing {
+      animation: overflow-menu-pop-out 0.22s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+      animation-delay: 0.16s;
+    }
+    @keyframes overflow-menu-pop-out {
+      0%   { transform: scale(1)   translateY(0);   opacity: 1; }
+      100% { transform: scale(0.6) translateY(8px); opacity: 0; }
+    }
+    .overflow-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 12px;
+      background: none;
+      border: none;
+      color: var(--fg);
+      opacity: 0.75;
+      cursor: pointer;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      /* Domino-style cascade: each item slides up + fades in with a tiny
+         delay after the previous one (set via nth-last-child below so the
+         BOTTOM item appears first and the cascade rolls upward — visually
+         feels like the menu is "stacking up" from the chevron). The
+         container itself springs in via .overflow-menu's keyframe. */
+      animation: overflow-item-in 0.32s cubic-bezier(0.22, 1.61, 0.36, 1) backwards;
+    }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(1)  { animation-delay: 0.06s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(2)  { animation-delay: 0.10s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(3)  { animation-delay: 0.14s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(4)  { animation-delay: 0.18s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(5)  { animation-delay: 0.22s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(6)  { animation-delay: 0.26s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(7)  { animation-delay: 0.30s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(8)  { animation-delay: 0.34s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(9)  { animation-delay: 0.38s; }
+    .overflow-menu:not(.hidden):not(.closing) .overflow-menu-item:nth-last-child(10) { animation-delay: 0.42s; }
+    @keyframes overflow-item-in {
+      0%   { opacity: 0; transform: translateY(10px) translateX(-6px) scale(0.9); }
+      60%  { opacity: 1; }
+      100% { opacity: 1; transform: translateY(0)    translateX(0)    scale(1); }
+    }
+    /* Fold-in: items peel off top-down (mirror of the open's bottom-up
+       cascade) so the menu visibly empties before the container scales
+       back into the chevron. */
+    .overflow-menu.closing .overflow-menu-item {
+      animation: overflow-item-out 0.20s ease-in forwards;
+    }
+    .overflow-menu.closing .overflow-menu-item:nth-child(1)  { animation-delay: 0.00s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(2)  { animation-delay: 0.02s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(3)  { animation-delay: 0.04s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(4)  { animation-delay: 0.06s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(5)  { animation-delay: 0.08s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(6)  { animation-delay: 0.10s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(7)  { animation-delay: 0.12s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(8)  { animation-delay: 0.14s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(9)  { animation-delay: 0.16s; }
+    .overflow-menu.closing .overflow-menu-item:nth-child(10) { animation-delay: 0.18s; }
+    @keyframes overflow-item-out {
+      0%   { opacity: 1; transform: translateY(0)   translateX(0)    scale(1); }
+      100% { opacity: 0; transform: translateY(6px) translateX(-3px) scale(0.92); }
+    }
+    .overflow-menu-item:hover {
+      background: color-mix(in srgb, var(--red) 10%, transparent);
+    }
+    #overflow-attach-btn {
+      position: relative;
+      font-weight: 600;
+    }
+    #overflow-attach-btn svg {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .overflow-menu-item.active {
+      opacity: 1;
+      color: var(--fg);
+    }
+    .overflow-active-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--fg);
+      border-radius: 50%;
+      margin-left: auto;
+      display: none;
+      flex-shrink: 0;
+    }
+    .overflow-menu-item.active .overflow-active-dot {
+      display: block;
+    }
+    .attach-strip { 
+      margin: 6px 0 0; 
+      min-height: 32px;
+    }
+    .attachment-placeholder {
+      display: flex;
+      align-items: center;
+      color: var(--fg);
+      opacity: 0.7;
+      font-style: italic;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--fg) 6%, transparent);
+    }
+    .attach-btn { width:32px; display:grid; place-items:center; }
+    .hidden { display:none; }
+    .toggle { position:relative; display:inline-block; width:30px; height:16px; vertical-align:middle; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .toggle .slider {
+      position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0;
+      background:color-mix(in srgb, var(--fg) 15%, transparent); transition:background .08s; border-radius:8px;
+    }
+    .toggle .slider:before {
+      position:absolute; content:""; height:12px; width:12px; left:2px; top:2px;
+      background:var(--panel); border-radius:50%; transform:translateX(0); transition:transform .08s;
+      box-shadow:0 1px 2px rgba(0,0,0,0.25);
+    }
+    .toggle input:checked + .slider { background:var(--red); }
+    .toggle input:checked + .slider:before { transform:translateX(14px); }
+    .copy-btn {
+      position:absolute; top:6px; right:6px;
+      background:var(--bg); color:var(--fg);
+      border:1px solid var(--border); border-radius:6px;
+      font-size:12px; height:24px; padding:0 8px; cursor:pointer;
+      opacity:0; transition:.15s;
+    }
+    .msg:hover .copy-btn { opacity:1; }
+    .role-timestamp {
+      font-size:0.7rem; color:var(--color-muted-alt); font-weight:normal; margin-left:6px;
+    }
+    .msg-footer {
+      display:flex; align-items:center; gap:6px;
+      flex-wrap: wrap;
+      margin-top:6px;
+      color:var(--color-muted-alt); font-size:0.75rem;
+      position: relative;
+    }
+    .msg-footer .timestamp {
+      font-size:0.75rem; color:var(--color-muted-alt);
+      margin:0; opacity:1;
+    }
+    .msg-footer .response-metrics {
+      font-size:0.75rem; color:var(--color-muted-alt);
+      transition: color .15s;
+    }
+    .msg-footer .response-metrics:hover { color:var(--fg); }
+    /* Context usage ring — right side of footer */
+    .ctx-ring {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: auto;
+      line-height: 0;
+      opacity: 0.6;
+      cursor: default;
+      transition: opacity 0.15s;
+      --ctx-stroke: var(--color-muted, #888);
+    }
+    .ctx-ring .ctx-ring-pct {
+      color: var(--color-muted, #888);
+      transition: color 0.1s ease;
+    }
+    .ctx-ring svg circle {
+      transition: stroke 0.1s ease;
+    }
+    .ctx-ring:hover {
+      opacity: 1;
+      --ctx-stroke: var(--ctx-color);
+    }
+    .ctx-ring:hover .ctx-ring-pct {
+      color: var(--ctx-color);
+    }
+    .ctx-ring-pct {
+      font-size: 0.7rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+}
