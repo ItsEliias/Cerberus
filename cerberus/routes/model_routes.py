@@ -19,6 +19,7 @@ from fastapi.responses import StreamingResponse
 from core.database import SessionLocal, ModelEndpoint, Session as DbSession
 from core.middleware import require_admin
 from src.llm_core import _detect_provider, _host_match, ANTHROPIC_MODELS
+from src import model_settings
 from src.tls_overrides import llm_verify
 from src.secret_storage import SecretStorageError, get_app_key_bytes
 from src.settings import load_settings as _load_settings, save_settings as _save_settings
@@ -1964,6 +1965,54 @@ def setup_model_routes(model_discovery):
         finally:
             db.close()
 
+    @router.get("/model-endpoints/{ep_id}/model-settings")
+    def get_model_settings(ep_id: str, request: Request):
+        """Per-model settings for an endpoint, and which levels its provider takes."""
+        require_admin(request)
+        db = SessionLocal()
+        try:
+            ep = db.query(ModelEndpoint).filter(ModelEndpoint.id == ep_id).first()
+            if not ep:
+                raise HTTPException(404, "Endpoint not found")
+            return {
+                "effort_levels": list(model_settings.effort_levels(ep.base_url)),
+                "models": model_settings.parse(ep.model_settings),
+            }
+        finally:
+            db.close()
+
+    @router.put("/model-endpoints/{ep_id}/model-settings")
+    async def put_model_settings(ep_id: str, request: Request):
+        """Replace one model's settings: {"model": id, "settings": {...}}.
+
+        An empty settings object puts that model back to automatic.
+        """
+        require_admin(request)
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(400, "Body must be JSON")
+        model = body.get("model") if isinstance(body, dict) else None
+        if not isinstance(model, str) or not model.strip():
+            raise HTTPException(400, "model is required")
+        db = SessionLocal()
+        try:
+            ep = db.query(ModelEndpoint).filter(ModelEndpoint.id == ep_id).first()
+            if not ep:
+                raise HTTPException(404, "Endpoint not found")
+            try:
+                clean = model_settings.validate(body.get("settings"), ep.base_url)
+            except model_settings.ModelSettingsError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            stored = model_settings.parse(ep.model_settings)
+            stored[model.strip()] = clean
+            ep.model_settings = model_settings.dump(stored)
+            db.commit()
+            model_settings.invalidate()
+            return {"model": model.strip(), "settings": clean}
+        finally:
+            db.close()
+
     @router.get("/default-chat")
     def get_default_chat(request: Request):
         # SECURITY: resolve the default endpoint + model from the CALLER's
@@ -2132,6 +2181,7 @@ def setup_model_routes(model_discovery):
                 ep.is_enabled = not ep.is_enabled
             db.commit()
             _invalidate_models_cache()
+            model_settings.invalidate()
             _local_probe_cache["data"] = None
             return {
                 "id": ep.id,
