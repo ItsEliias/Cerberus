@@ -76,10 +76,10 @@ body.jx2-active .settings-sidebar-divider {
 /* Section label (e.g. "Admin") */
 body.jx2-active .settings-sidebar-label {
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
-  letter-spacing: 0.20em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   opacity: 1;
   padding: 4px 10px 2px;
 }
@@ -135,10 +135,10 @@ body.jx2-active .admin-slider::before {
 
 body.jx2-active .shortcut-category {
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
-  letter-spacing: 0.18em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   border-bottom: 1px solid var(--jx2-border-hairline);
   padding-bottom: 4px;
   margin-bottom: 4px;
@@ -162,14 +162,10 @@ body.jx2-active .shortcut-key {
   border-radius: var(--jx2-radius-sm);
   color: var(--jx2-fg-primary);
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 /* ── Feature visibility toggles (tools tab) ──────────────────────── */
-
-body.jx2-active .vis-toggle-row {
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
-}
 
 body.jx2-active .vis-label {
   font-family: var(--jx2-font-mono);
@@ -178,17 +174,6 @@ body.jx2-active .vis-label {
 }
 
 /* ── Admin-only visibility badge ─────────────────────────────────── */
-
-body.jx2-active .admin-only-badge {
-  background: rgba(192, 57, 43, 0.12) !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-pill) !important;
-  color: var(--jx2-crimson-300) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 7px !important;
-  letter-spacing: 0.14em !important;
-  text-transform: uppercase !important;
-}
 
 /* ── Reduced-motion ──────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

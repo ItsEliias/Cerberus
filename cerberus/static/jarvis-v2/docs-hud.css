@@ -22,11 +22,11 @@ body.jx2-active #email-lib-modal .modal-header {
 
 body.jx2-active #doclib-modal .modal-header h4 {
   font-family: var(--jx2-font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   text-shadow: var(--jx2-hud-prefix-glow);
 }
 
@@ -48,7 +48,7 @@ body.jx2-active #doclib-modal .lib-tabs {
 
 body.jx2-active #doclib-modal .lib-tab {
   font-family: var(--jx2-font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--jx2-hud-chip-text);
@@ -57,7 +57,7 @@ body.jx2-active #doclib-modal .lib-tab {
 }
 
 body.jx2-active #doclib-modal .lib-tab:hover {
-  color: var(--fg, #c5c9d0);
+  color: var(--fg);
 }
 
 body.jx2-active #doclib-modal .lib-tab.active {
@@ -68,12 +68,12 @@ body.jx2-active #doclib-modal .lib-tab.active {
 /* ── Doclib toolbar area ──────────────────────────────────────────────── */
 body.jx2-active #doclib-modal .doclib-search {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.04em;
-  background: color-mix(in srgb, var(--fg, #c5c9d0) 3%, transparent);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
   border: 1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
-  color: var(--fg, #c5c9d0);
+  color: var(--fg);
 }
 
 body.jx2-active #doclib-modal .doclib-search:focus {
@@ -83,18 +83,18 @@ body.jx2-active #doclib-modal .doclib-search:focus {
 
 body.jx2-active #doclib-modal .doclib-sort {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
-  background: color-mix(in srgb, var(--fg, #c5c9d0) 3%, transparent);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
   border: 1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
-  color: color-mix(in srgb, var(--fg, #c5c9d0) 65%, transparent);
+  color: var(--fg-secondary);
 }
 
 /* ── Filter chips ────────────────────────────────────────────────────── */
 body.jx2-active #doclib-modal .doclib-chip {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border: 1px solid var(--jx2-hud-chip-border);
@@ -107,7 +107,7 @@ body.jx2-active #doclib-modal .doclib-chip {
 
 body.jx2-active #doclib-modal .doclib-chip:hover {
   border-color: var(--jx2-hud-hover-border);
-  color: var(--fg, #c5c9d0);
+  color: var(--fg);
 }
 
 body.jx2-active #doclib-modal .doclib-chip.active {
@@ -154,33 +154,20 @@ body.jx2-active .doclib-card-title {
 }
 
 /* Card meta: mono 9px */
-body.jx2-active .doclib-card-session,
-body.jx2-active .doclib-card-time {
+body.jx2-active .doclib-card-session {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.02em;
 }
 
 /* Version badge: keep accent bg/color but HUD shape */
-body.jx2-active .doclib-card-ver {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 8px !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  letter-spacing: 0.06em !important;
-}
 
 /* Language badge: keep accent color, HUD shape */
-body.jx2-active .doclib-card-lang {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 8px !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  letter-spacing: 0.06em !important;
-}
 
 /* ── Toolbar action buttons ──────────────────────────────────────────── */
 body.jx2-active #doclib-modal .doclib-toolbar-btn {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   border-radius: var(--jx2-radius-sm);
@@ -196,7 +183,7 @@ body.jx2-active #doclib-modal .doclib-toolbar-btn:hover {
 body.jx2-active #doclib-modal .doclib-load-more button,
 body.jx2-active #doclib-modal .doclib-inline-load-more button {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border-radius: var(--jx2-radius-sm);
@@ -212,7 +199,7 @@ body.jx2-active #doclib-modal .doclib-inline-load-more button:hover {
 /* ── Expanded card actions ───────────────────────────────────────────── */
 body.jx2-active .doclib-card-expanded-actions .doclib-card-action-btn {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   border-radius: var(--jx2-radius-sm);
   transition: border-color 150ms, color 150ms, background 150ms;

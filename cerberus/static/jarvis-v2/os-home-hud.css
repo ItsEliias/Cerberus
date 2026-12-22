@@ -45,7 +45,7 @@ body.jx2-active.cerberus-os .cerberus-node-hud {
 
 body.jx2-active.cerberus-os .cerberus-node-hud-title {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.14em;
   color: var(--jx2-fg-primary);
 }
@@ -94,7 +94,7 @@ body.jx2-active.cerberus-os .cerberus-brain-tab {
   color: var(--jx2-fg-muted);
   border-color: var(--jx2-border-hairline);
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 
@@ -197,7 +197,7 @@ body.jx2-active.cerberus-os .cerberus-offices-prompt-title {
 body.jx2-active.cerberus-os .cerberus-offices-prompt-label {
   color: var(--jx2-fg-secondary);
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 

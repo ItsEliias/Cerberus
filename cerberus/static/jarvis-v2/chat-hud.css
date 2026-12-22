@@ -45,7 +45,7 @@ body.jx2-active .chat-meta-count {
 /* Session cost — HUD chip when visible */
 body.jx2-active .session-cost-display {
   font-family:    var(--jx2-font-mono);
-  font-size:      8px;
+  font-size:      10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color:          var(--jx2-hud-chip-text);
@@ -59,7 +59,7 @@ body.jx2-active .session-cost-display {
 /* Export button — ghost HUD style */
 body.jx2-active .export-dl-btn {
   font-family:   var(--jx2-font-mono);
-  font-size:     9px;
+  font-size:     10px;
   padding:       3px 7px;
   border:        1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
@@ -100,7 +100,7 @@ body.jx2-active #jx2-chat-context-strip {
 
 .jx2-ctx-label {
   font-family:    var(--jx2-font-mono);
-  font-size:      8px;
+  font-size:      10px;
   color:          var(--jx2-fg-muted);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -124,8 +124,8 @@ body.jx2-active #jx2-chat-context-strip {
 
 /* USER messages — subtle crimson tint background */
 body.jx2-active .msg-user {
-  background:    color-mix(in srgb, var(--red, #c0392b) 10%, var(--jx2-surface-raised));
-  border:        1px solid color-mix(in srgb, var(--red, #c0392b) 25%, transparent);
+  background:    color-mix(in srgb, var(--red) 10%, var(--jx2-surface-raised));
+  border:        1px solid color-mix(in srgb, var(--red) 25%, transparent);
   border-radius: 3px 3px 0 3px;
 }
 
@@ -140,7 +140,7 @@ body.jx2-active .msg-ai {
 /* Message body — 14px system-ui, calm and readable */
 body.jx2-active .msg .body {
   font-size:   14px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   line-height: 1.6;
   color:       var(--jx2-fg-primary);
 }
@@ -219,7 +219,7 @@ body.jx2-active .chat-input-bar {
 /* Focus-within: brand-red border + soft glow */
 body.jx2-active .chat-input-bar:focus-within {
   border-color: var(--jx2-crimson-500);
-  box-shadow:   0 0 0 1px color-mix(in srgb, var(--red, #c0392b) 18%, transparent);
+  box-shadow:   0 0 0 1px color-mix(in srgb, var(--red) 18%, transparent);
 }
 
 /* Textarea — caret in crimson */
@@ -240,21 +240,17 @@ body.jx2-active .chat-input-bottom .input-icon-btn {
 body.jx2-active .chat-input-bottom .input-icon-btn:hover {
   border-color: var(--jx2-crimson-600);
   color:        var(--jx2-fg-secondary);
-  background:   color-mix(in srgb, var(--red, #c0392b) 8%, transparent);
+  background:   color-mix(in srgb, var(--red) 8%, transparent);
 }
 
 body.jx2-active .chat-input-bottom .input-icon-btn.active,
 body.jx2-active .chat-input-bottom .input-icon-btn[data-active="true"] {
   border-color: var(--jx2-crimson-500);
   color:        var(--jx2-crimson-200);
-  background:   color-mix(in srgb, var(--red, #c0392b) 14%, transparent);
+  background:   color-mix(in srgb, var(--red) 14%, transparent);
 }
 
 /* Input divider — use hairline token */
-body.jx2-active .input-divider {
-  background: var(--jx2-border-hairline) !important;
-  opacity:    1 !important;
-}
 
 /* Mode toggle (Chat / Agent) — HUD chip container */
 body.jx2-active .mode-toggle {
@@ -265,14 +261,14 @@ body.jx2-active .mode-toggle {
 
 body.jx2-active .mode-toggle-btn {
   font-family:    var(--jx2-font-mono);
-  font-size:      9px;
+  font-size:      10px;
   letter-spacing: 0.08em;
   color:          var(--jx2-fg-muted);
   border:         none;
 }
 
 body.jx2-active .mode-toggle-btn.active {
-  background:   color-mix(in srgb, var(--red, #c0392b) 14%, transparent);
+  background:   color-mix(in srgb, var(--red) 14%, transparent);
   color:        var(--jx2-crimson-200);
   border-color: transparent;
   cursor:       default;
@@ -285,6 +281,6 @@ body.jx2-active .mode-toggle-btn.active {
     gap:     4px;
   }
   body.jx2-active .jx2-ctx-label {
-    font-size: 7px;
+    font-size: 10px;
   }
 }

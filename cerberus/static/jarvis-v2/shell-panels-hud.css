@@ -59,7 +59,7 @@ body.jx2-active .cerberus-project-card-name {
 body.jx2-active .cerberus-project-card-type,
 body.jx2-active .cerberus-project-card-status {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--jx2-fg-muted);
   letter-spacing: 0.10em;
   text-transform: uppercase;
@@ -80,14 +80,14 @@ body.jx2-active .cerberus-projects-detail-name {
 
 body.jx2-active .cerberus-projects-changes {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--jx2-fg-muted);
 }
 
 /* Workspace details section */
 body.jx2-active .cerberus-workspace-section > summary {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
@@ -98,7 +98,7 @@ body.jx2-active .cerberus-workspace-section > summary {
 
 body.jx2-active .cerberus-workspace-section > summary::before {
   content: "// ";
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
 }
 
 body.jx2-active .cerberus-workspace-mount-badge {
@@ -107,7 +107,7 @@ body.jx2-active .cerberus-workspace-mount-badge {
   color: var(--jx2-status-active);
   border-radius: var(--jx2-radius-pill);
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 /* ── Project / workspace CTA buttons (shared) ─────────────────────── */
@@ -118,7 +118,7 @@ body.jx2-active .cerberus-project-btn {
   border-radius: var(--jx2-radius-sm);
   color: var(--jx2-fg-secondary);
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   transition: background var(--jx2-dur-fast) var(--jx2-ease-out),
               border-color var(--jx2-dur-fast) var(--jx2-ease-out);
@@ -152,7 +152,7 @@ body.jx2-active .cerberus-finance-tabs {
 
 body.jx2-active .cerberus-finance-tab {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
@@ -185,15 +185,15 @@ body.jx2-active .cerberus-finance-stat-card {
 
 body.jx2-active .cerberus-finance-stat-label {
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
-  letter-spacing: 0.16em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
 }
 
 body.jx2-active .cerberus-finance-stat-label::before {
   content: "// ";
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
 }
 
 body.jx2-active .cerberus-finance-stat-value {
@@ -254,7 +254,7 @@ body.jx2-active .cerberus-sysmon-row:last-child {
 
 body.jx2-active .cerberus-sysmon-label {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
@@ -262,7 +262,7 @@ body.jx2-active .cerberus-sysmon-label {
 
 body.jx2-active .cerberus-sysmon-label::before {
   content: "// ";
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
 }
 
 body.jx2-active .cerberus-sysmon-value {
@@ -275,7 +275,7 @@ body.jx2-active .cerberus-sysmon-value {
 
 body.jx2-active .cerberus-sysmon-note {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--jx2-fg-muted);
   margin-top: 8px;
   line-height: 1.5;
@@ -302,8 +302,8 @@ body.jx2-active .cerberus-agents-title {
 
 body.jx2-active .cerberus-agents-subtitle {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
-  color: var(--jx2-crimson-500);
+  font-size: 10px;
+  color: var(--accent-text);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -315,7 +315,7 @@ body.jx2-active .cerberus-agents-subtitle::before {
 /* Briefing strip */
 body.jx2-active .cerberus-hq-briefing-strip {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--jx2-fg-secondary);
   letter-spacing: 0.06em;
 }
@@ -323,15 +323,15 @@ body.jx2-active .cerberus-hq-briefing-strip {
 /* Network section label */
 body.jx2-active .cerberus-agents-network-label {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
 }
 
 body.jx2-active .cerberus-agents-network-label::before {
   content: "// ";
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
 }
 
 /* Core hub button */
@@ -350,7 +350,7 @@ body.jx2-active .cerberus-agents-core-hub:hover {
 
 body.jx2-active .cerberus-agents-core-label {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--jx2-fg-primary);
   text-transform: uppercase;
@@ -387,7 +387,7 @@ body.jx2-active .cerberus-report-badge {
   border: 1px solid var(--jx2-border-default);
   border-radius: var(--jx2-radius-pill);
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
@@ -395,7 +395,7 @@ body.jx2-active .cerberus-report-badge {
 
 body.jx2-active .cerberus-report-context {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--jx2-fg-muted);
   letter-spacing: 0.06em;
 }
@@ -467,7 +467,7 @@ body.jx2-active .cerberus-setup-wizard-step.done {
 
 body.jx2-active .cerberus-setup-wizard-step-label {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.10em;
   text-transform: uppercase;
 }

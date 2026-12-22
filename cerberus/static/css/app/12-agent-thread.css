@@ -22,10 +22,10 @@
   gap: 8px;
 }
 .stream-done-indicator {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 1.1em;
   line-height: 1;
-  color: var(--accent);
+  color: var(--accent-text);
   flex-shrink: 0;
   animation: bar-pulse 1.2s ease-in-out infinite;
 }
@@ -150,7 +150,7 @@
   background: color-mix(in srgb, var(--accent, #c08a3e) 60%, transparent);
 }
 .agent-thread-node.supervisor-step[data-rung="stop"] .agent-thread-tool {
-  color: var(--red, #d65a5a);
+  color: var(--accent-text);
 }
 .agent-thread-node.supervisor-step[data-rung="stop"] .agent-thread-dot {
   background: color-mix(in srgb, var(--red, #d65a5a) 60%, transparent);
@@ -185,7 +185,7 @@
   gap: 8px;
   cursor: pointer;
   font-size: 0.85em;
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
   user-select: none;
   padding: 2px 0;
 }
@@ -194,21 +194,21 @@
 }
 .agent-thread-icon {
   font-size: 0.9em;
-  color: var(--red);
+  color: var(--accent-text);
 }
 .agent-thread-node.error .agent-thread-icon {
   color: var(--color-error);
 }
 .agent-thread-tool {
   font-weight: 600;
-  color: var(--red);
+  color: var(--accent-text);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   font-size: 0.9em;
 }
 .agent-thread-status {
   font-size: 0.85em;
-  opacity: 0.5;
+  opacity: 0.75;
 }
 .agent-thread-chevron {
   font-size: 0.7em;
@@ -219,9 +219,9 @@
   transform: rotate(90deg);
 }
 .agent-thread-wave {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 0.85em;
-  color: var(--red);
+  color: var(--accent-text);
   letter-spacing: -1px;
 }
 /* Live "cooking" timer on a running tool — prominent (accent, tabular) so a
@@ -231,7 +231,7 @@
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 /* Stall watchdog banner — shown when the stream has been silent for ~1min. */
 .stall-banner {
@@ -323,7 +323,7 @@
   overflow: hidden;
 }
 .agent-tool-output summary {
-  color: var(--red);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 10%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--red) 15%, transparent);
   cursor: pointer;
@@ -357,7 +357,7 @@
   gap: 8px;
 }
 .agent-tool-diff .diff-file {
-  font-family: var(--mono, monospace);
+  font-family: var(--font-mono);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -365,25 +365,25 @@
 }
 .agent-tool-diff .diff-summary-stats {
   margin-left: auto;
-  font-family: var(--mono, monospace);
+  font-family: var(--font-mono);
   font-weight: 600;
   flex-shrink: 0;
 }
 .agent-tool-diff .diff-summary-stats .diff-stat-add { color: var(--green, #2ecc71); }
-.agent-tool-diff .diff-summary-stats .diff-stat-del { color: var(--red, #e74c3c); }
-.agent-tool-diff .diff-summary-stats .diff-stat-new { color: var(--accent, var(--red)); opacity: 0.85; }
+.agent-tool-diff .diff-summary-stats .diff-stat-del { color: var(--accent-text); }
+.agent-tool-diff .diff-summary-stats .diff-stat-new { color: var(--accent-text); opacity: 0.85; }
 .diff-pre {
   margin: 0;
   padding: 8px 10px;
   overflow-x: auto;
-  font-family: var(--mono, monospace);
+  font-family: var(--font-mono);
   font-size: 0.82em;
   line-height: 1.45;
 }
 .diff-pre span { display: block; white-space: pre; }
 .diff-pre .diff-add { background: color-mix(in srgb, #2ecc71 22%, transparent); }
 .diff-pre .diff-del { background: color-mix(in srgb, #e74c3c 22%, transparent); }
-.diff-pre .diff-hunk { color: var(--accent); opacity: 0.85; }
+.diff-pre .diff-hunk { color: var(--accent-text); opacity: 0.85; }
 .diff-pre .diff-meta { opacity: 0.55; }
 .diff-pre .diff-ctx { opacity: 0.8; }
 /* Suppress the global `summary::before { content: '▶' }` left arrow — this
@@ -391,7 +391,7 @@
 .agent-tool-output summary::before { content: none; }
 .agent-tool-output summary::after {
   content: '\25BC'; /* ▼ */
-  color: var(--red);
+  color: var(--accent-text);
   font-size: 0.9em;
   transition: transform 0.3s ease;
 }

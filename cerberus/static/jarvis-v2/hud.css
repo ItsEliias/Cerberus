@@ -16,10 +16,10 @@
      (green on forest/terminal, cyan on ocean/cyberpunk, etc.).
      theme.js toggles :root.light when bg luminance ≥ 50, so this is the right
      hook for light-bg JS themes (paper, lavender, cute) too. */
-  --jx2-hud-fg-neutral: #e0e0e4;
+  --jx2-hud-fg-neutral: var(--fg);
 
   /* Header / footer depths — follows active theme panel color */
-  --jx2-hud-surface:      var(--panel, #111);
+  --jx2-hud-surface:      var(--panel);
   --jx2-hud-border:       var(--jx2-border-default);
 
   /* Scanline overlay (repeating-linear-gradient on pseudo-element) */
@@ -37,13 +37,13 @@
 
   /* Section prefix token — brand-red, fixed across all themes */
   --jx2-hud-prefix:        "// ";
-  --jx2-hud-prefix-color:  var(--jx2-crimson-500);
+  --jx2-hud-prefix-color:  var(--accent-text);
   --jx2-hud-prefix-glow:   0 0 12px rgba(192, 57, 43, 0.4);
 
   /* Chip (status indicator) — theme-reactive: adapts to fg/bg */
-  --jx2-hud-chip-border:    color-mix(in srgb, var(--fg, #c5c9d0) 10%, transparent);
-  --jx2-hud-chip-bg:        color-mix(in srgb, var(--fg, #c5c9d0) 3%, transparent);
-  --jx2-hud-chip-text:      color-mix(in srgb, var(--fg, #c5c9d0) 55%, transparent);
+  --jx2-hud-chip-border:    color-mix(in srgb, var(--fg) 10%, transparent);
+  --jx2-hud-chip-bg:        color-mix(in srgb, var(--fg) 3%, transparent);
+  --jx2-hud-chip-text:      var(--fg-secondary);
   --jx2-hud-chip-dot-size:  5px;
   --jx2-hud-chip-gap:       4px;
 
@@ -53,8 +53,8 @@
   --jx2-hud-wordmark-tracking:   0.15em;
   --jx2-hud-wordmark-glow:       0 0 20px rgba(192, 57, 43, 0.4);
   /* "C" and brackets: permanent brand-red signature, never adapts */
-  --jx2-hud-wordmark-lead-color:    var(--jx2-crimson-300);
-  --jx2-hud-wordmark-bracket-color: var(--jx2-crimson-700);
+  --jx2-hud-wordmark-lead-color:    var(--accent-text);
+  --jx2-hud-wordmark-bracket-color: color-mix(in srgb, var(--red) 70%, var(--bg));
 
   /* User bar separator — brand-red gradient, fixed */
   --jx2-hud-userbar-edge: linear-gradient(
@@ -67,18 +67,13 @@
   );
 }
 
-/* Light-bg themes: theme.js sets :root.light when background luminance ≥ 50 */
-:root.light {
-  --jx2-hud-fg-neutral: #2b2b2b;
-}
-
 /* ── Reusable HUD chip component ────────────────────────────────────── */
 .jx2-hud-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--jx2-hud-chip-gap);
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--jx2-hud-chip-text);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -115,20 +110,8 @@
 
 /* ── Reusable section-prefix treatment ──────────────────────────────── */
 /* Apply .jx2-hud-section-title on any section header to get the // prefix */
-.jx2-hud-section-title::before {
-  content: var(--jx2-hud-prefix);
-  color: var(--jx2-hud-prefix-color);
-  font-family: var(--jx2-font-mono);
-  font-size: 0.85em;
-  letter-spacing: 0.02em;
-  font-weight: 400;
-  text-shadow: var(--jx2-hud-prefix-glow);
-}
 
 /* Hide section icons when using the // prefix notation */
-.jx2-hud-section-title .section-icon {
-  display: none;
-}
 
 /* ── Reusable active-item glow ───────────────────────────────────────── */
 .jx2-hud-active-item {
@@ -241,14 +224,14 @@ body.reduce-hud .sidebar-inner::before {
 .sidebar .section-title {
   font-family: var(--jx2-font-mono);
   font-weight: 600;
-  color: var(--jx2-crimson-500);
-  letter-spacing: 0.18em;
+  color: var(--accent-text);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   text-shadow: var(--jx2-hud-prefix-glow);
 }
 @layer app {
   .sidebar .section-title {
-    font-size: 8.5px;
+    font-size: 10px;
   }
 }
 .sidebar .section-title::before {
@@ -341,7 +324,7 @@ body.reduce-hud .sidebar-inner::before {
   border: 1px solid var(--jx2-border-default);
   box-shadow: 0 0 8px rgba(192, 57, 43, 0.2);
   font-family: var(--jx2-font-display);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--jx2-crimson-200);
   font-weight: 700;
   text-transform: uppercase;
@@ -357,7 +340,7 @@ body.reduce-hud .sidebar-inner::before {
 /* Status line under username */
 .sidebar-user-status {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--jx2-status-active);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -380,7 +363,7 @@ body.reduce-hud .sidebar-inner::before {
     gap: 3px;
   }
   .jx2-hud-chip {
-    font-size: 7px;
+    font-size: 10px;
     padding: 1px 5px;
   }
 }

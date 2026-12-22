@@ -3,7 +3,7 @@
   background: color-mix(in srgb, var(--accent, var(--red)) 10%, transparent);
 }
 .cookbook-dropdown-danger:hover {
-  color: var(--red);
+  color: var(--accent-text);
 }
 .cookbook-task-retry:hover { color: var(--color-warning, #f0ad4e); }
 .cookbook-task-kill:hover { color: var(--color-error, var(--warn)); }
@@ -33,7 +33,7 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--fg);
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   padding: 8px;
   outline: none;
@@ -100,7 +100,7 @@
 }
 .cookbook-task-type {
   text-transform: uppercase;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.5px;
   padding: 1px 5px;
@@ -175,7 +175,7 @@
   cursor: pointer;
   padding: 1px 6px 1px 4px;
   border-radius: 9px;
-  color: var(--red, #ff5555);
+  color: var(--accent-text);
   transition: background 0.15s;
 }
 .cookbook-task-check svg { flex-shrink: 0; }
@@ -183,11 +183,11 @@
 /* Terminal task clear pill. */
 .cookbook-task-done-label,
 .cookbook-task-clear-label {
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   text-transform: lowercase;
 }
-.cookbook-task-done-label { color: var(--red, #ff5555); }
+.cookbook-task-done-label { color: var(--accent-text); }
 .cookbook-task-clear-label { display: none; }
 .cookbook-task-check-ico { display: none; }
 .cookbook-task-clear-ico { display: inline; }
@@ -218,7 +218,7 @@
   background: transparent;
   color: var(--fg);
   font-family: inherit;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   text-transform: lowercase;
   white-space: nowrap;
@@ -235,7 +235,7 @@
 /* "Serve" button on a finished download — green pill matching the "running" /
    finished badge (it sits next to the green FINISHED chip + check). */
 .cookbook-task-serve-btn {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   padding: 1px 6px;
   border: none;
@@ -261,26 +261,26 @@
   gap: 10px;
 }
 .cookbook-task-session {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--fg-muted);
-  font-family: 'Fira Code', monospace;
-  opacity: 0.35;
+  font-family: var(--font-mono);
+  opacity: 0.75;
   letter-spacing: 0.3px;
 }
 .cookbook-task-server {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--fg-muted);
-  font-family: 'Fira Code', monospace;
-  opacity: 0.4;
+  font-family: var(--font-mono);
+  opacity: 0.75;
 }
 .cookbook-task-uptime {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--fg-muted);
-  font-family: 'Fira Code', monospace;
-  opacity: 0.4;
+  font-family: var(--font-mono);
+  opacity: 0.75;
 }
 .cookbook-task-status {
-  font-size: 9px;
+  font-size: 10px;
   padding: 1px 6px;
   border-radius: 3px;
   font-weight: 600;
@@ -294,7 +294,7 @@
 .cookbook-task-done { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
 .cookbook-task-error { background: color-mix(in srgb, var(--color-error, var(--warn)) 20%, transparent); color: var(--color-error, var(--warn)); }
 /* Crashed: same filled-pill treatment as "running" but red, with a red border. */
-.cookbook-task-crashed { background: color-mix(in srgb, var(--red, #ff5555) 16%, transparent); color: var(--red, #ff5555); border: 1px solid var(--red, #ff5555); padding: 0 5px; }
+.cookbook-task-crashed { background: color-mix(in srgb, var(--red, #ff5555) 16%, transparent); color: var(--accent-text); border: 1px solid var(--red, #ff5555); padding: 0 5px; }
 .cookbook-task-stopped { background: color-mix(in srgb, var(--color-warning, #f0ad4e) 22%, transparent); color: var(--color-warning, #f0ad4e); }
 .cookbook-task-queued { background: color-mix(in srgb, var(--color-warning, #f0ad4e) 15%, transparent); color: var(--color-warning, #f0ad4e); }
 /* Stopped / crashed servers get an orange surround instead of the heavier
@@ -477,7 +477,7 @@
     /* Mobile has no hover — the base rule's opacity:0 left the ⋮ button
        invisible AND effectively unclickable. Always show + give a proper
        touch target. */
-    opacity: 0.7 !important;
+    opacity: 0.75 !important;
     width: 32px !important;
     height: 32px !important;
     font-size: 18px;
@@ -594,7 +594,7 @@
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   cursor: pointer;
   user-select: none;
 }
@@ -639,7 +639,7 @@
 }
 .cookbook-gpu-label {
   font-size: 11px;
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  color: var(--fg-secondary);
   margin-right: 4px;
   white-space: nowrap;
 }
@@ -653,7 +653,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -673,7 +673,7 @@
 .cookbook-save-btn {
   background: transparent;
   border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent);
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
   font-size: 11px;
 }
 .cookbook-add-instance-btn:hover,
@@ -684,26 +684,26 @@
 .cookbook-remove-instance-btn {
   background: transparent;
   border: none;
-  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  color: var(--fg-muted);
   font-size: 12px;
   cursor: pointer;
   padding: 0 4px;
   line-height: 1;
 }
-.cookbook-remove-instance-btn:hover { color: var(--red); }
+.cookbook-remove-instance-btn:hover { color: var(--accent-text); }
 
 /* Preset chips */
 /* Saved card styling */
 .cookbook-saved-card .cookbook-card-desc {
   font-size: 11px;
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
 }
 .cookbook-delete-preset-btn {
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
   font-size: 12px;
 }
 .cookbook-delete-preset-btn:hover {
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 /* Sliders span full row for alignment */

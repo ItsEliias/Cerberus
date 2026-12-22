@@ -16,16 +16,8 @@
  */
 
 :root {
-  /* Core palette — Cerberus guardian identity
-   * --red    : deep crimson ember (primary accent)
-   * --fg     : cool silver-steel (body text)
-   * --border : dark ember (panel borders)
-   */
-  --bg: #1a1d23;
-  --fg: #c5c9d0;
-  --panel: #111;
-  --border: #3a2a2a;
-  --red: #c0392b;
+  /* The palette (--bg, --fg, --panel, --border, --red) and the text tiers are
+     in jarvis-v2/tokens.css. */
   /* Were `var(--green)` / `var(--warn)` — self-referential, so they
      resolved to invalid and every site fell back to its own literal
      (or, for sites with no fallback, painted as transparent/inherit).
@@ -34,8 +26,8 @@
   --warn: #f0ad4e;
 
   /* Syntax highlighting */
-  --hl-bg: #151820;
-  --hl-fg: #c5c9d0;
+  --hl-bg: #08080a;
+  --hl-fg: var(--fg);
   --hl-keyword: #c678dd;
   --hl-string: #e5c07b;
   --hl-comment: #828997;
@@ -46,22 +38,22 @@
   --hl-params: #a8c0d4;
 
   /* Semantic colors */
-  --color-error: #ff4444;
+  --color-error: #ff5c5c;
   --color-error-light: #ff6666;
   --color-success: #4caf50;
   --color-warning: #f0ad4e;
-  --color-danger: #c0392b;
+  --color-danger: #ef5f50;
   --color-recording: #ff3b30;
   --color-recording-hover: #d63031;
-  --color-muted: #888;
-  --color-muted-alt: #6b7280;
-  --color-accent: #00aaff;
+  --color-muted: var(--fg-muted);
+  --color-muted-alt: var(--fg-muted);
+  --color-accent: var(--accent-text);
   --color-agent-active: #00ff00;
   --color-brand-blue: #3b82f6;
   --color-blind-orange: #ff9800;
   --color-save-green: var(--color-success);
-  --color-link-hover: #66c7ff;
-  --color-subheader: #6b5a5a;
+  --color-link-hover: var(--jx2-crimson-200);
+  --color-subheader: var(--fg-muted);
   --select-bg: var(--bg);
   --select-fg: var(--fg);
   --select-option-bg: color-mix(in srgb, var(--panel) 74%, var(--bg));
@@ -73,10 +65,6 @@
 }
 
 :root.light {
-  --bg: #f5f5f5;
-  --fg: #2b2b2b;
-  --panel: #fff;
-  --border: #bbb;
   --hl-bg: #f9f9f9;
   --hl-fg: #2b2b2b;
   --hl-keyword: #7928a1;
@@ -105,19 +93,18 @@ body {
      below so left + right docks can coexist without skewing the whole body. */
   transition: padding-left 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
               padding-right 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  font-family: var(--font-family, 'Fira Code', monospace);
+  font-family: var(--font-body);
   display: flex;
   height: 100dvh; /* dynamic viewport height — adapts when mobile keyboard opens */
   overflow: hidden;
 }
 
-/* Self-hosted Fira Code font */
 
 /* Self-hosted Orbitron + JetBrains Mono — ensures HUD/dashboard fonts render without CDN dependency */
-@font-face { font-family: 'Orbitron'; font-weight: 400 900; font-style: normal; font-display: swap; src: url('/static/fonts/Orbitron.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 500; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
-@font-face { font-family: 'JetBrains Mono'; font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
+@font-face { font-family: var(--font-display); font-weight: 400 900; font-style: normal; font-display: swap; src: url('/static/fonts/Orbitron.woff2') format('woff2'); }
+@font-face { font-family: var(--font-mono); font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
+@font-face { font-family: var(--font-mono); font-weight: 500; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
+@font-face { font-family: var(--font-mono); font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/JetBrainsMono.woff2') format('woff2'); }
 
 /* Code block baseline */
 

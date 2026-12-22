@@ -7,7 +7,7 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--fg);
-  opacity: 0.7;
+  opacity: 0.75;
   margin: 10px 0 4px;
 }
 .cookbook-section-title:first-child { margin-top: 0; }
@@ -25,7 +25,7 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--fg);
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   padding: 5px 8px;
 }
@@ -68,7 +68,7 @@
 /* HF link in search panel */
 .hwfit-panel-hf-link {
   font-size: 10px;
-  color: var(--red);
+  color: var(--accent-text);
   text-decoration: none;
   margin-left: auto;
   padding: 2px 6px;
@@ -283,7 +283,7 @@
   width: 22px;
   height: 22px;
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   border: 1px solid var(--border);
   border-radius: 4px;
   display: inline-flex;
@@ -307,7 +307,7 @@
   font-size: 10px;
   font-family: inherit;
   background: none;
-  color: var(--red);
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--red) 40%, var(--border));
   white-space: nowrap;
   position: relative;
@@ -325,7 +325,7 @@
   font-family: inherit;
   cursor: pointer;
   background: none;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border));
   border-radius: 4px;
   white-space: nowrap;
@@ -483,9 +483,9 @@
 .hwfit-fit-dot {
   display: inline-block;
   margin-right: 4px;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1;
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  color: var(--fg-muted);
   cursor: pointer;
   vertical-align: middle;
   position: relative;
@@ -497,11 +497,11 @@
    metadata, not part of the name. */
 .hwfit-name-quant {
   font-size: 0.78em;
-  opacity: 0.55;
+  opacity: 0.75;
   font-weight: 400;
   margin-left: 4px;
 }
-.hwfit-fit-dot:hover { color: var(--accent, var(--red)); }
+.hwfit-fit-dot:hover { color: var(--accent-text); }
 .hwfit-fit-dot.active {
   color: var(--green, #50fa7b);
   text-shadow: 0 0 4px color-mix(in srgb, var(--green, #50fa7b) 55%, transparent);
@@ -515,8 +515,8 @@
   justify-content: center;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
-  font-size: 9px;
+  color: var(--fg-secondary);
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   cursor: help;
@@ -604,7 +604,7 @@
 .hwfit-hw-chip {
   font-size: 10px; padding: 0 8px; border-radius: 6px;
   background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: var(--fg); opacity: 0.7; white-space: nowrap;
+  color: var(--fg); opacity: 0.75; white-space: nowrap;
   border: 0;
   font-family: inherit;
   line-height: 1;
@@ -677,7 +677,7 @@
 .hwfit-hw-chip-manual {
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 45%, transparent);
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 1;
   cursor: pointer;
   font-family: inherit;
@@ -704,7 +704,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--fg-muted);
 }
 .hwfit-manual-panel select,
@@ -733,7 +733,7 @@
    chips and hints there's a real problem, with the full message on hover. */
 .hwfit-hw-chip-error {
   background: color-mix(in srgb, var(--red) 16%, transparent);
-  color: var(--red); opacity: 1; cursor: help;
+  color: var(--accent-text); opacity: 1; cursor: help;
   border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
 }
 .hwfit-list {
@@ -758,14 +758,14 @@
   padding: 4px 8px; font-weight: 600;
 }
 .hwfit-header:hover { background: var(--panel); }
-.hwfit-header .hwfit-col { font-size: 9px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.3px; }
-.hwfit-header .hwfit-name { font-size: 9px; }
+.hwfit-header .hwfit-col { font-size: 10px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+.hwfit-header .hwfit-name { font-size: 10px; }
 .hwfit-sortable { cursor: pointer; user-select: none; }
 .hwfit-sortable:hover { color: var(--fg) !important; }
-.hwfit-sort-active { color: var(--red) !important; }
+.hwfit-sort-active { color: var(--accent-text) !important; }
 .hwfit-col {
   flex-shrink: 0; white-space: nowrap; text-align: left;
-  font-size: 9px; color: var(--fg-muted);
+  font-size: 10px; color: var(--fg-muted);
 }
 .hwfit-fit { width: 52px; font-weight: 700; text-transform: uppercase; }
 .hwfit-name {
@@ -782,7 +782,7 @@
 .hwfit-moe {
   display: inline-block; padding: 0 4px; border-radius: 4px; margin-left: 4px;
   background: color-mix(in srgb, var(--red) 15%, transparent);
-  color: var(--red); font-weight: 600; font-size: 8px;
+  color: var(--accent-text); font-weight: 600; font-size: 10px;
 }
 .hwfit-sort, .hwfit-quant { width: auto; min-width: 70px; flex-shrink: 0; }
 .hwfit-row-active { background: color-mix(in srgb, var(--red) 8%, transparent); }
@@ -807,12 +807,12 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;
 }
 .hwfit-panel-badge {
-  font-size: 9px; padding: 2px 8px; border-radius: 10px;
+  font-size: 10px; padding: 2px 8px; border-radius: 10px;
   background: color-mix(in srgb, var(--red) 12%, transparent);
-  color: var(--red); font-weight: 600; flex-shrink: 0;
+  color: var(--accent-text); font-weight: 600; flex-shrink: 0;
 }
 .hwfit-panel-cmd {
-  font-family: 'Berkeley Mono', 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 10px; padding: 6px 8px; border-radius: 4px;
   background: var(--bg); border: 1px solid var(--border);
   white-space: pre-wrap; word-break: break-all; max-height: 60px; overflow-y: auto;

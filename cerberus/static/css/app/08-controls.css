@@ -116,9 +116,9 @@
       /* The theme's accent is stored in --red (theme.js sets --red = accentHex)
          and --accent is undefined, so the canonical accent expression is
          var(--accent, var(--red)). The old bare var(--accent) resolved to nothing
-         which, with color:var(--bg), made the button invisible. */
+         which, with color:var(--on-accent), made the button invisible. */
       background: var(--accent, var(--red));
-      color: var(--bg);
+      color: var(--on-accent);
       border-color: var(--accent, var(--red));
     }
     #custom-preset-modal .modal-footer button#save-custom-preset:hover {
@@ -152,7 +152,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: color-mix(in srgb, var(--fg) 40%, transparent);
+      color: var(--fg-muted);
     }
     .vis-icon-text {
       font-size: 10px;
@@ -217,7 +217,7 @@
     }
     .vis-hint {
       font-size: 10px;
-      color: color-mix(in srgb, var(--fg) 30%, transparent);
+      color: var(--fg-muted);
       font-weight: 400;
       margin-left: 2px;
     }
@@ -303,11 +303,11 @@
       display: flex;
       justify-content: center;
       margin-bottom: 8px;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     .tour-hint-visual svg { display: block; }
     .tour-hint-text { margin-bottom: 10px; opacity: 0.92; }
-    .tour-hint-text b { color: var(--accent, var(--red)); font-weight: 600; }
+    .tour-hint-text b { color: var(--accent-text); font-weight: 600; }
     .tour-hint-dismiss {
       display: block;
       margin: 0 0 0 auto;
@@ -357,7 +357,7 @@
       top: -22px;
       left: 8px;
       background: var(--red);
-      color: var(--bg);
+      color: var(--on-accent);
       font-size: 0.7rem;
       padding: 2px 8px;
       border-radius: 4px;
@@ -380,7 +380,7 @@
     .generated-image:hover { transform: scale(1.02); }
     .generated-image-caption {
       font-size: 0.8rem;
-      opacity: 0.5;
+      opacity: 0.75;
       margin-top: 6px;
       font-style: italic;
       text-align: center;
@@ -460,8 +460,8 @@
     }
     .dropdown-item-compact .dropdown-shortcut {
       margin-left: auto;
-      font-size: 9.5px;
-      opacity: 0.35;
+      font-size: 10px;
+      opacity: 0.75;
       font-weight: 400;
     }
     /* Keyboard shortcut hints (⌘+Alt+D etc.) are meaningless on touch —
@@ -470,7 +470,7 @@
       .session-dropdown .dropdown-shortcut { display: none; }
     }
     .dropdown-item-danger {
-      color: var(--red) !important;
+      color: var(--accent-text) !important;
     }
     .dropdown-item-danger .dropdown-icon {
       opacity: 0.7;

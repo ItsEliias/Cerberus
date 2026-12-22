@@ -4,7 +4,7 @@
 .cmp-header-action-btn {
       background: none; border: 1px solid var(--border); color: var(--fg);
       cursor: pointer; padding: 3px 10px; font-size: 11px; font-weight: 600;
-      opacity: 0.7; transition: all 0.15s; line-height: 1; border-radius: 4px;
+      opacity: 0.75; transition: all 0.15s; line-height: 1; border-radius: 4px;
       display: inline-flex; align-items: center; font-family: inherit;
     }
     .cmp-form-control {
@@ -37,11 +37,11 @@
     }
     .cmp-row-label {
       color: var(--fg); font-size: 0.82em; font-weight: 600; min-width: 20px;
-      opacity: 0.4; text-align: center; flex-shrink: 0;
+      opacity: 0.75; text-align: center; flex-shrink: 0;
     }
     .cmp-rm-btn {
       background: none; border: none; color: var(--fg); cursor: pointer;
-      min-width: 20px; font-size: 16px; font-weight: 600; opacity: 0.3;
+      min-width: 20px; font-size: 16px; font-weight: 600; opacity: 0.75;
       transition: all 0.15s; padding: 0; line-height: 1; text-align: center;
       position: relative; top: -1px;
     }
@@ -82,8 +82,8 @@
     }
     .cmp-eval-menu.hidden { display: none; }
     .cmp-eval-group-label {
-      font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px;
-      opacity: 0.45; font-weight: 600;
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+      opacity: 0.75; font-weight: 600;
       padding: 6px 8px 2px;
     }
     .cmp-eval-item {
@@ -101,7 +101,7 @@
     }
     .cmp-eval-empty {
       padding: 10px; text-align: center;
-      font-size: 11px; opacity: 0.5;
+      font-size: 11px; opacity: 0.75;
     }
     /* Tick on items that ship a known expected answer */
     .cmp-eval-item-tick {
@@ -133,20 +133,20 @@
     }
     .cmp-eval-expected.hidden { display: none; }
     .cmp-eval-expected-label {
-      opacity: 0.6;
+      opacity: 0.75;
       text-transform: uppercase;
-      font-size: 9px;
+      font-size: 10px;
       letter-spacing: 0.5px;
       font-weight: 600;
     }
     .cmp-eval-expected-value {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: var(--font-mono);
       font-size: 11px;
     }
     .cmp-eval-expected-close {
       background: none; border: none; color: var(--fg);
       font-size: 14px; line-height: 1; padding: 0 0 0 4px;
-      opacity: 0.5; cursor: pointer; font-family: inherit;
+      opacity: 0.75; cursor: pointer; font-family: inherit;
     }
     .cmp-eval-expected-close:hover { opacity: 1; }
     /* Auto-grade badge — stamped on a pane after stream completes when an
@@ -182,7 +182,7 @@
       overflow: hidden;
     }
     .compare-probe-title {
-      font-size: 13px; font-weight: 600; opacity: 0.7;
+      font-size: 13px; font-weight: 600; opacity: 0.75;
     }
     .compare-probe-list {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 320px; width: 100%;
@@ -202,13 +202,13 @@
     .compare-probe-spinner.ok { color: var(--color-success); animation: none; }
     .compare-probe-spinner.fail { color: var(--color-error, #f44); animation: none; }
     .compare-probe-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .compare-probe-status { font-size: 11px; opacity: 0.5; flex-shrink: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .compare-probe-status { font-size: 11px; opacity: 0.75; flex-shrink: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;  }
     .compare-probe-status.ok { color: var(--color-success); opacity: 1; }
     .compare-probe-status.fail { color: var(--color-error, #f44); opacity: 1; }
     .compare-probe-action-btn {
       padding: 2px 8px; background: transparent; color: var(--fg); border: 1px solid var(--border);
       border-radius: 4px; cursor: pointer; font-size: 10px; font-family: inherit;
-      opacity: 0.7; transition: opacity 0.15s, border-color 0.15s; white-space: nowrap; flex-shrink: 0;
+      opacity: 0.75; transition: opacity 0.15s, border-color 0.15s; white-space: nowrap; flex-shrink: 0;
     }
     .compare-probe-action-btn:hover { opacity: 1; border-color: var(--accent); }
     @keyframes pane-shake {
@@ -279,7 +279,7 @@
       display: flex; gap: 4px; align-items: center; margin-left: auto; flex-shrink: 0;
     }
     .compare-pane-footer {
-      font-size: 0.72em; opacity: 0.4; padding: 4px 10px;
+      font-size: 0.72em; opacity: 0.75; padding: 4px 10px;
       border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
       text-align: center; flex-shrink: 0;
     }
@@ -336,7 +336,7 @@
       min-width: 0; flex: 1 1 0;
     }
     .pane-title-btn:hover { opacity: 0.7; }
-    .pane-title-caret { font-size: 0.6em; opacity: 0.35; flex-shrink: 0; position: relative; top: 2px; }
+    .pane-title-caret { font-size: 0.6em; opacity: 0.75; flex-shrink: 0; position: relative; top: 2px;  }
     .pane-title-btn:hover .pane-title-caret { opacity: 0.7; }
     .compare-pane .pane-close-btn { opacity: 0.3; }
     .compare-pane .pane-close-btn:hover { opacity: 1; color: var(--color-error); }
@@ -361,9 +361,9 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .pane-model-item:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
-    .pane-model-item.current { color: var(--red); font-weight: 600; }
+    .pane-model-item.current { color: var(--accent-text); font-weight: 600; }
     .pane-timer {
-      font-size: 10px; font-weight: 400; opacity: 0.45; font-variant-numeric: tabular-nums;
+      font-size: 10px; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums;
       white-space: nowrap; padding-right: 4px;
     }
     /* When 4+ panes, timer wraps to its own row */
@@ -373,7 +373,7 @@
       width: 100%; order: 99; margin-top: -4px; padding-bottom: 2px; padding-left: 2px;
     }
     .pane-finish-badge {
-      font-weight: 600; color: var(--red);
+      font-weight: 600; color: var(--accent-text);
     }
     .compare-pane.loser .pane-header {
       opacity: 0.5;
@@ -410,10 +410,10 @@
       margin-bottom: 0;
     }
     .compare-section-label {
-      font-size: 9px;
+      font-size: 10px;
       text-transform: uppercase;
       letter-spacing: 0.6px;
-      opacity: 0.5;
+      opacity: 0.72;
       margin-bottom: 5px;
       font-weight: 600;
     }
@@ -425,7 +425,7 @@
        changed — empty until the first toggle, then a subtle hint. */
     .compare-mode-hint {
       font-size: 11px;
-      opacity: 0.55;
+      opacity: 0.75;
       margin-top: 6px;
       min-height: 0;
       line-height: 1.3;
@@ -443,7 +443,7 @@
       width: 56px; height: auto; flex: 1 1 0;
       padding: 5px 4px 4px; border: 1px solid var(--border); border-radius: 6px;
       cursor: pointer; user-select: none; transition: all 0.15s;
-      background: none; color: var(--fg); opacity: 0.35;
+      background: none; color: var(--fg); opacity: 0.72;
       flex-shrink: 0; gap: 0;
       font-family: inherit;
     }
@@ -460,7 +460,7 @@
       border-radius: 6px; font-size: 0.78em;
       background: color-mix(in srgb, var(--red) 8%, transparent);
       border: 1px solid color-mix(in srgb, var(--red) 20%, transparent);
-      color: color-mix(in srgb, var(--fg) 70%, transparent);
+      color: var(--fg-secondary);
       cursor: default;
     }
     .compare-sources-box .sources-label { font-weight: 600; }
@@ -490,7 +490,7 @@
     .compare-rematch-btn { display: flex; align-items: center; gap: 6px; margin-left: 8px; border-color: color-mix(in srgb, var(--fg) 20%, transparent); opacity: 0.6; }
     .compare-rematch-btn:hover { opacity: 1; }
     /* Preview button accent in pane header */
-    .pane-preview-btn.active { color: var(--red); }
+    .pane-preview-btn.active { color: var(--accent-text); }
     /* Full-pane iframe for HTML preview */
     .compare-pane-iframe {
       flex: 1;
@@ -533,7 +533,7 @@
     /* Compare toggle buttons — icon + label stacked */
     .compare-toggle-label {
       display: block;
-      font-size: 9px;
+      font-size: 10px;
       line-height: 1;
       margin-top: 2px;
       font-weight: 500;
@@ -547,7 +547,7 @@
       width: 56px; height: auto; flex: 1 1 0;
       padding: 5px 4px 4px; border: 1px solid var(--border); border-radius: 6px;
       cursor: pointer; user-select: none; transition: all 0.15s;
-      background: none; color: var(--fg); opacity: 0.35;
+      background: none; color: var(--fg); opacity: 0.72;
       flex-shrink: 0; gap: 0;
     }
     .compare-blind-toggle:hover,
@@ -566,7 +566,7 @@
       background: color-mix(in srgb, var(--red) 10%, transparent);
     }
     .compare-dice-toggle.active {
-      opacity: 1; color: var(--red); border-color: var(--red);
+      opacity: 1; color: var(--accent-text); border-color: var(--red);
       background: color-mix(in srgb, var(--red) 10%, transparent);
     }
     .compare-parallel-toggle {

@@ -40,7 +40,7 @@
     }
     .ctx-compact-btn:hover {
       border-color: var(--accent, var(--red));
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     .ctx-compact-btn:disabled {
       opacity: 0.5;
@@ -48,7 +48,7 @@
     }
     .compact-wave {
       display: inline-block;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       letter-spacing: 1px;
       font-size: 0.9em;
     }
@@ -63,7 +63,7 @@
       padding: 2px 8px;
       border-radius: 10px;
       cursor: pointer;
-      opacity: 0.6;
+      opacity: 0.75;
       transition: opacity 0.15s, background 0.15s;
       white-space: nowrap;
       position: relative;
@@ -102,7 +102,7 @@
       width: 16px;
       text-align: center;
     }
-    .memory-used-badge.pinned { color: var(--red); }
+    .memory-used-badge.pinned { color: var(--accent-text); }
     .memory-used-badge.recalled { color: var(--fg); opacity: 0.5; }
     .memory-used-text {
       color: var(--fg);
@@ -120,10 +120,10 @@
       line-height:1;
       display: inline-flex; align-items: center; justify-content: center;
     }
-    .footer-copy-btn:hover { color:var(--accent); }
+    .footer-copy-btn:hover { color:var(--accent-text); }
     /* Delete action — same chrome as copy/download/edit but hover reveals
        the destructive red tint so the user can tell it's not a benign op. */
-    .footer-delete-btn:hover { color: var(--red); }
+    .footer-delete-btn:hover { color: var(--accent-text); }
     .regen-btn {
       background:none; border:none;
       color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
@@ -131,7 +131,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .regen-btn:hover { color:var(--accent); }
+    .regen-btn:hover { color:var(--accent-text); }
     .fork-btn {
       background:none; border:none;
       color:var(--color-muted-alt); font-size:1.1rem; cursor:pointer;
@@ -139,7 +139,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .fork-btn:hover { color:var(--accent); }
+    .fork-btn:hover { color:var(--accent-text); }
     .msg-action-btn {
       background:none; border:none;
       color:var(--muted, var(--color-muted-alt)); font-size:1.1rem; cursor:pointer;
@@ -147,10 +147,10 @@
       transition: color .15s;
       line-height:1;
     }
-    .msg-action-btn:hover { color:var(--accent); }
+    .msg-action-btn:hover { color:var(--accent-text); }
     .msg-action-btn[data-action="shorten"] {   font-size:1.25rem; }
     .msg-delete-btn { position:relative; top:1px; }
-    .msg-delete-btn:hover { color:var(--red); }
+    .msg-delete-btn:hover { color:var(--accent-text); }
     .msg-more-btn {
       font-size:0.7rem; letter-spacing:0.5px;
     }
@@ -197,7 +197,7 @@
       margin-left:auto;
       font-size:0.85em;
       font-family:inherit;
-      opacity:0.6;
+      opacity: 0.75;
     }
     .variant-divider {
       opacity:0.25;
@@ -232,7 +232,7 @@
       padding:4px 6px;
       font-size:1em;
       font-family:inherit;
-      opacity:0.7;
+      opacity: 0.75;
       line-height:1;
     }
     .variant-btn:hover { opacity:1; color:var(--fg); }
@@ -245,17 +245,17 @@
       padding:4px 4px;
       font-size:1em;
       font-family:inherit;
-      opacity:0.7;
+      opacity: 0.75;
       line-height:1;
     }
     .variant-num:hover { opacity:1; color:var(--fg); }
     .variant-num:disabled { opacity:0.5; cursor:default; }
     .variant-slash {
-      opacity:0.4;
+      opacity: 0.75;
       font-size:1em;
     }
     .stopped-indicator {
-      color:var(--red);
+      color:var(--accent-text);
       margin-top:8px;
       font-size:0.85em;
       opacity:0.8;
@@ -294,21 +294,21 @@
       font-size:0.85em;
     }
     .msg-edit-save:hover { border-color:var(--color-save-green, #4caf50); color:var(--color-save-green, #4caf50); }
-    .msg-edit-cancel:hover { border-color:var(--red); color:var(--red); }
+    .msg-edit-cancel:hover { border-color:var(--red); color:var(--accent-text); }
 
     /* Edited indicator — similar to stopped-indicator */
     .edited-indicator {
       color:var(--fg);
       margin-top:8px;
       font-size:0.85em;
-      opacity:0.4;
+      opacity: 0.75;
       font-style:italic;
     }
     .continue-btn {
       background:none;
       border:none;
       color:var(--fg);
-      opacity:0.5;
+      opacity: 0.75;
       cursor:pointer;
       font-size:2.6em;
       padding:2px 2px 0;
@@ -333,14 +333,14 @@
       opacity:1;
     }
     .rounds-exhausted .rounds-exhausted-label {
-      color:color-mix(in srgb, var(--fg) 60%, transparent);
+      color:var(--fg-secondary);
       font-size:0.95em;
     }
     .rounds-exhausted .continue-btn {
       font-size:0.9em;
       font-weight:600;
       opacity:1;
-      color:var(--bg);
+      color:var(--on-accent);
       background:var(--accent, var(--red));
       border-radius:999px;
       padding:4px 14px;
@@ -375,7 +375,7 @@
       transition: color .15s;
       line-height:1;
     }
-    .edit-btn:hover { color:var(--accent); }
+    .edit-btn:hover { color:var(--accent-text); }
     .edit-textarea {
       width:100%; background:var(--bg); color:var(--fg);
       border:1px solid var(--border); border-radius:6px;
@@ -433,7 +433,7 @@
        also accent-coloured — clearer that this is the confirm action. */
     pre .edit-code.active {
       opacity: 1;
-      color: var(--accent-primary, var(--red));
+      color: var(--accent-text);
       border-color: var(--accent-primary, var(--red));
       background: color-mix(in srgb, var(--accent-primary, var(--red)) 12%, var(--bg));
     }
@@ -460,7 +460,7 @@
     .setup-trigger-link:hover,
     .setup-clickable-provider:hover,
     .setup-clickable-code:hover {
-      color: var(--accent, var(--red)) !important;
+      color: var(--accent-text) !important;
       opacity: 0.9;
     }
 
@@ -483,7 +483,7 @@
       content: 'EDITING';
       position: absolute; top: 0; left: 0;
       padding: 2px 8px;
-      font-size: 9px; font-weight: 700; letter-spacing: 0.5px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
       background: var(--accent-primary, var(--red));
       color: #fff;
       border-radius: 0 0 4px 0;
@@ -572,15 +572,15 @@
     }
     .code-runner-pre {
       margin:0; padding:0;
-      font-family:'Fira Code', 'Courier New', monospace;
+      font-family:var(--font-mono);
       font-size:0.9em; line-height:1.5;
       white-space:pre-wrap; word-break:break-word;
       color:var(--fg);
       background:none !important;
       border:none !important;
     }
-    .code-runner-error { color:var(--red); }
-    .code-runner-loading { font-style:italic; color:var(--red); padding:4px 0; }
+    .code-runner-error { color:var(--accent-text); }
+    .code-runner-loading { font-style:italic; color:var(--accent-text); padding:4px 0; }
     /* Labeled copy pill — pinned top-right INSIDE the run-output panel, not
        in a separate footer. Panel is position:relative so absolute works. */
     .code-runner-copy-inline {
@@ -594,7 +594,7 @@
     }
     .code-runner-copy-inline:hover {
       border-color: var(--accent-primary, var(--red));
-      color: var(--accent-primary, var(--red));
+      color: var(--accent-text);
     }
     /* Reserve room on the right so the output text doesn't slide under
        either the Copy pill or the Close X. Applies to both the chat run

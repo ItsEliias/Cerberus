@@ -126,7 +126,7 @@
 .ge-adj-row > label {
   flex: 0 0 96px;
   font-size: 10px;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 .ge-adj-row input[type="range"] {
   flex: 1 1 auto;
@@ -179,14 +179,14 @@
   flex: 0 0 34px;
   margin-left: 0;
   padding: 0 2px;
-  font-size: 10px; opacity: 0.7; text-align: left;
+  font-size: 10px; opacity: 0.75; text-align: left;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: text;
 }
 .ge-adj-value:hover { opacity: 1; }
 .ge-adj-cb-tone {
-  font-size: 10px; opacity: 0.55; font-style: italic;
+  font-size: 10px; opacity: 0.75; font-style: italic;
   margin: 2px 0 0;
   line-height: 1;
 }
@@ -352,7 +352,7 @@
 .ge-btn.active {
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, var(--bg));
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 .ge-btn-sm { padding: 3px 6px; font-size: 10px; }
 /* Busy state on AI tool buttons — whirlpool + verb text side by side. */
@@ -383,7 +383,7 @@
 .ge-inpaint-mode-btn {
   font-size: 11px;
   padding: 4px 8px;
-  opacity: 0.6;
+  opacity: 0.75;
   border: 1px solid var(--border);
 }
 .ge-inpaint-mode-btn:hover { opacity: 0.85; }
@@ -391,7 +391,7 @@
   opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-weight: 600;
 }
 /* Wand New / + Add / − Subtract segmented toggle. */
@@ -399,7 +399,7 @@
   flex: 1 1 0;
   font-size: 11px;
   padding: 4px 6px;
-  opacity: 0.6;
+  opacity: 0.75;
   border: 1px solid var(--border);
 }
 .ge-wand-mode-btn:hover { opacity: 0.85; }
@@ -407,12 +407,12 @@
   opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-weight: 600;
 }
 .ge-wand-live-btn {
   flex: 0 0 auto;
-  opacity: 0.6;
+  opacity: 0.75;
   min-width: 46px;
   height: 22px;
   padding: 0 10px !important;
@@ -427,7 +427,7 @@
   opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-weight: 600;
 }
 /* Top-bar buttons (undo/redo, zoom +/-, Fit, 1:1, Resize, Edge, Import,
@@ -442,7 +442,7 @@
 .ge-topbar input { position: relative; top: -2px; }
 /* The tiny "Gen" / "Inpaint" inline labels now look too high relative to
    the shifted-up controls — nudge them down 2 px to re-align. */
-.ge-topbar span[style*="font-size:9px"] { position: relative; top: 2px; }
+.ge-topbar span[style*="font-size:10px"] { position: relative; top: 2px; }
 /* The Gen and Inpaint model selects — must visually sit on the same line as
    the small "Gen" / "Inpaint" labels (which are at top:2px). Use !important
    so this beats the generic `.ge-topbar select` rule above no matter what
@@ -476,9 +476,9 @@
 }
 .ge-stacked-btn .ge-stacked-glyph svg { display: block; }
 .ge-stacked-btn .ge-stacked-label {
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
-  opacity: 0.65;
+  opacity: 0.75;
   font-weight: 600;
   position: relative;
   top: 2px;
@@ -509,9 +509,9 @@
   height: 16px;
 }
 .ge-zoom-stack .ge-zoom-label {
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
-  opacity: 0.65;
+  opacity: 0.75;
   font-weight: 600;
   position: relative;
   top: 4px;
@@ -611,7 +611,7 @@
 /* Sub-menu label inside the Filter / Image dropdown — small uppercase
    header so "Blur" / "Selection" reads as a category, not an action. */
 .ge-filter-submenu-label {
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   opacity: 0.45;
@@ -657,7 +657,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 .ge-filter-row {
   display: flex;
@@ -666,7 +666,7 @@
 }
 .ge-filter-row label {
   font-size: 10px;
-  opacity: 0.7;
+  opacity: 0.75;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -697,7 +697,7 @@
 }
 .ge-edge-label {
   font-size: 11px;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 .ge-edge-input {
   padding: 6px 8px;
@@ -717,7 +717,7 @@
 .ge-edge-hint {
   margin: 0;
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   line-height: 1.4;
 }
 
@@ -742,7 +742,7 @@
 }
 .ge-canvas-prompt-field > span {
   font-size: 11px;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 .ge-canvas-prompt-field input {
   width: 100%;
@@ -757,14 +757,14 @@
 .ge-canvas-prompt-field input:focus { outline: none; border-color: var(--red); }
 .ge-canvas-prompt-x {
   font-size: 18px;
-  opacity: 0.4;
+  opacity: 0.75;
   align-self: center;
   padding-bottom: 8px;
 }
 .ge-canvas-prompt-hint {
   margin: 12px 0 0;
   font-size: 11px;
-  opacity: 0.5;
+  opacity: 0.75;
   text-align: center;
 }
 
@@ -775,7 +775,7 @@
   font-weight: 600;
 }
 .ge-btn-primary:hover { background: color-mix(in srgb, var(--red) 85%, #000); }
-.ge-zoom-label { font-size: 10px; opacity: 0.5; }
+.ge-zoom-label { font-size: 10px; opacity: 0.75;  }
 
 /* Nudge whirlpool spinners 1px down so they sit on the text baseline
    when placed inside action buttons (Generate, Harmonize, etc). */
@@ -1177,11 +1177,11 @@ button .spinner-whirlpool {
   cursor: pointer;
   font-size: 12px;
   padding: 0 2px;
-  opacity: 0.4;
+  opacity: 0.75;
   transition: opacity 0.1s;
 }
 .ge-layer-btn:hover { opacity: 0.8; }
-.ge-layer-btn.danger:hover { color: var(--red); opacity: 1; }
+.ge-layer-btn.danger:hover { color: var(--accent-text); opacity: 1; }
 
 /* Crop apply button */
 .ge-crop-apply {
@@ -1212,7 +1212,7 @@ button .spinner-whirlpool {
   -webkit-appearance: none;
   margin: 0;
 }
-.ge-crop-x { font-size: 11px; opacity: 0.5; }
+.ge-crop-x { font-size: 11px; opacity: 0.75;  }
 .ge-crop-apply-btn {
   padding: 4px 10px;
   background: var(--red);
@@ -1322,7 +1322,7 @@ button .spinner-whirlpool {
 .ge-inpaint-model-row label {
   flex: 0 0 auto;
   font-size: 10px;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 .ge-inpaint-model-row #ge-ai-inpaint {
   flex: 1 1 auto;

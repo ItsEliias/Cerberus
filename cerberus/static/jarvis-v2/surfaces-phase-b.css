@@ -28,7 +28,6 @@ body.jx2-active .email-item:hover {
   border-color: var(--jx2-border-glow);
 }
 
-body.jx2-active .email-item.email-selected,
 body.jx2-active .email-item[aria-selected="true"] {
   background:   rgba(192, 57, 43, 0.12);
   border-color: var(--jx2-crimson-500);
@@ -47,14 +46,14 @@ body.jx2-active #email-folder-select {
 /* Empty inbox */
 body.jx2-active .email-loading {
   display:         flex;
+  flex-direction:  column;
   align-items:     center;
   justify-content: center;
+  gap:             6px;
   padding:         var(--jx2-space-8) var(--jx2-space-4);
-  color:           var(--jx2-fg-muted);
-  font-family:     var(--jx2-font-mono);
-  font-size:       var(--jx2-text-caption);
-  letter-spacing:  var(--jx2-tracking-hud);
-  text-transform:  uppercase;
+  color:           var(--fg-secondary);
+  font-family:     var(--font-body);
+  font-size:       13px;
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -186,18 +185,6 @@ body.jx2-active .cal-view-btn.active {
 /* Calendar grid — calm (dense data: hairline only, no scanlines) */
 body.jx2-active .cal-grid {
   background: var(--jx2-surface-base);
-}
-
-body.jx2-active .cal-day-cell {
-  border: 1px solid var(--jx2-border-hairline) !important;
-}
-
-body.jx2-active .cal-day-cell:hover {
-  background: rgba(192, 57, 43, 0.04) !important;
-}
-
-body.jx2-active .cal-day-cell.today {
-  border-color: var(--jx2-crimson-500) !important;
 }
 
 /* Calendar empty state — HUD frame */

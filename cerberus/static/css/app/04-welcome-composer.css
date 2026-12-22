@@ -27,7 +27,7 @@
       margin: 0;
       height: 24px;
       padding: 0 8px;
-      font-size: 9px;
+      font-size: 10px;
     }
     /* Inline "+" action on a tool/section row (Library → new document,
        Email → compose). Sizing forced + min-* zeroed so the mobile
@@ -77,7 +77,7 @@
       opacity: 0;
       pointer-events: none;
       white-space: nowrap;
-      font-size: 9.5px;
+      font-size: 10px;
       line-height: 1;
       letter-spacing: 0.02em;
       transition: opacity 0.18s ease, transform 0.22s ease;
@@ -97,11 +97,11 @@
     }
     .list-item-plus-btn:hover {
       background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     .list-item span {
       color: var(--fg);
-      font-size: 9.75px;
+      font-size: 10px;
     }
     .grow {
       flex: 1;
@@ -163,7 +163,7 @@
       transition: margin-left 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
                   margin-right 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
     }
-    .chat-meta { font-size:12px; color:color-mix(in srgb, var(--fg) 60%, transparent); margin-bottom:6px; }
+    .chat-meta { font-size:12px; color:var(--fg-secondary); margin-bottom:6px; }
     .chat-history {
       flex:1;
       overflow-y:auto;
@@ -255,15 +255,15 @@
     }
     #welcome-screen .welcome-sub {
       font-size:0.85rem;
-      color:color-mix(in srgb, var(--fg) 60%, transparent);
-      opacity:0.6;
+      color:var(--fg-secondary);
+      opacity:0.72;
       line-height:1.5;
       max-width:300px;
     }
     #welcome-screen .welcome-tip {
       font-size:0.75rem;
       color:var(--fg);
-      opacity:0.2;
+      opacity:0.72;
       margin-top:24px;
       max-width:320px;
       line-height:1.4;
@@ -274,7 +274,7 @@
       background: none;
       border: 1px solid var(--border);
       color: var(--fg);
-      opacity: 0.25;
+      opacity: 0.72;
       cursor: pointer;
       padding: 6px 12px;
       border-radius: 20px;
@@ -293,7 +293,7 @@
     }
     .incognito-btn.active {
       opacity: 1;
-      color: var(--accent);
+      color: var(--accent-text);
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 10%, transparent);
     }
@@ -387,7 +387,7 @@
     .role-provider-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
     .role-provider-logo svg { width: 12px; height: 12px; }
     .msg-user .role {
-      color: color-mix(in srgb, var(--fg) 60%, transparent);
+      color: var(--fg-secondary);
     }
     .msg-user .role::before {
       background: color-mix(in srgb, var(--fg) 40%, transparent);
@@ -429,7 +429,7 @@
   border: 1px solid color-mix(in srgb, var(--red) 34%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--red) 8%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
   font: inherit;
   font-size: 0.78em;
   line-height: 1.45;
@@ -481,7 +481,7 @@
     }
     .rag-sources summary {
       cursor: pointer;
-      color: var(--red);
+      color: var(--accent-text);
       font-weight: bold;
       font-size: 11px;
     }
@@ -493,12 +493,12 @@
       border-left: 2px solid var(--red);
     }
     .rag-similarity {
-      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      color: var(--fg-muted);
       font-size: 10px;
       margin-left: 6px;
     }
     .rag-snippet {
-      color: color-mix(in srgb, var(--fg) 65%, transparent);
+      color: var(--fg-secondary);
       font-size: 11px;
       margin-top: 4px;
       white-space: pre-wrap;
@@ -509,14 +509,14 @@
       background: none;
       border: 1px solid var(--border);
       border-radius: 4px;
-      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      color: var(--fg-muted);
       cursor: pointer;
       font-size: 10px;
       padding: 1px 5px;
     }
     .rag-file-delete:hover { color: var(--fg); border-color: var(--fg); }
     .rag-file-size {
-      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      color: var(--fg-muted);
       font-size: 10px;
       margin-left: 4px;
     }
@@ -525,24 +525,24 @@
       border-radius: 6px;
       padding: 12px;
       text-align: center;
-      color: color-mix(in srgb, var(--fg) 45%, transparent);
+      color: var(--fg-muted);
       font-size: 11px;
       cursor: pointer;
       transition: border-color 0.2s;
     }
     .rag-upload-zone.dragover {
       border-color: var(--red);
-      color: var(--red);
+      color: var(--accent-text);
     }
     .msg .timestamp {
       font-size: 10px;
-      color: color-mix(in srgb, var(--fg) 45%, transparent);
+      color: var(--fg-muted);
       margin-top: 4px;
       text-align: right;
-      opacity: 0.7;
+      opacity: 0.75;
     }
     .msg-user .timestamp {
-      color: color-mix(in srgb, var(--fg) 72%, transparent);
+      color: var(--fg-secondary);
     }
     pre {
       overflow: hidden;
@@ -566,7 +566,7 @@
       margin: 8px 0 4px 0;
       color: var(--fg);
     }
-    .loading { color:var(--red); font-style:italic; }
+    .loading { color:var(--accent-text); font-style:italic; }
     #chat-form { display:none; }
 
     /* Unified chat input bar */
@@ -615,7 +615,7 @@
       z-index: 1;
     }
     .ghost-text-overlay .ghost-suggestion {
-      color: color-mix(in srgb, var(--fg) 30%, transparent);
+      color: var(--fg-muted);
     }
     .chat-input-bar textarea#message {
       width: 100%;
@@ -632,7 +632,7 @@
       transition: height 0.12s ease-out;
     }
     .chat-input-bar textarea#message::placeholder {
-      color: color-mix(in srgb, var(--fg) 35%, transparent);
+      color: var(--fg-muted);
     }
     .chat-input-bottom {
       display: flex;
@@ -768,13 +768,13 @@
     /* Accent color for Research, Compare toolbar indicators */
     #research-toggle-btn.active,
     .tool-indicator.active {
-      color: var(--red);
+      color: var(--accent-text);
       background: color-mix(in srgb, var(--red) 12%, transparent);
     }
     /* Research button glow while actively running */
     #research-toggle-btn.research-running {
       opacity: 1 !important;
-      color: var(--red);
+      color: var(--accent-text);
       animation: research-pulse 2s ease-in-out infinite;
     }
     .tool-indicator-x {
@@ -807,7 +807,7 @@
     }
     #overflow-doc-btn.has-docs,
     #overflow-doc-btn.active {
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       opacity: 1;
     }
     #overflow-doc-btn.has-docs.active {

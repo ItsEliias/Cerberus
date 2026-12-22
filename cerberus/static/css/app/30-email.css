@@ -5,7 +5,7 @@
 }
 #group-toggle-btn.active,
 .overflow-menu-item#overflow-group-btn.active {
-  color: var(--red);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 /* Group model picker — match app theme */
@@ -57,13 +57,13 @@
   display: inline-flex; align-items: center; gap: 4px;
   background: color-mix(in srgb, var(--accent, var(--red)) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 30%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
    padding: 1px 6px;  font-weight: 600;
   text-transform: lowercase;
 }
 .email-spam-unflag {
   background: none; border: none; color: inherit; cursor: pointer;
-  padding: 0 2px; font-size: 10px; line-height: 1; opacity: 0.6;
+  padding: 0 2px; font-size: 10px; line-height: 1; opacity: 0.75;
 }
 .email-spam-unflag:hover { opacity: 1; color: var(--fg); }
 /* Unread state is now a subtle icon, not full styling */
@@ -118,12 +118,12 @@
    visually flip while the pointer is still over it. */
 .email-card-done:not(.active):hover {
   opacity: 0.75 !important;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
-.email-card-done.active { opacity: 0.95; color: var(--accent-primary, var(--red)); }
+.email-card-done.active { opacity: 0.95; color: var(--accent-text); }
 .email-card-done.active:hover {
   opacity: 0.95 !important;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 .email-card-done.just-checked {
   animation: check-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -307,7 +307,7 @@
 .recipient-chip-copy:hover,
 .recipient-chip-copy.copied {
   opacity: 1;
-  color: var(--accent-primary, var(--red));
+  color: var(--accent-text);
 }
 .recipient-chip-copy[hidden] {
   display: none !important;
@@ -384,8 +384,7 @@
   padding: 14px;
   min-height: 0;
   /* Use the OS colored emoji font for incoming mail content */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
-               "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla";
+  font-family: var(--font-body);
   font-variant-emoji: emoji;
 }
 /* When rendering HTML emails, override pre-wrap so layout works */
@@ -432,7 +431,7 @@
   gap: 6px;
 }
 .from-sender-loading { display: flex; justify-content: center; padding: 24px 0; }
-.from-sender-empty { padding: 16px 12px; font-size: 11px; opacity: 0.6; }
+.from-sender-empty { padding: 16px 12px; font-size: 11px; opacity: 0.75;  }
 /* Chat-bubble feel — each email row is a self-contained darker bubble. */
 .from-sender-row {
   position: relative;
@@ -537,12 +536,12 @@
 .from-sender-row:hover .from-sender-att { opacity: 0.85; }
 .from-sender-date {
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 .from-sender-folder {
-  font-size: 9px;
-  opacity: 0.6;
+  font-size: 10px;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   background: color-mix(in srgb, var(--fg) 10%, transparent);
@@ -562,7 +561,7 @@
 }
 .from-sender-header-empty {
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.75;
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
@@ -580,7 +579,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
   position: relative;
   top: -4px;
@@ -618,7 +617,7 @@
 .from-sender-toggle.is-active {
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 40%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 1;
   /* Grow vertically to match the chip's height when the filter is engaged. */
   align-self: stretch;
@@ -688,7 +687,7 @@
 .from-sender-suggest-item .suggest-name { font-weight: 500; }
 .from-sender-suggest-item .suggest-addr {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   margin-left: auto;
   white-space: nowrap;
   overflow: hidden;
@@ -704,7 +703,7 @@
   gap: 4px;
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 999px;
   padding: 2px 4px 2px 8px;
   font-size: 11px;
@@ -732,7 +731,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
+  opacity: 0.75;
   position: relative;
   top: -4px;
   transition: opacity 0.12s, background 0.12s;
@@ -798,7 +797,7 @@
 .email-summary-header {
   display: flex; align-items: center; gap: 5px;
   font-size: 10px; font-weight: 600; text-transform: uppercase;
-  color: var(--accent-primary, var(--red)); opacity: 0.85;
+  color: var(--accent-text); opacity: 0.85;
   margin-bottom: 6px; letter-spacing: 0.4px;
 }
 .email-summary-content {
@@ -824,7 +823,7 @@
   display: flex; align-items: center; gap: 5px;
   padding: 6px 14px;
   font-size: 10px; font-weight: 600; text-transform: uppercase;
-  color: var(--fg); opacity: 0.7;
+  color: var(--fg); opacity: 0.75;
   cursor: pointer; user-select: none;
   letter-spacing: 0.4px;
 }
@@ -922,7 +921,7 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
-  opacity: 0.55;
+  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -953,7 +952,7 @@
   background-color: transparent !important;
   text-shadow: none;
   font-style: normal;
-  opacity: 0.7;
+  opacity: 0.75;
   user-select: none;
   border-radius: 0;
 }
@@ -988,9 +987,9 @@
   padding: 4px 0;
   cursor: pointer;
   list-style: none; list-style-type: none;
-  font-size: 9.5px; font-weight: 600; text-transform: uppercase;
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: var(--fg); opacity: 0.55;
+  color: var(--fg); opacity: 0.75;
   user-select: none;
 }
 /* Suppress the global `summary::before { content: '▶' }` rule from

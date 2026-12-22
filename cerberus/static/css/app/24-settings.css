@@ -91,15 +91,15 @@
 .shortcut-warn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 14px; height: 14px; border-radius: 50%; background: var(--warn); color: #fff;
-  font-size: 9px; font-weight: 700; margin-left: 4px;
+  font-size: 10px; font-weight: 700; margin-left: 4px;
 }
 .shortcut-controls { display: flex; align-items: center; gap: 4px; }
 /* Inline hint shown while rebinding a shortcut ("press a key" → "↵ Enter
    to save"). Subtle so it doesn't compete with the key caps. */
 .shortcut-hint {
   font-size: 10px;
-  opacity: 0.6;
-  color: var(--accent, var(--red));
+  opacity: 0.75;
+  color: var(--accent-text);
   white-space: nowrap;
   margin-right: 2px;
 }
@@ -117,7 +117,7 @@
   padding: 2px 8px;
   border: 1px dashed var(--border);
   border-radius: 4px;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 .shortcut-key-unset:hover .shortcut-unset { border-color: var(--accent, var(--red)); color: var(--fg); }
 .shortcut-key kbd {
@@ -127,7 +127,7 @@
      normal text and clearly mark "this is a key you press". */
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, var(--bg));
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 40%, var(--border));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 3px;
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent, var(--red)) 25%, transparent);
   line-height: 1.4;

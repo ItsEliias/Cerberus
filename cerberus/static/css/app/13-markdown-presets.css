@@ -107,8 +107,7 @@ details ul {
 details li {
   margin-bottom: 5px;
   line-height: 1.4;
-  font-size: 0.85em;  /* Smaller list items */
-}
+  font-size: 0.85em;  /* Smaller list items */;}
 
 details strong {
   color: var(--hl-string);
@@ -132,7 +131,7 @@ details .source-link {
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 4px;
   font-size: 0.75em;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 details .source-link:hover {
@@ -142,14 +141,13 @@ details .source-link:hover {
 
 /* Research report links - clean and subtle */
 details a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   font-weight: normal;  /* Remove bold */
   font-size: 0.85em;
   opacity: 0.9;
   transition: all 0.2s ease;
-  word-break: break-all;  /* Break long URLs nicely */
-}
+  word-break: break-all;  /* Break long URLs nicely */;}
 
 details a:hover {
   color: var(--color-link-hover);
@@ -220,7 +218,7 @@ details a:hover {
 .hljs-name { color: var(--hl-keyword); }
 
 /* Deletion/diff */
-.hljs-deletion { color: var(--red); }
+.hljs-deletion { color: var(--accent-text); }
 
 /* Symbol, special */
 .hljs-symbol { color: var(--hl-string); }
@@ -270,7 +268,7 @@ details a:hover {
   color: var(--hl-comment, #828997);
 }
 .doc-editor-highlight .language-markdown .hljs-symbol {
-  color: var(--red);
+  color: var(--accent-text);
 }
 /* Standalone [bracketed text] — scene directions, annotations */
 .doc-editor-highlight .language-markdown .md-bracket {
@@ -358,7 +356,7 @@ details a:hover {
 }
 
 .preset-tab.active {
-  color: var(--red);
+  color: var(--accent-text);
   border-bottom-color: var(--red);
 }
 
@@ -461,7 +459,7 @@ details a:hover {
   margin-top: -4px;
   margin-bottom: 10px;
   padding: 0 2px;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 .preset-temp-hints span {
   flex: 1;
@@ -555,7 +553,7 @@ details a:hover {
 }
 .preset-save-template-btn:hover {
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 
 .char-prompt-wrap {
@@ -580,7 +578,7 @@ details a:hover {
   z-index: 1;
 }
 .char-expand-btn:hover {
-  color: var(--red);
+  color: var(--accent-text);
   border-color: var(--red);
 }
 .char-expand-btn.expanding {
@@ -598,7 +596,7 @@ details a:hover {
   background: none;
   border: none;
   color: var(--fg);
-  opacity: 0.5;
+  opacity: 0.75;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -607,7 +605,7 @@ details a:hover {
 }
 .memory-scope-btn.active {
   background: color-mix(in srgb, var(--red) 12%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
   opacity: 1;
 }
 .memory-scope-btn:hover:not(.active) {
@@ -714,7 +712,7 @@ details a:hover {
 .preset-mem-choice.active {
   background: color-mix(in srgb, var(--red) 12%, transparent);
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
 }
 .preset-mem-choice:hover:not(.active) {
   background: color-mix(in srgb, var(--fg) 6%, transparent);

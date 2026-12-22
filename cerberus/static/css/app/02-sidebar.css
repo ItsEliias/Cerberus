@@ -28,7 +28,7 @@
       transform: translateY(-50%);
       background: color-mix(in srgb, var(--accent) 12%, transparent);
       border: 1px solid var(--accent);
-      color: var(--accent);
+      color: var(--accent-text);
       cursor: pointer;
       padding: 4px;
       border-radius: 6px;
@@ -67,7 +67,7 @@
     }
     .chat-new-btn:hover {
       opacity: 1;
-      color: var(--accent);
+      color: var(--accent-text);
     }
     /* Flip new-chat and incognito when sidebar is on the right */
     body:has(.sidebar.right-side) .chat-new-btn {
@@ -120,7 +120,7 @@
       color: var(--danger, #f44);
       font-size: 0.8em;
       margin-left: 4px;
-      opacity: 0.7;
+      opacity: 0.75;
     }
     .chat-meta-overlay:empty,
     .chat-meta-overlay:not(:has(#current-meta:not(:empty))) {
@@ -272,13 +272,13 @@
       font-size: 10px;
       font-weight: 600;
       color: var(--fg);
-      opacity: 0.7;
+      opacity: 0.75;
       flex-shrink: 0;
       text-transform: uppercase;
     }
 
     .user-bar-name {
-      font-size: 9.75px;
+      font-size: 10px;
       font-weight: 500;
       color: var(--fg);
       opacity: 0.8;
@@ -476,14 +476,14 @@
       height: 34px;
       border: none;
       background: transparent;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
       font-size: 16px;
       border-radius: 6px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      opacity: 0.5;
+      opacity: 0.75;
       transition: opacity 0.08s, background 0.08s;
     }
     .rail-notes-badge {
@@ -495,8 +495,8 @@
       padding: 0 3px;
       border-radius: 7px;
       background: color-mix(in srgb, var(--accent) 85%, var(--bg));
-      color: var(--bg);
-      font-size: 9px;
+      color: var(--on-accent);
+      font-size: 10px;
       font-weight: 700;
       line-height: 14px;
       text-align: center;
@@ -532,7 +532,7 @@
     /* Individual card — subtle accent border tint when a reminder has fired */
     .note-card.note-card-reminder-due .note-card-reminder {
       background: color-mix(in srgb, var(--red) 22%, transparent);
-      color: var(--red);
+      color: var(--accent-text);
       font-weight: 600;
     }
     .icon-rail-btn:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -825,7 +825,7 @@
       padding: 0 4px;
       background: var(--accent, var(--red));
       color: #fff;
-      font-size: 9px;
+      font-size: 10px;
       font-weight: 700;
       line-height: 16px;
       text-align: center;
@@ -842,7 +842,7 @@
       padding: 0 6px;
       background: var(--accent, var(--red));
       color: #fff;
-      font-size: 9px;
+      font-size: 10px;
       font-weight: 700;
       line-height: 16px;
       white-space: nowrap;
@@ -854,7 +854,7 @@
     .minimized-dock-x {
       display: inline-flex; align-items: center; justify-content: center;
       width: 16px; height: 16px; border-radius: 50%;
-      font-size: 14px; line-height: 1; opacity: 0.4;
+      font-size: 14px; line-height: 1; opacity: 0.75;
       margin-left: 3px;
     }
     .minimized-dock-x:hover { opacity: 1; background: color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -944,7 +944,7 @@
       stroke: var(--accent, var(--red));
       position: relative;
       left: -1px;
-      color: var(--accent, var(--red));
+      color: var(--accent-text);
     }
     /* Shared notification dot for sidebar section titles. Single source of
        truth so chats / email / assistant / future-section dots all sit at

@@ -9,94 +9,102 @@
  * ==================================================================== */
 
 /* ── Fonts ──────────────────────────────────────────────────────────── */
-/* Orbitron + JetBrains Mono confirmed by both frontend-design AND
-   ui-ux-pro-max ("cyberpunk, neon, glitch, hud, sci-fi, tactical").
-   IBM Plex Sans for body — legible, avoids banned Inter/Roboto list.
-   Self-hosted via static/fonts/ (@font-face in style.css). No CDN. */
+/* Self-hosted: css/fonts.css. One role each, everywhere:
+     --font-display  Orbitron        wordmark, screen titles, big numbers
+     --font-body     IBM Plex Sans   anything you read
+     --font-mono     JetBrains Mono  labels, status, data, code               */
 
 :root {
-  /* ── CRIMSON SPINE (7 shades) ─────────────────────────────────────
-   * Source: frontend-design skill (8-shade spine).
-   * Contrast vs surface-void (#09090a):
-   *   jx2-crimson-200: #ff9080 → 8.4:1 ✓ AAA
-   *   jx2-crimson-300: #f06b5a → 5.9:1 ✓ AA
-   *   jx2-crimson-400: #e04535 → 4.6:1 ✓ AA (large/UI)
-   *   jx2-crimson-500: #c0392b → 3.8:1 ✓ AA (large only; use for borders, not body)
-   *   jx2-crimson-600 and below: decorative fills only
+  /* ── PALETTE ──────────────────────────────────────────────────────
+   * The only place the default colours are written down. theme.js sets the
+   * first five inline when another preset is picked; everything below them
+   * is derived, so presets recolour the whole app and the Command Center.
+   * Keep THEMES.dark in js/theme.js the same as these five.
+   * ---------------------------------------------------------------- */
+  --bg:     #0b0b0d;   /* workspace */
+  --fg:     #e4e4e9;   /* text */
+  --panel:  #121215;   /* panels, sidebar, windows */
+  --border: #33262a;   /* neutral lines */
+  --red:    #c0392b;   /* brand crimson: fills, borders, icons */
+
+  /* Crimson #c0392b is 3.4:1 on the panels, too dark for small text. Text and
+     focus rings use a lighter step of the same hue (about 6:1). Browsers
+     without relative colours get the crimson one. */
+  --accent-text: #ec685b;
+  --focus-ring:  #ec685b;
+  --on-accent:   #fff;
+
+  --accent:         var(--red);
+  --accent-primary: var(--red);
+  --fg-secondary: color-mix(in srgb, var(--fg) 74%, var(--bg));
+  --fg-muted:     color-mix(in srgb, var(--fg) 58%, var(--bg));
+  --fg-dim:       var(--fg-muted);
+  --text-primary:   var(--fg);
+  --text-secondary: var(--fg-secondary);
+  --text-muted:     var(--fg-muted);
+
+  --font-display: 'Orbitron', 'JetBrains Mono', monospace;
+  --font-body:    var(--font-family, 'IBM Plex Sans', system-ui, sans-serif);
+  --font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ── CRIMSON SPINE ────────────────────────────────────────────────
+   * Brand steps that never follow a preset. 500 and darker are for fills
+   * and lines, never for text.
    * ---------------------------------------------------------------- */
   --jx2-crimson-900: #1a0505;
   --jx2-crimson-800: #2d0a0a;
   --jx2-crimson-700: #4a0f0f;
   --jx2-crimson-600: #7a1a1a;
-  --jx2-crimson-500: #c0392b;   /* CORE — brand anchor, wordmark, primary actions */
-  --jx2-crimson-400: #e04535;   /* hover state on core */
-  --jx2-crimson-300: #f06b5a;   /* highlight, focus rings */
-  --jx2-crimson-200: #ff9080;   /* glow tips, sparkline peaks */
+  --jx2-crimson-500: #c0392b;
+  --jx2-crimson-400: #e04535;
+  --jx2-crimson-300: #f06b5a;
+  --jx2-crimson-200: #ff9080;
 
-  /* ── SURFACE TIERS (OLED-grade) ───────────────────────────────────
-   * Source: frontend-design (depth stack) + ui-ux-pro-max (dark OLED).
-   * All vs jx2-fg-primary (#e8e8ec):
-   *   void   → 14.9:1 ✓ AAA   base   → 13.2:1 ✓ AAA
-   *   raised → 11.8:1 ✓ AAA   modal  → 10.4:1 ✓ AAA
-   * ---------------------------------------------------------------- */
-  --jx2-surface-void:   #09090a;  /* pure background — deep space */
-  --jx2-surface-base:   #0d0d0f;  /* primary panels, cards */
-  --jx2-surface-raised: #111115;  /* sidebar, active states */
-  --jx2-surface-modal:  #16161c;  /* modals, tooltips, popovers */
-  --jx2-surface-glass:  rgba(22, 22, 28, 0.72); /* frosted glass panels */
+  /* ── SURFACES: each step a little lighter than the one behind it ─── */
+  --jx2-surface-void:   var(--bg);
+  --jx2-surface-base:   var(--panel);
+  --jx2-surface-raised: color-mix(in srgb, var(--fg) 4%, var(--panel));
+  --jx2-surface-modal:  color-mix(in srgb, var(--fg) 6%, var(--panel));
+  --jx2-surface-glass:  color-mix(in srgb, var(--jx2-surface-modal) 88%, transparent);
 
-  /* ── FOREGROUND ────────────────────────────────────────────────────
-   * Source: ui-ux-pro-max (foreground: #F8FAFC adapted to cooler tint).
-   * Contrast vs surface-base (#0d0d0f):
-   *   jx2-fg-primary:   #e8e8ec → 14.9:1 ✓ AAA
-   *   jx2-fg-secondary: #9a9aaa → 7.8:1  ✓ AA
-   *   jx2-fg-muted:     #5a5a6a → 3.2:1  decorative only
-   * ---------------------------------------------------------------- */
-  --jx2-fg-primary:   #e8e8ec;
-  --jx2-fg-secondary: #9a9aaa;
-  --jx2-fg-muted:     #5a5a6a;
-  --jx2-fg-inverse:   #09090a;
+  /* ── FOREGROUND ──────────────────────────────────────────────────── */
+  --jx2-fg-primary:   var(--fg);
+  --jx2-fg-secondary: var(--fg-secondary);
+  --jx2-fg-muted:     var(--fg-muted);
+  --jx2-fg-inverse:   var(--bg);
 
-  /* ── BORDER TIERS ──────────────────────────────────────────────────
-   * Source: frontend-design (hairline/default/glow/bright).
-   * Hairline: always-on; edges panels against void bg.
-   * Glow: on hover/focus; readable intent signal.
+  /* ── BORDER TIERS ─────────────────────────────────────────────────
+   * Hairline: always on. Glow: hover and focus.
    * ---------------------------------------------------------------- */
-  --jx2-border-hairline: color-mix(in srgb, var(--red, #c0392b) 12%, transparent);
-  --jx2-border-default:  color-mix(in srgb, var(--red, #c0392b) 28%, transparent);
-  --jx2-border-glow:     color-mix(in srgb, var(--red, #c0392b) 55%, transparent);
-  --jx2-border-bright:   color-mix(in srgb, var(--red, #c0392b) 85%, transparent);
+  --jx2-border-hairline: color-mix(in srgb, var(--red) 16%, transparent);
+  --jx2-border-default:  color-mix(in srgb, var(--red) 30%, transparent);
+  --jx2-border-glow:     color-mix(in srgb, var(--red) 55%, transparent);
+  --jx2-border-bright:   color-mix(in srgb, var(--red) 85%, transparent);
 
-  /* ── STATUS COLORS (PROTECTED) ─────────────────────────────────────
-   * Source: ui-ux-pro-max (accent #22C55E preserved exactly).
-   * Never apply crimson where a status color communicates meaning.
-   * ---------------------------------------------------------------- */
+  /* ── STATUS (never crimson where the colour carries meaning) ─────── */
   --jx2-status-active:          #22c55e;
   --jx2-status-idle:            #f59e0b;
-  --jx2-status-processing:      #3b82f6;
-  --jx2-status-alert:           #ef4444;
+  --jx2-status-processing:      #60a5fa;
+  --jx2-status-alert:           #f87171;
   --jx2-status-active-tint:     rgba(34, 197, 94, 0.12);
   --jx2-status-idle-tint:       rgba(245, 158, 11, 0.12);
-  --jx2-status-processing-tint: rgba(59, 130, 246, 0.12);
-  --jx2-status-alert-tint:      rgba(239, 68, 68, 0.12);
+  --jx2-status-processing-tint: rgba(96, 165, 250, 0.12);
+  --jx2-status-alert-tint:      rgba(248, 113, 113, 0.12);
 
-  /* ── TYPE SCALE ────────────────────────────────────────────────────
-   * Fonts confirmed by frontend-design + ui-ux-pro-max:
-   *   Orbitron     — display/h1; "cyberpunk, hud, sci-fi, tactical"
-   *   JetBrains Mono — UI chrome, status, mono; "glitch, matrix"
-   *   IBM Plex Sans  — body/chat; legible, neutral, NOT banned
+  /* ── TYPE SCALE ───────────────────────────────────────────────────
+   * 10px is the floor. Nothing readable goes below it.
    * ---------------------------------------------------------------- */
-  --jx2-font-display: 'Orbitron', monospace;
-  --jx2-font-body:    'IBM Plex Sans', sans-serif;
-  --jx2-font-mono:    'JetBrains Mono', monospace;
+  --jx2-font-display: var(--font-display);
+  --jx2-font-body:    var(--font-body);
+  --jx2-font-mono:    var(--font-mono);
 
-  --jx2-text-display: 3.5rem;     /* 56px — hero counters, splash */
-  --jx2-text-h1:      2rem;       /* 32px — section titles */
-  --jx2-text-h2:      1.5rem;     /* 24px — subsection */
-  --jx2-text-h3:      1.125rem;   /* 18px — panel headers */
-  --jx2-text-body:    0.9375rem;  /* 15px — primary readable */
-  --jx2-text-mono:    0.875rem;   /* 14px — HUD, status, code */
-  --jx2-text-caption: 0.75rem;    /* 12px — labels, timestamps */
+  --jx2-text-display: 3.5rem;     /* hero counters, splash */
+  --jx2-text-h1:      2rem;       /* section titles */
+  --jx2-text-h2:      1.5rem;     /* subsection */
+  --jx2-text-h3:      1.125rem;   /* panel headers */
+  --jx2-text-body:    0.9375rem;  /* chat and notes */
+  --jx2-text-mono:    0.875rem;   /* status, code */
+  --jx2-text-caption: 0.75rem;    /* labels, timestamps */
 
   --jx2-weight-display: 700;
   --jx2-weight-h1:      600;
@@ -105,14 +113,11 @@
   --jx2-weight-body:    400;
   --jx2-weight-mono:    400;
 
-  /* Letter-spacing: 0.15em on HUD chrome (frontend-design rule) */
-  --jx2-tracking-hud:   0.15em;
+  --jx2-tracking-hud:   0.12em;
   --jx2-tracking-label: 0.08em;
   --jx2-tracking-body:  0em;
 
-  /* ── SPACING (4px base grid) ───────────────────────────────────────
-   * Source: ui-ux-pro-max ("4/8dp spacing system — Material Design")
-   * ---------------------------------------------------------------- */
+  /* ── SPACING (4px grid) ──────────────────────────────────────────── */
   --jx2-space-1:  4px;
   --jx2-space-2:  8px;
   --jx2-space-3:  12px;
@@ -130,7 +135,7 @@
    *   hover   — panel hover state (medium, directional)
    * ---------------------------------------------------------------- */
   --jx2-glow-focus:
-    0 0 0 1px var(--red, #c0392b),
+    0 0 0 1px var(--focus-ring),
     0 0 8px color-mix(in srgb, var(--red, #c0392b) 60%, transparent);
 
   --jx2-glow-lift:
@@ -181,6 +186,28 @@
   --jx2-z-modal:   40;
   --jx2-z-toast:   100;
   --jx2-z-max:     1000;
+}
+
+/* theme.js puts .light on <html> when the preset's background is light. */
+@supports (color: hsl(from red h s l)) {
+  :root {
+    --accent-text: hsl(from var(--red) h calc(s * 1.25) 64%);
+    --focus-ring:  var(--accent-text);
+  }
+}
+/* Black or white, whichever reads better on the chosen accent. */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --on-accent: oklch(from var(--red) clamp(0, (0.68 - l) * 1000, 1) 0 0);
+  }
+}
+:root.light {
+  --accent-text: color-mix(in srgb, var(--red) 62%, black);
+  --focus-ring:  var(--accent-text);
+  --jx2-status-active:     #15803d;
+  --jx2-status-idle:       #a16207;
+  --jx2-status-processing: #1d4ed8;
+  --jx2-status-alert:      #b91c1c;
 }
 
 /* ── KEYFRAMES ────────────────────────────────────────────────────────

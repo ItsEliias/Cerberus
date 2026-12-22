@@ -75,7 +75,7 @@
 .doclib-chip.active {
   background: color-mix(in srgb, var(--red) 15%, transparent);
   border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
 }
 /* Document library — language chip row */
 .doclib-lang-chips {
@@ -649,7 +649,7 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
 #doclib-panel-archive .doclib-chip {
   display: inline-flex;
   align-items: center;
-  font-size: 9px;
+  font-size: 10px;
   padding: 0 8px;
   border-radius: 10px;
 }
@@ -1125,8 +1125,8 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
   display: none;
   position: relative;
   padding: 8px 12px;
-  font-family: 'Berkeley Mono', 'SF Mono', 'Fira Code', monospace;
-  font-size: 9.5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   line-height: 1.5;
   color: var(--code-fg, var(--hl-fg, var(--fg)));
   border-top: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
@@ -1190,18 +1190,18 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
      modal font, which is the app font (Fira Code) on mobile and Inter on
      desktop (.modal-content's Inter rule is inside @media min-width:769px).
      Mirror that here so all three footers match in both contexts. */
-  font-family: var(--font-family, 'Fira Code', monospace);
+  font-family: var(--font-body);
   transition: border-color 0.15s, color 0.15s;
 }
 @media (min-width: 769px) {
   .doclib-card-action-btn {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-body);
     letter-spacing: -0.015em;
   }
 }
 .doclib-card-action-btn:hover {
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 .doclib-card-text-btn-danger {
   color: var(--color-danger, #e06c75);
@@ -1308,7 +1308,7 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
 }
 .doclib-chat-preview .doclib-chat-open-btn:hover {
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 .doclib-chat-preview-messages {
   margin-top: 6px;
@@ -1395,7 +1395,7 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
 /* Restore sits on the right of the Delete in archive previews. */
 .doclib-chat-restore-btn { margin-left: auto; }
 .doclib-chat-restore-btn:hover {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-color: var(--accent, var(--red));
 }
 /* Delete + Archive pin to the left of the actions row; the
@@ -1405,7 +1405,7 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
 .doclib-chat-archive-btn:hover,
 .doclib-chat-discuss-btn:hover,
 .doclib-chat-copy-btn:hover {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-color: var(--accent, var(--red));
 }
 .doclib-chat-delete-btn {

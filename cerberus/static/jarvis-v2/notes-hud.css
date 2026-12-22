@@ -30,11 +30,11 @@ body.jx2-active .notes-pane-header {
 /* // prefix + mono on the title */
 body.jx2-active .notes-pane-title {
   font-family: var(--jx2-font-mono);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   text-shadow: var(--jx2-hud-prefix-glow);
   position: relative;
   top: 0;
@@ -60,9 +60,9 @@ body.jx2-active .notes-pane-header .doc-action-icon-btn,
 body.jx2-active .notes-pane-header .notes-header-text-btn,
 body.jx2-active #notes-minimize-btn {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--fg, #c5c9d0) 55%, transparent);
+  color: var(--fg-secondary);
   border-radius: var(--jx2-radius-sm);
   transition: background 150ms, color 150ms, border-color 150ms;
 }
@@ -84,14 +84,14 @@ body.jx2-active .notes-search-bar {
 body.jx2-active .notes-search-bar .memory-search-input {
   font-family: var(--jx2-font-mono);
   letter-spacing: 0.04em;
-  background: color-mix(in srgb, var(--fg, #c5c9d0) 4%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
   border: 1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
-  color: var(--fg, #c5c9d0);
+  color: var(--fg);
 }
 @layer app {
   body.jx2-active .notes-search-bar .memory-search-input {
-    font-size: 9px !important;
+    font-size: 10px !important;
   }
 }
 
@@ -102,12 +102,12 @@ body.jx2-active .notes-search-bar .memory-search-input:focus {
 
 body.jx2-active .notes-select-trigger {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   border: 1px solid var(--jx2-hud-border);
   border-radius: var(--jx2-radius-sm);
-  background: color-mix(in srgb, var(--fg, #c5c9d0) 4%, transparent);
-  color: color-mix(in srgb, var(--fg, #c5c9d0) 55%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--fg-secondary);
 }
 
 body.jx2-active .notes-select-trigger:hover,
@@ -120,7 +120,7 @@ body.jx2-active .notes-select-trigger.active {
 /* ── Filter chips (label bar) ────────────────────────────────────────── */
 body.jx2-active .notes-label-chip {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border: 1px solid var(--jx2-hud-chip-border);
@@ -133,7 +133,7 @@ body.jx2-active .notes-label-chip {
 
 body.jx2-active .notes-label-chip:hover {
   border-color: var(--jx2-hud-hover-border);
-  color: var(--fg, #c5c9d0);
+  color: var(--fg);
   background: var(--jx2-hud-hover-bg);
 }
 
@@ -183,19 +183,19 @@ body.jx2-active .notes-pane .note-card.note-card-selected {
 body.jx2-active .notes-pane .note-card-title {
   font-size: 13px;
   font-weight: 600;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
 }
 
 /* Card preview — 12px, system-ui */
 body.jx2-active .notes-pane .note-content-preview {
   font-size: 12px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
 }
 
 /* Checklist items — done text line-through, muted */
 body.jx2-active .notes-pane .note-checkbox.done .note-check-text {
   text-decoration: line-through;
-  color: color-mix(in srgb, var(--fg, #c5c9d0) 35%, transparent);
+  color: var(--fg-muted);
 }
 
 /* Done check dot — crimson fill */
@@ -206,14 +206,10 @@ body.jx2-active .notes-pane .note-cl-row.done .note-cl-dot {
 }
 
 /* ── Footer ──────────────────────────────────────────────────────────── */
-body.jx2-active .notes-pane-footer {
-  background: var(--jx2-hud-surface) !important;
-  border-top: 1px solid var(--jx2-hud-border) !important;
-}
 
 body.jx2-active .notes-new-btn {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   border: 1px solid var(--jx2-hud-chip-border);
@@ -233,21 +229,21 @@ body.jx2-active .notes-new-btn:hover {
 /* Title input: 20px system-ui fw-600 (calm, readable) */
 body.jx2-active .notes-pane .note-form-title {
   font-size: 18px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   font-weight: 600;
 }
 
 /* Content textarea: 14px system-ui, readable */
 body.jx2-active .notes-pane .note-form-content {
   font-size: 14px;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   line-height: 1.7;
 }
 
 /* Form save/cancel buttons — HUD chip style */
 body.jx2-active .notes-pane .note-form-save {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border-radius: var(--jx2-radius-sm);

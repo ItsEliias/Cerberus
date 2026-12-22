@@ -83,7 +83,7 @@ input.cp-swatch-input {
   background: var(--bg, #000); color: var(--fg, #eee);
   border: 1px solid var(--border, #333);
   border-radius: 4px;
-  font-family: ui-monospace, 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 12px; text-transform: lowercase;
 }
 .cp-hex:focus { outline: none; border-color: var(--red, #e06c75); }
@@ -102,7 +102,7 @@ input.cp-swatch-input {
 .cp-eyedropper:hover:not(:disabled) { background: rgba(255,255,255,0.08); }
 .cp-section-label {
   font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px;
-  opacity: 0.5; margin-top: 10px; margin-bottom: 4px;
+  opacity: 0.75; margin-top: 10px; margin-bottom: 4px;
 }
 .cp-swatches {
   display: flex; flex-wrap: wrap; gap: 4px;
@@ -117,7 +117,7 @@ input.cp-swatch-input {
 }
 .cp-swatch:hover { transform: scale(1.15); }
 .cp-recent-empty {
-  font-size: 11px; opacity: 0.4; padding: 2px 0;
+  font-size: 11px; opacity: 0.75; padding: 2px 0;
 }
 
 /* PDF form export modal + signature modals — match the app theme via the
@@ -131,7 +131,7 @@ input.cp-swatch-input {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--red);
+  color: var(--accent-text);
   opacity: 0.85;
   margin-bottom: 6px;
 }
@@ -222,7 +222,7 @@ input.cp-swatch-input {
   line-height: 1;
   border: 1px solid var(--accent, var(--red));
   background: #fff;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-radius: 50%;
   cursor: pointer;
   opacity: 1;
@@ -454,12 +454,12 @@ body.theme-frosted .modal {
 .research-section-clear {
   font-size: 10px; padding: 0 8px; height: 22px;
   border-radius: 6px; border: 1px solid var(--border);
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
   background: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
   font-family: inherit; white-space: nowrap; transition: all 0.15s;
   position: relative; top: -2px;
 }
-.research-section-clear:hover { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
+.research-section-clear:hover { color: var(--accent-text); border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
 .research-section-clear svg { width: 11px; height: 11px; }
 
 /* Visual Report button tinted with the research type colour (--cat-color),
@@ -489,7 +489,7 @@ body.theme-frosted .modal {
 }
 .research-library-link {
   background: none; border: none; padding: 0; cursor: pointer;
-  font: inherit; color: var(--accent, var(--red)); text-decoration: underline;
+  font: inherit; color: var(--accent-text); text-decoration: underline;
 }
 .research-library-link:hover { opacity: 0.8; }
 
@@ -561,7 +561,7 @@ body.theme-frosted .modal {
   text-transform: uppercase;
   color: var(--fg-muted, #888);
   padding: 6px 10px 2px;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 .slash-ac-row {
   display: flex;
@@ -576,8 +576,8 @@ body.theme-frosted .modal {
 .slash-ac-row:hover { background-color: color-mix(in srgb, var(--accent, var(--red)) 10%, transparent); }
 .slash-ac-row-sel  { background-color: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent); }
 .slash-ac-token {
-  font-family: 'Fira Code', ui-monospace, monospace;
-  color: var(--accent, var(--red));
+  font-family: var(--font-mono);
+  color: var(--accent-text);
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -591,9 +591,9 @@ body.theme-frosted .modal {
 }
 .slash-ac-usage {
   color: var(--fg-muted, #888);
-  font-family: 'Fira Code', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 .slash-ac-empty {
@@ -602,7 +602,7 @@ body.theme-frosted .modal {
   font-style: italic;
 }
 .slash-ac-empty code {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 
 /* ══ iOS focus-zoom fix — touch devices only; desktop sizes untouched ══
@@ -642,11 +642,9 @@ body.theme-frosted .modal {
      onto M on touch). All three editor layers move together so the
      highlight/line-number overlay stays metrically aligned with the textarea. */
   .doc-font-m .doc-editor-textarea, .doc-font-m .doc-editor-highlight, .doc-font-m .doc-line-numbers {
-    font-size: 16px !important;   /* was 13px */
-  }
+    font-size: 16px !important;   /* was 13px */;}
   .doc-font-l .doc-editor-textarea, .doc-font-l .doc-editor-highlight, .doc-font-l .doc-line-numbers {
-    font-size: 18px !important;   /* was 15px — keep L > M */
-  }
+    font-size: 18px !important;   /* was 15px — keep L > M */;}
   /* Email compose rich-body. Medium (15px) zooms, so bump it; large (17px)
      is already ≥16px and never zoomed — leave it so we don't shrink it. */
   .doc-email-richbody.doc-font-m { font-size: 16px; }
@@ -667,7 +665,7 @@ body.theme-frosted .modal {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
 }
 .adm-copilot-coderow {
   display: flex;
@@ -678,10 +676,10 @@ body.theme-frosted .modal {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  color: var(--fg-muted);
 }
 .adm-copilot-code {
-  font-family: var(--mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -833,7 +831,7 @@ body.theme-frosted .modal {
 .hwfit-schedule-mirror-switch { transform: scale(0.85); transform-origin: left center; }
 .hwfit-sched-err {
   font-size: 12px;
-  color: var(--red, #ff6b6b);
+  color: var(--accent-text);
   display: none;
 }
 .hwfit-sched-err.is-visible { display: block; }
@@ -913,7 +911,7 @@ body.theme-frosted .modal {
 }
 .ask-user-option:disabled { cursor: default; }
 .ask-user-option-label { font-weight: 500; }
-.ask-user-option-desc { opacity: 0.65; font-size: 12px; }
+.ask-user-option-desc { opacity: 0.75; font-size: 12px;  }
 /* Free-text "Other" row: input + send, on one line. */
 .ask-user-other {
   display: flex;
@@ -937,7 +935,7 @@ body.theme-frosted .modal {
   position: fixed; inset: 0; z-index: 100000;
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   color: var(--fg);
 }
 .ob-bg {
@@ -968,31 +966,31 @@ body.theme-frosted .modal {
 }
 
 .ob-wordmark {
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
-  font-size: 22px; font-weight: 700; letter-spacing: 0.18em;
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 700; letter-spacing: 0.12em;
   color: color-mix(in srgb, var(--fg) 90%, transparent);
   text-align: center;
   text-shadow: 0 0 18px color-mix(in srgb, var(--red) 35%, transparent);
 }
 .ob-bracket { color: color-mix(in srgb, var(--red) 65%, transparent); }
-.ob-lead    { color: var(--red); }
+.ob-lead    { color: var(--accent-text); }
 
 .ob-tag {
-  font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--red);
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--accent-text);
   text-shadow: 0 0 10px color-mix(in srgb, var(--red) 30%, transparent);
 }
 
 .ob-lead-copy {
   margin: 0;
   font-size: 12px; line-height: 1.5;
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  color: var(--fg-secondary);
 }
 
 .ob-field { display: flex; flex-direction: column; gap: 6px; }
 .ob-label {
-  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--fg-muted);
 }
 .ob-input {
   -webkit-appearance: none; appearance: none;
@@ -1000,14 +998,14 @@ body.theme-frosted .modal {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--fg);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   font-size: 12px; letter-spacing: 0.02em;
   padding: 9px 11px;
   outline: none;
   transition: border-color 0.15s;
 }
 .ob-input::placeholder {
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  color: var(--fg-muted);
 }
 .ob-input:focus { border-color: var(--red); }
 
@@ -1020,19 +1018,19 @@ body.theme-frosted .modal {
   border: 1px solid var(--border);
   color: color-mix(in srgb, var(--fg) 75%, transparent);
   cursor: pointer;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
   padding: 8px 14px;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .ob-btn:hover {
-  border-color: var(--red); color: var(--red);
+  border-color: var(--red); color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 8%, transparent);
 }
 .ob-btn:disabled { opacity: 0.5; cursor: wait; }
 .ob-btn--primary {
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 .ob-btn--primary:hover {
@@ -1063,13 +1061,13 @@ body.theme-frosted .modal {
   -webkit-appearance: none; appearance: none;
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  color: var(--fg-secondary);
   font-family: inherit;
-  font-size: 9px; letter-spacing: 0.06em;
+  font-size: 10px; letter-spacing: 0.06em;
   padding: 3px 8px; cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
-.ob-sugg:hover { color: var(--red); border-color: var(--red); }
+.ob-sugg:hover { color: var(--accent-text); border-color: var(--red); }
 
 .ob-avatar-preview {
   width: 80px; height: 80px;

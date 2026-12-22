@@ -34,11 +34,11 @@ body.jx2-active .modal-header {
 /* Title text — JetBrains Mono, uppercase, crimson prefix */
 body.jx2-active .modal-header h4 {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   margin: 0 !important;
 }
 
@@ -83,7 +83,7 @@ body.jx2-active .modal-close:hover {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-shell-modal {
-  background: color-mix(in srgb, var(--panel, #111) 88%, transparent);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
   border: 1px solid var(--jx2-hud-border);
   border-top: 1px solid var(--jx2-border-glow);
   border-radius: var(--jx2-radius-md);
@@ -102,10 +102,10 @@ body.jx2-active .cerberus-shell-modal-header {
 /* Kicker: overline label (e.g. "Cerberus") */
 body.jx2-active .cerberus-shell-modal-kicker {
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
-  letter-spacing: 0.18em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   opacity: 1;
 }
 
@@ -149,7 +149,7 @@ body.jx2-active .cerberus-shell-modal-close:hover {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-hq-modal-panel {
-  background: color-mix(in srgb, var(--panel, #111) 90%, transparent);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
   border: 1px solid var(--jx2-hud-border);
   border-top: 1px solid var(--jx2-border-glow);
   backdrop-filter: blur(16px);
@@ -165,10 +165,10 @@ body.jx2-active .cerberus-hq-modal-header {
 
 body.jx2-active .cerberus-hq-modal-kicker {
   font-family: var(--jx2-font-mono);
-  font-size: 7px;
-  letter-spacing: 0.18em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   opacity: 1;
 }
 
@@ -187,7 +187,7 @@ body.jx2-active .cerberus-hq-modal-title {
 
 body.jx2-active .cerberus-hq-modal-sub {
   font-family: var(--jx2-font-mono);
-  font-size: 8px;
+  font-size: 10px;
   color: var(--jx2-fg-muted);
   letter-spacing: 0.08em;
 }
@@ -228,7 +228,7 @@ body.jx2-active .cerberus-modal-pin-btn {
   border: 1px solid var(--jx2-border-hairline);
   border-radius: var(--jx2-radius-sm);
   color: var(--jx2-fg-muted);
-  font-size: 9px;
+  font-size: 10px;
   padding: 2px 5px;
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
               color var(--jx2-dur-fast) var(--jx2-ease-out);
@@ -253,7 +253,7 @@ body.jx2-active .cerberus-modal-pin-btn--active {
 
 body.jx2-active .admin-card h2 {
   font-family: var(--jx2-font-mono);
-  font-size: 9px !important;
+  font-size: 10px !important;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -262,7 +262,7 @@ body.jx2-active .admin-card h2 {
 
 body.jx2-active .admin-card h2::before {
   content: "// ";
-  color: var(--jx2-crimson-500);
+  color: var(--accent-text);
   font-weight: 400;
 }
 
@@ -353,8 +353,7 @@ body.jx2-active .admin-card textarea:focus {
 /* Primary action button (save, submit, confirm) */
 body.jx2-active .modal-content .btn-primary,
 body.jx2-active .modal-content button[type="submit"],
-body.jx2-active .admin-card .btn-primary,
-body.jx2-active .admin-btn-primary {
+body.jx2-active .admin-card .btn-primary {
   background: var(--jx2-crimson-500);
   border: 1px solid var(--jx2-crimson-500);
   border-radius: var(--jx2-radius-sm);
@@ -368,15 +367,12 @@ body.jx2-active .admin-btn-primary {
 
 body.jx2-active .modal-content .btn-primary:hover,
 body.jx2-active .modal-content button[type="submit"]:hover,
-body.jx2-active .admin-card .btn-primary:hover,
-body.jx2-active .admin-btn-primary:hover {
+body.jx2-active .admin-card .btn-primary:hover {
   background: var(--jx2-crimson-400);
   box-shadow: 0 0 16px rgba(192, 57, 43, 0.35);
 }
 
 /* Secondary / ghost button */
-body.jx2-active .modal-content .btn-secondary,
-body.jx2-active .admin-card .btn-secondary,
 body.jx2-active .admin-btn {
   background: transparent;
   border: 1px solid var(--jx2-border-default);
@@ -388,8 +384,6 @@ body.jx2-active .admin-btn {
               border-color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
-body.jx2-active .modal-content .btn-secondary:hover,
-body.jx2-active .admin-card .btn-secondary:hover,
 body.jx2-active .admin-btn:hover {
   background: rgba(192, 57, 43, 0.08);
   border-color: var(--jx2-border-glow);
@@ -413,7 +407,7 @@ body.jx2-active .memory-tabs {
 
 body.jx2-active .memory-tab {
   font-family: var(--jx2-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--jx2-fg-muted);
@@ -452,10 +446,6 @@ body.jx2-active .cerberus-toast {
   box-shadow: var(--jx2-glow-lift);
   backdrop-filter: blur(8px);
 }
-
-body.jx2-active .toast-success { border-left-color: var(--jx2-status-active) !important; }
-body.jx2-active .toast-warning { border-left-color: var(--jx2-status-idle) !important; }
-body.jx2-active .toast-error   { border-left-color: var(--jx2-status-alert) !important; }
 
 /* ── Reduced-motion killswitch ──────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

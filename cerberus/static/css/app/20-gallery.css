@@ -47,7 +47,7 @@
 .gallery-images-container { position: relative; }
 .gallery-stats {
   font-size: 10px;
-  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  color: var(--fg-muted);
   margin-bottom: 4px;
 }
 .gallery-toolbar {
@@ -79,7 +79,7 @@
   gap: 4px;
   font-size: 10px;
   font-weight: 600;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.12s;
@@ -121,7 +121,7 @@
 .gallery-album-chips {
   display: flex; gap: 4px; flex-wrap: wrap; padding: 0 0 3px;
 }
-.gallery-chip-fav { color: var(--red); }
+.gallery-chip-fav { color: var(--accent-text); }
 .gallery-chip-fav.active { background: color-mix(in srgb, var(--red) 15%, transparent); border-color: var(--red); }
 /* Active-album indicator — appears when the Photos grid is filtered to one album. */
 .gallery-chip-active-album {
@@ -135,7 +135,7 @@
   background: none;
   border: none;
   color: inherit;
-  opacity: 0.6;
+  opacity: 0.75;
   cursor: pointer;
   padding: 0;
   margin-left: 1px;
@@ -185,7 +185,7 @@
   padding: 0;
 }
 .gallery-card:hover .gallery-fav-btn { opacity: 1; }
-.gallery-fav-btn.gallery-fav-active { opacity: 1; color: var(--red); }
+.gallery-fav-btn.gallery-fav-active { opacity: 1; color: var(--accent-text); }
 
 .gallery-dl-btn {
   position: absolute; top: 0px; left: 4px; z-index: 2;
@@ -245,9 +245,9 @@ body.gallery-selecting .gallery-dl-btn,
   border-color: color-mix(in srgb, var(--fg) 35%, transparent);
 }
 .gallery-aitag-mark {
-  font-size: 8px;
-  opacity: 0.55;
-  color: var(--accent, var(--red));
+  font-size: 10px;
+  opacity: 0.75;
+  color: var(--accent-text);
 }
 /* User-applied tags keep the accent-colored chip — they're the personal/
    curated tags, so they get the strongest visual weight. */
@@ -265,14 +265,14 @@ body.gallery-selecting .gallery-dl-btn,
   border-radius: 50%;
   font-size: 12px;
   line-height: 1;
-  opacity: 0.55;
+  opacity: 0.75;
   transition: opacity 0.12s, background 0.12s, color 0.12s;
 }
 .gallery-user-chip:hover .gallery-tag-x { opacity: 0.85; }
 .gallery-tag-x:hover {
   opacity: 1;
   background: color-mix(in srgb, var(--red, #ff5555) 22%, transparent);
-  color: var(--red, #ff5555);
+  color: var(--accent-text);
 }
 
 .gallery-grid {
@@ -308,7 +308,7 @@ body.gallery-selecting .gallery-dl-btn,
 }
 /* The "Start AI tag" button turns into a Cancel control during a tag run. */
 .gallery-tag-cancelling {
-  color: var(--red);
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--red) 45%, var(--border));
 }
 /* Skeleton/shimmer placeholder tiles shown while the first page of photos loads. */
@@ -354,13 +354,13 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .attach-vision-model {
   font-size: 10px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 0.85;
   margin-top: 3px;
 }
 .attach-image-name {
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   margin-top: 1px;
 }
 .attach-ocr-btn {
@@ -408,7 +408,7 @@ body.gallery-selecting .gallery-dl-btn,
   font-size: 13px; font-weight: 600; color: var(--fg);
   display: flex; align-items: center; gap: 6px;
 }
-.vision-editor-desc { font-size: 11px; opacity: 0.6; line-height: 1.4; }
+.vision-editor-desc { font-size: 11px; opacity: 0.75; line-height: 1.4;  }
 .vision-editor-text {
   width: 100%; min-height: 180px;
   background: var(--panel); color: var(--fg);
@@ -509,7 +509,7 @@ body.gallery-selecting .gallery-dl-btn,
 .gallery-select-btn {
   padding: 9px 10px 11px; background: transparent; color: var(--fg);
   border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
-  font-size: 11px; font-family: inherit; opacity: 0.6; transition: all 0.15s;
+  font-size: 11px; font-family: inherit; opacity: 0.75; transition: all 0.15s;
   margin-top: -4px !important;
 }
 .gallery-select-btn:hover { opacity: 1; }
@@ -518,7 +518,7 @@ body.gallery-selecting .gallery-dl-btn,
    15% red on transparent was nearly invisible against the page background. */
 .gallery-select-btn.active {
   background: color-mix(in srgb, var(--red) 28%, transparent);
-  color: var(--red);
+  color: var(--accent-text);
   border-color: var(--red);
   font-weight: 600;
   opacity: 1;
@@ -538,7 +538,7 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .gallery-bulk-bar.hidden { display: none; }
 .gallery-bulk-delete {
-  padding: 3px 10px; background: transparent; color: var(--red);
+  padding: 3px 10px; background: transparent; color: var(--accent-text);
   border: 1px solid var(--red); border-radius: 4px; cursor: pointer;
   font-size: 11px; font-family: inherit;
 }
@@ -546,7 +546,7 @@ body.gallery-selecting .gallery-dl-btn,
 .gallery-bulk-cancel {
   padding: 3px 10px; background: transparent; color: var(--fg);
   border: 1px solid var(--border); border-radius: 4px; cursor: pointer;
-  font-size: 11px; font-family: inherit; opacity: 0.6;
+  font-size: 11px; font-family: inherit; opacity: 0.75;
 }
 .gallery-bulk-cancel:hover { opacity: 1; }
 .gallery-card img {
@@ -576,7 +576,7 @@ body.gallery-selecting .gallery-dl-btn,
   align-items: center;
   gap: 6px;
   margin-top: 2px;
-  font-size: 9px;
+  font-size: 10px;
   opacity: 0.8;
 }
 .gallery-card-model {
@@ -603,7 +603,7 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .gallery-load-more:hover {
   border-color: var(--red);
-  color: var(--red);
+  color: var(--accent-text);
 }
 
 /* Gallery detail overlay */
@@ -827,7 +827,7 @@ body.gallery-selecting .gallery-dl-btn,
   margin-bottom: 12px;
 }
 .gallery-date-rel {
-  opacity: 0.55;
+  opacity: 0.75;
   margin-left: 4px;
   font-size: 11px;
   font-style: italic;
@@ -836,7 +836,7 @@ body.gallery-selecting .gallery-dl-btn,
   display: block;
   font-size: 10px;
   font-weight: 600;
-  opacity: 0.6;
+  opacity: 0.75;
   margin-bottom: 3px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -876,7 +876,7 @@ body.gallery-selecting .gallery-dl-btn,
   top: 50%;
   transform: translateY(-50%);
   margin-top: -2px;  /* the input has 4px bottom margin; center on the box */
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   font-size: 13px;
   line-height: 1;
   pointer-events: none;
@@ -892,7 +892,7 @@ body.gallery-selecting .gallery-dl-btn,
   top: 50%;
   transform: translateY(-50%);
   margin-top: -2px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   opacity: 0.85;
   pointer-events: none;
   display: none;
@@ -992,7 +992,7 @@ body.gallery-selecting .gallery-dl-btn,
   border-bottom: 1px solid var(--border);
   font-weight: 600;
   font-size: 0.85em;
-  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  color: var(--fg-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -1014,7 +1014,7 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .scoreboard-table td.scoreboard-pct {
   font-weight: 600;
-  color: var(--red);
+  color: var(--accent-text);
 }
 .scoreboard-table tbody tr:hover {
   background: color-mix(in srgb, var(--fg) 5%, transparent);
@@ -1045,13 +1045,13 @@ body.gallery-selecting .gallery-dl-btn,
   text-decoration: underline;
 }
 .search-result-snippet {
-  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  color: var(--fg-secondary);
   font-size: 0.82em;
   line-height: 1.4;
   margin-top: 2px;
 }
 .search-result-url {
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  color: var(--fg-muted);
   font-size: 0.75em;
   margin-top: 3px;
   overflow: hidden;

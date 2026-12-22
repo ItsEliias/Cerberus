@@ -16,7 +16,7 @@
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--fg);
-  opacity: 0.6;
+  opacity: 0.75;
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
@@ -143,7 +143,7 @@
 .gallery-tab.active .gallery-tab-close { opacity: 0.65; }
 /* Hide the close × entirely on the Edit tab when there's no edit open. */
 .gallery-tab[data-tab="editor"]:not(.has-edit) .gallery-tab-close { display: none !important; }
-.gallery-tab-close:hover { opacity: 1 !important; background: color-mix(in srgb, var(--red) 25%, transparent); color: var(--red); }
+.gallery-tab-close:hover { opacity: 1 !important; background: color-mix(in srgb, var(--red) 25%, transparent); color: var(--accent-text); }
 /* Inline rename input shown when the Edit tab is double-clicked. */
 .gallery-tab-rename-input {
   background: var(--bg);
@@ -178,7 +178,7 @@
 .gallery-albums-empty {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 48px 16px;
-  opacity: 0.7;
+  opacity: 0.75;
   font-size: 13px;
 }
 .gallery-albums-grid {
@@ -251,7 +251,7 @@
   display: block;
 }
 .gallery-album-placeholder {
-  opacity: 0.4;
+  opacity: 0.75;
   font-size: 40px;
   display: flex; align-items: center; justify-content: center;
   width: 100%; height: 100%;
@@ -267,7 +267,7 @@
 }
 .gallery-album-count {
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
 }
 .gallery-album-card-add {
   border-style: dashed;
@@ -291,28 +291,28 @@
 }
 /* "vision model" link in the AI-tagging description → opens Settings. */
 .ge-vision-link {
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 .ge-vision-link:hover { opacity: 0.8; }
 .ge-alpha-tag {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   vertical-align: middle;
   padding: 1px 5px;
   border-radius: 4px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 15%, transparent);
   position: relative;
   top: -1px;
 }
 .gallery-editor-landing p {
   margin: 0;
-  opacity: 0.6;
+  opacity: 0.75;
   font-size: 13px;
   max-width: 320px;
 }
@@ -338,7 +338,7 @@
   gap: 6px;
   margin-top: 18px;
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -398,7 +398,7 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.55;
+  opacity: 0.75;
   font-weight: 600;
   text-align: left;
   flex-shrink: 0;
@@ -433,7 +433,7 @@
 #gallery-editor-drafts-select.active {
   background: color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
   border-color: var(--accent, var(--red));
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 .gallery-editor-draft-card.selected {
   outline: 2px solid var(--accent, var(--red));
@@ -507,7 +507,7 @@
 }
 .gallery-editor-draft-meta {
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -571,14 +571,14 @@
 /* "ALPHA" badge — flags the editor as in-development. */
 .ge-alpha-badge {
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 1;
   padding: 3px 6px;
   margin-right: 4px;
   border-radius: 4px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 40%, transparent);
   text-transform: uppercase;
@@ -587,7 +587,7 @@
 }
 @media (max-width: 768px) {
   /* Keep the toolbar tight on mobile — badge stays but shrinks. */
-  .ge-alpha-badge { font-size: 8px; padding: 2px 5px; margin-right: 2px; }
+  .ge-alpha-badge { font-size: 10px; padding: 2px 5px; margin-right: 2px; }
 }
 .ge-diffusion-status {
   font-size: 11px;
@@ -612,7 +612,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, var(--border));
   background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
 }
@@ -630,7 +630,7 @@
 }
 .ge-topbar-mask-color-label {
   font-size: 10px;
-  opacity: 0.6;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -682,7 +682,7 @@
   flex-shrink: 0;
 }
 .ge-tool-sep {
-  font-size: 8px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-muted);
@@ -690,7 +690,7 @@
   padding: 8px 0 4px;
   border-top: 1px solid var(--border);
   margin-top: 4px;
-  opacity: 0.6;
+  opacity: 0.75;
   flex-shrink: 0;
 }
 /* All tool buttons share a fixed height so the column reads as a clean
@@ -735,7 +735,7 @@
 }
 .ge-tool-btn.active {
   opacity: 1;
-  color: var(--red);
+  color: var(--accent-text);
   background: none;
   /* Padding stays the same as inactive buttons so the icon stays
      horizontally aligned with its neighbors. The taller highlight is
@@ -759,7 +759,7 @@
    the highlight pill (which still anchors to the button bounds). */
 .ge-tool-btn > * { position: relative; z-index: 1; left: -2px; }
 .ge-tool-icon { font-size: 18px; line-height: 1; }
-.ge-tool-label { font-size: 9px; line-height: 1.25; }
+.ge-tool-label { font-size: 10px; line-height: 1.25; }
 /* AI badge — same ✦ glyph the Enhance tool uses, pinned to the top-
    left of any tool button marked `ai: true`. Same color as the icon
    itself (inherits foreground) so it reads as part of the tool, not
@@ -937,7 +937,7 @@
 .ge-shortcuts-col h5 {
   margin: 0 0 6px;
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.75;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-weight: 600;
@@ -964,7 +964,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
   padding: 2px 6px;
@@ -972,14 +972,14 @@
   border-bottom-width: 2px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--accent, #cc6a3a) 14%, transparent);
-  color: var(--accent, #cc6a3a);
+  color: var(--accent-text);
   min-width: 18px;
   line-height: 1.4;
 }
 .ge-shortcuts-foot {
   margin-top: 12px;
   font-size: 11px;
-  opacity: 0.55;
+  opacity: 0.75;
   text-align: center;
 }
 .ge-main-canvas {
@@ -1117,7 +1117,7 @@
 .ge-transform-field label {
   font-size: 11px;
   font-weight: 600;
-  opacity: 0.65;
+  opacity: 0.75;
   min-width: 12px;
   text-align: right;
 }
@@ -1178,7 +1178,7 @@
   background: transparent;
   color: var(--fg-muted);
   border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  font-size: 7px;
+  font-size: 10px;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -1231,7 +1231,7 @@
 .ge-transform-aspect-btn:hover { opacity: 1; }
 .ge-transform-aspect-btn.active {
   opacity: 1;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, var(--border));
 }
 /* Quick-action cluster (flip H, flip V, rotate 90°) — sits between the
@@ -1274,7 +1274,7 @@
 }
 .ge-transform-popup-hint {
   font-size: 10px;
-  opacity: 0.5;
+  opacity: 0.75;
   margin: 0;
   line-height: 1.3;
 }
@@ -1325,7 +1325,7 @@
   cursor: pointer;
   position: relative;
   top: 0;
-  opacity: 0.7;
+  opacity: 0.75;
   transition: opacity 0.15s, color 0.15s;
 }
 .ge-inpaint-popup-close:hover { opacity: 1; color: var(--fg); }
@@ -1448,7 +1448,7 @@
 .ge-size-slider:active::-moz-range-thumb {
   width: 16px; height: 16px;
 }
-.ge-size-label { font-size: 10px; opacity: 0.5; min-width: 28px; text-align: right; }
+.ge-size-label { font-size: 10px; opacity: 0.75; min-width: 28px; text-align: right;  }
 
 /* Eraser controls: tighter rows + a small brush preview on the left of
    each label so the user can see what each slider affects. The three
@@ -1472,7 +1472,7 @@
   border-radius: 3px;
   cursor: text;
   font-size: 10px;
-  opacity: 0.7;
+  opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
 .ge-eraser-row label > span[id$="-label"]:hover {
@@ -1486,7 +1486,7 @@
   margin: 0 0 0 6px;
   padding: 0 4px;
   font-size: 10px;
-  opacity: 0.7;
+  opacity: 0.75;
   font-variant-numeric: tabular-nums;
   min-width: 34px;
   text-align: right;
@@ -1510,7 +1510,7 @@
 }
 .ge-tool-model-row > label {
   font-size: 11px;
-  opacity: 0.6;
+  opacity: 0.75;
   flex: 0 0 auto;
 }
 .ge-tool-model {
@@ -1526,10 +1526,10 @@
 
 /* Section label inside a dropdown — small uppercase header. */
 .dropdown-section-label {
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.5;
+  opacity: 0.75;
   font-weight: 600;
   padding: 6px 8px 2px;
 }
@@ -1596,7 +1596,7 @@
 .ge-section-hint {
   font-size: 10.5px;
   line-height: 1.45;
-  opacity: 0.55;
+  opacity: 0.75;
   margin: 0 0 8px;
 }
 /* Clone-tool hint swaps between "Alt-click" (desktop) and "Double-tap"
@@ -1634,7 +1634,7 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.5;
+  opacity: 0.75;
   font-weight: 600;
 }
 /* Selection-row buttons stay compact so eye + invert + clear fit on
@@ -1651,7 +1651,7 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.5;
+  opacity: 0.75;
   font-weight: 600;
   margin-right: 4px;
 }
@@ -1661,7 +1661,7 @@
    more room than "Opacity" (7 chars). */
 .ge-eraser-row label {
   font-size: 10px;
-  opacity: 0.55;
+  opacity: 0.75;
   flex: 0 0 78px;
   white-space: nowrap;
   display: inline-flex;
@@ -1735,7 +1735,7 @@
   width: 14px;
   height: 14px;
   margin-left: 4px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -1783,13 +1783,13 @@
   border-top: 1px solid var(--border);
 }
 .ge-fx-group-title {
-  font-size: 10px; font-weight: 600; opacity: 0.6;
+  font-size: 10px; font-weight: 600; opacity: 0.75;
   text-transform: uppercase; letter-spacing: 0.5px;
   margin: 8px 0 4px;
 }
 .ge-fx-group-title:first-child { margin-top: 0; }
 .ge-fx-cb-tone {
-  font-size: 10px; opacity: 0.55; font-style: italic;
+  font-size: 10px; opacity: 0.75; font-style: italic;
   margin: 4px 0 2px;
 }
 .ge-fx-row {
@@ -1797,7 +1797,7 @@
   padding: 2px 0;
 }
 .ge-fx-row-label {
-  font-size: 10px; opacity: 0.7;
+  font-size: 10px; opacity: 0.75;
   flex: 0 0 110px; white-space: nowrap;
 }
 .ge-fx-row input[type="range"] {
@@ -1817,7 +1817,7 @@
   background: var(--red); border: none; cursor: pointer;
 }
 .ge-fx-row-value {
-  font-size: 10px; opacity: 0.7; font-variant-numeric: tabular-nums;
+  font-size: 10px; opacity: 0.75; font-variant-numeric: tabular-nums;
   flex: 0 0 40px; text-align: right;
 }
 
@@ -1828,7 +1828,7 @@
 .ge-layer-fx-btn:hover { opacity: 0.9; }
 .ge-layer-fx-btn.active {
   opacity: 1;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
 }
 /* Add-mask button on each layer row. Subtle by default; lights up red
    when a lasso/wand selection is live so the user instantly sees that
@@ -1839,7 +1839,7 @@
 .ge-layer-mask-btn:hover { opacity: 0.9; }
 .ge-layer-mask-btn.from-selection {
   opacity: 1;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
 }
 
@@ -1990,10 +1990,10 @@
 .ge-fx-dock-icon { display: inline-flex; align-items: center; }
 .ge-fx-dock-label { overflow: hidden; text-overflow: ellipsis; }
 .ge-fx-dock-close {
-  margin-left: 2px; opacity: 0.55; padding: 0 2px;
+  margin-left: 2px; opacity: 0.75; padding: 0 2px;
   font-size: 14px; line-height: 1;
 }
-.ge-fx-dock-close:hover { opacity: 1; color: var(--red); }
+.ge-fx-dock-close:hover { opacity: 1; color: var(--accent-text); }
 
 /* Sub-layer row icon in the layer panel. */
 .ge-adj-sub-name {
@@ -2003,7 +2003,7 @@
 }
 .ge-adj-sub-icon {
   display: inline-flex; align-items: center;
-  color: var(--accent, var(--red));
+  color: var(--accent-text);
   flex-shrink: 0;
 }
 .ge-adj-sub-icon svg { width: 11px; height: 11px; }
@@ -2054,7 +2054,7 @@
   flex-shrink: 0;
 }
 .ge-history-row-label { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ge-history-row-time { font-size: 9px; opacity: 0.55; flex-shrink: 0; }
+.ge-history-row-time { font-size: 10px; opacity: 0.75; flex-shrink: 0;  }
 
 /* Tight button group in popup heads — min + close sit immediately next
    to each other with no inherited flex gap, pushed to the right edge. */
@@ -2083,7 +2083,7 @@
 /* Detail-header heart toggle — sits next to the icon Edit button. */
 .gallery-detail-fav-header { opacity: 0.7; transition: opacity 0.15s, color 0.15s; }
 .gallery-detail-fav-header:hover { opacity: 1; }
-.gallery-detail-fav-header.active { color: var(--red); opacity: 1; }
+.gallery-detail-fav-header.active { color: var(--accent-text); opacity: 1; }
 
 /* Canvas loading overlay — covers the canvas area while a blocking op
    (rotation, big resize, etc.) runs. */
