@@ -1,6 +1,7 @@
 # routes/memory_routes.py
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile, File
 from typing import Dict, Any, Optional, List
+import asyncio
 import json
 import os
 import re
@@ -370,7 +371,7 @@ def setup_memory_routes(memory_manager: MemoryManager, session_manager: SessionM
                 tmp.write(content)
                 tmp_path = tmp.name
             try:
-                text = _process_pdf(tmp_path, owner=_owner(request))
+                text = await asyncio.to_thread(_process_pdf, tmp_path, owner=_owner(request))
             finally:
                 os.unlink(tmp_path)
         else:
