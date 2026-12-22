@@ -13,8 +13,6 @@ How it differs from the one-command sandboxes in sandbox_backend.py:
   level, so a public name that resolves to a private address is blocked too.
 - Stored sandbox credentials are never attached. With the web open, a hostile
   page could otherwise spend them.
-- Its traffic goes through the OpenSandbox server, so it works both when
-  Cerberus runs in Docker and when it runs natively on a Mac.
 
 Everything fails closed: with no server, no image or no network policy there is
 no sandbox and SandboxUnavailableError is raised. Nothing here runs on the host.
@@ -26,7 +24,6 @@ import asyncio
 import logging
 import os
 import shlex
-import warnings
 from datetime import timedelta
 from typing import List, Optional, Sequence
 
@@ -64,18 +61,7 @@ def network_policy():
 
 
 def _connection_config():
-    # The base config carries the loopback/compose-only check on SANDBOX_URL.
-    base = sandbox_backend._build_connection_config()
-    from opensandbox.config import ConnectionConfig
-    with warnings.catch_warnings():
-        # The proxied path is in maintenance, but it is the only one that works
-        # from both sides of Docker Desktop's virtual machine.
-        warnings.simplefilter("ignore", DeprecationWarning)
-        return ConnectionConfig(
-            api_key=base.api_key, domain=base.domain, protocol=base.protocol,
-            request_timeout=timedelta(seconds=MAX_COMMAND_S + 30),
-            use_server_proxy=True,
-        )
+    return sandbox_backend._build_connection_config(MAX_COMMAND_S + 30)
 
 
 class AgentSandbox:
@@ -221,7 +207,8 @@ class AgentSandbox:
         code = 1 if result.exit_code is None else result.exit_code
         output = _cut(_join_output(chunks))
         if code and result.error is not None and not output.strip():
-            output = str(getattr(result.error, "value", "") or result.error)
+            reason = str(getattr(result.error, "value", "") or result.error)
+            output = "" if reason == str(code) else reason
         return code, output
 
     async def run_argv(self, argv: Sequence[str], timeout_s: float = 60) -> tuple:

@@ -495,6 +495,8 @@ class _FakeBrowser:
 
     async def call(self, tool, args=None, **_):
         self.calls.append(tool)
+        if tool == "browser_snapshot":
+            return {"stdout": "### Snapshot r2\n- heading Example Domain", "exit_code": 0}
         if tool == "browser_take_screenshot":
             image = base64.b64encode(b"\xff\xd8\xffpicture").decode()
             return {"stdout": "shot", "exit_code": 0, "images": [{"data": image, "mimeType": "image/jpeg"}]}
@@ -510,9 +512,11 @@ async def test_tool_server_offers_exactly_what_claude_is_allowed():
 async def test_pages_come_back_marked_with_a_picture_for_the_person(monkeypatch, tmp_path):
     shot = tmp_path / "page.jpg"
     monkeypatch.setenv(agent_sandbox_server.SCREENSHOT_ENV, str(shot))
-    box = SimpleNamespace(browser=_FakeBrowser({"stdout": "Example Domain", "exit_code": 0}))
+    box = SimpleNamespace(browser=_FakeBrowser(
+        {"stdout": "### Page\n### Snapshot r1\n- [Snapshot](../tmp/page.yml)", "exit_code": 0}))
     reply = await agent_sandbox_server._dispatch(box, "browser_navigate", {"url": "https://example.com"})
     assert "UNTRUSTED" in reply.content[0].text and "Example Domain" in reply.content[0].text
+    assert "page.yml" not in reply.content[0].text  # the page, not a link to it
     assert len(reply.content) == 1  # the picture isn't sent to Claude
     assert shot.read_bytes().startswith(b"\xff\xd8\xff")
 

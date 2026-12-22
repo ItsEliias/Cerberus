@@ -34,6 +34,7 @@ import ipaddress
 import logging
 import os
 import re
+import warnings
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import AsyncIterator, Iterable, List, Optional
@@ -133,8 +134,13 @@ class SandboxUnavailableError(RuntimeError):
 _validate_sandbox_config()
 
 
-def _build_connection_config():
-    """Return a ConnectionConfig for the local opensandbox server."""
+def _build_connection_config(request_timeout_s: float = SANDBOX_TIMEOUT_S):
+    """Return a ConnectionConfig for the local opensandbox server.
+
+    Traffic to a sandbox goes through the server. The address the server gives
+    out for a sandbox only resolves inside Docker, so without this nothing works
+    when Cerberus runs outside it (start-macos.sh, uvicorn).
+    """
     if not _SANDBOX_URL_SAFE:
         raise SandboxUnavailableError(
             f"SANDBOX_URL {SANDBOX_URL!r} failed startup safety check — "
@@ -151,12 +157,16 @@ def _build_connection_config():
     # Strip trailing slash; the SDK expects bare domain[:port]
     domain = SANDBOX_URL.removeprefix("http://").removeprefix("https://").rstrip("/")
     protocol = "https" if SANDBOX_URL.startswith("https://") else "http"
-    return ConnectionConfig(
-        api_key=SANDBOX_API_KEY,
-        domain=domain,
-        protocol=protocol,
-        request_timeout=timedelta(seconds=SANDBOX_TIMEOUT_S),
-    )
+    with warnings.catch_warnings():
+        # The SDK prefers direct connections, which only work inside Docker here.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return ConnectionConfig(
+            api_key=SANDBOX_API_KEY,
+            domain=domain,
+            protocol=protocol,
+            request_timeout=timedelta(seconds=request_timeout_s),
+            use_server_proxy=True,
+        )
 
 
 def _build_network_policy(extra_hosts: Iterable[str] = ()):

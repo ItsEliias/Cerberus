@@ -35,6 +35,7 @@ from src.prompt_security import untrusted_context_message  # noqa: E402
 SANDBOX_ID_ENV = "CERBERUS_AGENT_SANDBOX_ID"
 SCREENSHOT_ENV = "CERBERUS_AGENT_SCREENSHOT"
 MAX_PAGE_CHARS = 40_000
+_SNAPSHOT = "### Snapshot"
 BROWSER_TOOLS = frozenset(t["name"] for t in tool_definitions())
 # After these the person gets to see the page.
 CHANGES_PAGE = frozenset({
@@ -134,6 +135,12 @@ async def _browse(browser: SandboxBrowser, name: str, args: dict) -> CallToolRes
     result = await browser.call(name, args)
     failed = bool(result.get("exit_code"))
     text = str(result.get("error") or result.get("stderr") or result.get("stdout") or "Done.")
+    if name in CHANGES_PAGE and not failed and _SNAPSHOT in text:
+        # Playwright only links to a file with the page in it. Put the page itself
+        # here, so Claude doesn't need a second call to see what happened.
+        page = (await browser.call("browser_snapshot")).get("stdout") or ""
+        if _SNAPSHOT in page:
+            text = text.split(_SNAPSHOT, 1)[0] + _SNAPSHOT + page.split(_SNAPSHOT, 1)[1]
     if len(text) > MAX_PAGE_CHARS:
         text = text[:MAX_PAGE_CHARS] + "\n[page cut here: use browser_find, or a snapshot of one part]"
     images = [

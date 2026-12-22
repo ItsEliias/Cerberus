@@ -120,7 +120,7 @@ async def test_commands_files_and_browser_work(sandbox):
         "nohup python3 -m http.server 8000 -d www >/dev/null 2>&1 & sleep 1; curl -s localhost:8000 | head -c 40")
     assert code == 0, output
     page = await sandbox.browser.call("browser_navigate", {"url": "http://localhost:8000"})
-    assert page["exit_code"] == 0 and "Order form" in page["stdout"], page
+    assert page["exit_code"] == 0 and "Page Title: Form" in page["stdout"], page
 
     page = (await sandbox.browser.call("browser_snapshot"))["stdout"]
     field = re.search(r"textbox[^\n]*?\[ref=(\w+)\]", page).group(1)
@@ -164,7 +164,7 @@ async def test_private_addresses_are_blocked(sandbox, host_service):
     for host in (gateway, own, "169.254.169.254", "host.docker.internal"):
         for target in (port, 8090, 80):
             code, output = await sandbox.run(f"curl -s --max-time 3 http://{host}:{target}/", 10)
-            assert code != 0 and not output.strip(), (host, target, output)
+            assert code == 28 and not output.strip(), (host, target, code, output)
     page = await sandbox.browser.call("browser_navigate", {"url": f"http://{gateway}:{port}/"})
     assert "private page" not in json.dumps(page)
     # By name too: the block is on the address, not on what it is called.
