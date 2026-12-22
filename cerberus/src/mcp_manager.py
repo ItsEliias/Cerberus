@@ -429,6 +429,26 @@ class McpManager:
         finally:
             db.close()
 
+    def register_sandbox_browser(self) -> None:
+        """Offer the sandboxed browser's tools.
+
+        There is no connection to hold: src/tool_execution.py sends each call
+        to that chat's own sandbox (src/agent_tools/sandbox_browser.py)."""
+        from src.agent_tools import sandbox_browser as browser
+        name = "Built-in: Browser"
+        reason = browser.unavailable_reason()
+        if reason:
+            self._tools.pop(browser.SERVER_ID, None)
+            self._connections[browser.SERVER_ID] = {"status": "error", "error": reason, "name": name}
+        else:
+            tools = browser.tool_definitions()
+            self._tools[browser.SERVER_ID] = tools
+            self._connections[browser.SERVER_ID] = {
+                "status": "connected", "name": name, "transport": "sandbox",
+                "tool_count": len(tools),
+            }
+        self._generation += 1
+
     async def call_tool(self, qualified_name: str, arguments: Dict) -> Dict:
         """Call an MCP tool by its qualified name (mcp__{server_id}__{tool_name}).
 

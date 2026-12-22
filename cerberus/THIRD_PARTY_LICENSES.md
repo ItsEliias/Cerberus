@@ -82,5 +82,18 @@ limitations under the License.
 
 ---
 
+## Playwright MCP
+
+**License:** Apache License 2.0
+
+Source: https://github.com/microsoft/playwright-mcp
+Copyright (c) Microsoft Corporation.
+
+`src/agent_tools/playwright_mcp_tools.json` is the tool list that version 0.0.88
+reports about itself, without `browser_run_code_unsafe`. The server runs from
+Microsoft's own container image and isn't distributed with Cerberus.
+
+---
+
 *This file was generated as part of Cerberus Phase 1 (2026-06-11).
 Upstream license texts are reproduced verbatim; no modifications.*

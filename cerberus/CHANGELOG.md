@@ -4,6 +4,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ## [Unreleased]
 
+### Changed
+- The agent's browser now runs in an OpenSandbox container, one per chat, and can't reach your computer or home network. It no longer runs on the host, so it needs the sandbox server
+
 ### Added
 
 #### Sandbox

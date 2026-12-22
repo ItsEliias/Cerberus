@@ -272,3 +272,32 @@ The first sandbox after that is slower while Docker downloads the new images.
 
 > Security: the sandbox **fails closed**. If it can't reach a configured server,
 > code execution errors out — it never silently runs on the host.
+
+---
+
+## The agent's browser
+
+Playwright MCP and Chromium run in their own sandbox, one per chat, and never on
+your computer. Without a working sandbox server the agent has no browser.
+
+1. Download the image once on the machine that runs the sandbox server (it's
+   large, so the first use would otherwise time out):
+
+   ```bash
+   docker pull mcr.microsoft.com/playwright/mcp:v0.0.88
+   ```
+
+2. Check that it works and that your network is out of reach. Run this from
+   `cerberus/`, with your router's address added at the end:
+
+   ```bash
+   python scripts/check_sandbox_browser.py 192.168.1.1
+   ```
+
+Pages on the public web open normally. Private, home-network and link-local
+addresses are dropped by packet filter, so a page can't reach them by any name.
+This needs `[egress] mode = "dns+nft"`, which the bundled compose files set.
+Cerberus checks it each time and refuses to start the browser without it.
+
+Your network's own public address is still public. If your router's admin page
+answers there, turn that off on the router.
