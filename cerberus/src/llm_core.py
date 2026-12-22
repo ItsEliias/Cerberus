@@ -9,9 +9,9 @@ import threading
 import re
 from fastapi import HTTPException
 from typing import Optional, Dict, List, Tuple
-from src import prompt_cache
 from src.model_context import get_context_length, DEFAULT_CONTEXT
 from urllib.parse import urlparse
+from src import prompt_cache
 
 logger = logging.getLogger(__name__)
 
