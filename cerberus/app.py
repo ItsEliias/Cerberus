@@ -58,7 +58,9 @@ from core.constants import (
     REQUEST_TIMEOUT, OPENAI_API_KEY, AUTH_FILE,
 )
 from core.database import SessionLocal, ApiToken
-from core.middleware import SecurityHeadersMiddleware, get_application_route_path, is_cors_preflight
+from core.middleware import (
+    RejectCrossSiteWrites, SecurityHeadersMiddleware, get_application_route_path, is_cors_preflight,
+)
 from core.auth import AuthManager, normalize_known_username
 from core.exceptions import (
     SessionNotFoundError, InvalidFileUploadError,
@@ -108,6 +110,9 @@ app.add_middleware(
         "X-TZ-Offset",
     ],
 )
+
+# ========= CROSS-SITE REQUESTS =========
+app.add_middleware(RejectCrossSiteWrites, allowed_origins=allowed_origins)
 
 # ========= RESPONSE COMPRESSION (gzip) =========
 # The frontend's text assets (style.css, index.html, the JS bundles) shipped

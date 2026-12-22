@@ -46,6 +46,7 @@ who = {
     "todos": token("todos:read"),
     "chat": token("chat"),
 }
+who["admin-from-other-site"] = {**who["admin"], "Sec-Fetch-Site": "cross-site", "Origin": "https://evil.test"}
 seen = {}
 class _Upstream:
     async def request(self, method, path, headers=None, content=None):
@@ -107,6 +108,11 @@ _CASES = {
     ("anon", "GET", "/command-center"): 302,
     ("anon", "POST", "/command-center/api/run"): 302,
     ("admin", "GET", "/command-center"): 200,
+    # Another website cannot act through the owner's browser.
+    ("admin-from-other-site", "DELETE", "/api/session/s-none"): 403,
+    ("admin", "DELETE", "/api/session/s-none"): 404,
+    ("admin-from-other-site", "POST", "/command-center/api/run"): 403,
+    ("admin-from-other-site", "GET", "/api/sessions"): 200,
     # Public paths stay public.
     ("anon", "GET", "/login"): 200,
     ("anon", "GET", "/sw.js"): 200,
