@@ -7,6 +7,7 @@ import secrets
 from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
+from starlette.routing import get_route_path
 
 
 # Per-process token that lets the in-app tool layer hit admin-gated
@@ -17,6 +18,15 @@ from starlette.responses import Response
 # Never persisted or exposed externally.
 INTERNAL_TOOL_TOKEN = secrets.token_hex(32)
 INTERNAL_TOOL_HEADER = "X-Cerberus-Internal-Token"
+
+
+def get_application_route_path(scope) -> str:
+    """The path Starlette matches routes on, without a mount prefix.
+
+    Under an ASGI ``root_path`` the request URL carries the prefix, so access
+    rules written for "/api/..." would not see the same path the router does.
+    """
+    return get_route_path(scope)
 
 
 def is_cors_preflight(method: str, headers) -> bool:
