@@ -6,17 +6,10 @@ web_search branch emitted a bare query string and dropped time_filter. These pin
 that a valid filter is passed through as JSON, while plain/invalid cases stay a
 bare string (back-compat).
 """
-import sys
+import json
 
-# Clean up any mocks from previous tests to ensure we load real modules.
-for mod in ['src.agent_tools', 'src.tool_parsing', 'src.tool_schemas', 'src.tool_execution']:
-    sys.modules.pop(mod, None)
-
-
-import json  # noqa: E402
-
-import src.agent_tools  # noqa: E402, F401
-from src.tool_schemas import function_call_to_tool_block  # noqa: E402
+import src.agent_tools  # noqa: F401
+from src.tool_schemas import function_call_to_tool_block
 
 
 def test_time_filter_is_preserved_as_json():
