@@ -23,6 +23,7 @@ import os.path
 from pathlib import Path
 from datetime import datetime, timedelta
 import uuid
+from contextvars import ContextVar
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
@@ -33,6 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 server = Server("email")
 EMAIL_SOCKET_TIMEOUT = float(os.environ.get("EMAIL_SOCKET_TIMEOUT", "20"))
 from src.constants import DATA_DIR as _DATA_DIR, APP_DB, EMAIL_CACHE_DB, SETTINGS_FILE as _SETTINGS_FILE, MAIL_ATTACHMENTS_DIR
+from src.email_mcp_args import OWNER_ARG, SINGLE_USER_ARG
+from src.mail_attachment_paths import attachment_scope_dir
 DATA_DIR = Path(_DATA_DIR)
 
 
@@ -54,7 +57,51 @@ def _uid_fetch_rows(data) -> list:
 # inbox; None resolves to the default row. Falls back to env vars / settings.json
 # flat keys when no DB row matches (legacy single-account behaviour).
 
-_ACCOUNT_CACHE: dict = {}  # key = normalized account selector -> config dict
+# The user a tool call runs for. The app adds it to every call (see
+# src/email_mcp_args.py); None means nobody said.
+_CURRENT_OWNER: ContextVar[str | None] = ContextVar("email_mcp_owner", default=None)
+_SINGLE_USER: ContextVar[bool] = ContextVar("email_mcp_single_user", default=False)
+_OWNER_SCOPE_ERROR = (
+    "email MCP needs to know which user it is running for, because the email "
+    "accounts here belong to specific users. When running this server on its "
+    "own, set CERBERUS_MCP_EMAIL_OWNER to that username."
+)
+
+
+def _current_owner() -> str:
+    return str(_CURRENT_OWNER.get() or os.environ.get("CERBERUS_MCP_EMAIL_OWNER") or "").strip().lower()
+
+
+def _visible_accounts(rows: list[dict]) -> list[dict]:
+    """Drop the accounts the current user may not use (same rule as the HTTP
+    routes' `_account_visible_to_owner`). Raises when the accounts belong to
+    users and the caller did not say who it is."""
+    owner = _current_owner()
+    if not owner:
+        if _SINGLE_USER.get() or not any(str(r.get("owner") or "").strip() for r in rows):
+            return rows
+        raise PermissionError(_OWNER_SCOPE_ERROR)
+    from src.tool_security import owner_is_admin_or_single_user
+    out = []
+    unowned_ok = None
+    for r in rows:
+        row_owner = str(r.get("owner") or "").strip().lower()
+        if not row_owner and owner not in {
+            str(r.get("imap_user") or "").strip().lower(),
+            str(r.get("from_address") or "").strip().lower(),
+        }:
+            if unowned_ok is None:
+                unowned_ok = owner_is_admin_or_single_user(owner)
+            if not unowned_ok:
+                continue
+        elif row_owner and row_owner != owner:
+            continue
+        out.append(r)
+    # An account nobody owns must not outrank the user's own as the default.
+    own = [r for r in out if str(r.get("owner") or "").strip()]
+    if not own:
+        return out
+    return own + [{**r, "is_default": 0} for r in out if not str(r.get("owner") or "").strip()]
 
 
 def _clean_header_value(value) -> str:
@@ -122,8 +169,13 @@ def _default_document_owner() -> str | None:
 
 
 def _list_accounts_raw() -> list:
-    """Return list of dicts from the email_accounts table. Empty list if table
-    missing or empty. Never raises."""
+    """Return the enabled email accounts the current user may use."""
+    return _visible_accounts(_read_accounts_from_db())
+
+
+def _read_accounts_from_db() -> list:
+    """Return list of dicts from the email_accounts table, for every user.
+    Empty list if table missing or empty. Never raises."""
     path = _db_path()
     if not path.exists():
         return []
@@ -132,8 +184,9 @@ def _list_accounts_raw() -> list:
         conn.row_factory = sqlite3.Row
         columns = {r[1] for r in conn.execute("PRAGMA table_info(email_accounts)").fetchall()}
         smtp_security_select = "smtp_security" if "smtp_security" in columns else "'' AS smtp_security"
+        owner_select = "owner" if "owner" in columns else "NULL AS owner"
         rows = conn.execute(f"""
-            SELECT id, name, is_default, enabled,
+            SELECT id, {owner_select}, name, is_default, enabled,
                    imap_host, imap_port, imap_user, imap_password, imap_starttls,
                    smtp_host, smtp_port, {smtp_security_select}, smtp_user, smtp_password, from_address
             FROM email_accounts WHERE enabled = 1
@@ -194,10 +247,6 @@ def _load_config(account: str | None = None) -> dict:
       2. env vars + settings.json flat keys (legacy)
       3. hardcoded fallbacks (localhost:31143 etc.)
     """
-    cache_key = (account or "").strip().lower() or "__default__"
-    if cache_key in _ACCOUNT_CACHE:
-        return _ACCOUNT_CACHE[cache_key]
-
     cfg = {
         "imap_host": os.environ.get("IMAP_HOST", "localhost"),
         "imap_port": int(os.environ.get("IMAP_PORT", "31143")),
@@ -225,6 +274,12 @@ def _load_config(account: str | None = None) -> dict:
 
     rows = _list_accounts_raw()
     row = _resolve_account(account)
+    owner = _current_owner()
+    if owner and not row and not rows:
+        # Everything below is the operator's own configuration.
+        from src.tool_security import owner_is_admin_or_single_user
+        if not owner_is_admin_or_single_user(owner):
+            raise ValueError("No email account is configured for this user")
     if account and rows and not row:
         available = ", ".join(
             f"{r.get('name') or r.get('imap_user')} <{r.get('imap_user') or r.get('from_address') or '?'}>"
@@ -232,6 +287,13 @@ def _load_config(account: str | None = None) -> dict:
         )
         raise ValueError(f"Email account not found for selector {account!r}. Available accounts: {available}")
     if row:
+        if owner:
+            # A user's account must not be completed with the operator's
+            # credentials from the environment.
+            for field in ("imap_host", "imap_user", "imap_password", "smtp_host",
+                          "smtp_user", "smtp_password", "smtp_security", "from_address"):
+                cfg[field] = ""
+            cfg["imap_port"], cfg["smtp_port"] = 993, 465
         cfg["account_id"] = row["id"]
         cfg["account_name"] = row["name"]
         cfg["imap_host"] = row["imap_host"] or cfg["imap_host"]
@@ -275,7 +337,6 @@ def _load_config(account: str | None = None) -> dict:
     if not cfg["from_address"]:
         cfg["from_address"] = cfg["imap_user"]
 
-    _ACCOUNT_CACHE[cache_key] = cfg
     return cfg
 
 
@@ -738,7 +799,8 @@ def _read_email(uid=None, message_id=None, folder="INBOX", account=None):
         conn.select(_q(folder), readonly=True)
 
         if message_id and not uid:
-            status, data = conn.uid("SEARCH", None, f'(HEADER Message-ID "{message_id}")')
+            safe_mid = str(message_id).replace("\\", "\\\\").replace('"', '\\"')
+            status, data = conn.uid("SEARCH", None, f'(HEADER Message-ID "{safe_mid}")')
             if status != "OK" or not data[0]:
                 return {"error": f"Email not found with Message-ID: {message_id}"}
             uid = data[0].split()[-1]
@@ -1038,7 +1100,7 @@ def _create_email_draft_document(
     doc_id = str(uuid.uuid4())
     ver_id = str(uuid.uuid4())
     doc_title = (title or subject or "Email draft").strip() or "Email draft"
-    doc_owner = _default_document_owner()
+    doc_owner = _current_owner() or _default_document_owner()
 
     db = SessionLocal()
     try:
@@ -1233,21 +1295,21 @@ async def _ai_draft_reply_to_email(uid, folder="INBOX", reply_all=False, account
         candidates.append((url, model, headers))
 
     try:
-        _add(*resolve_endpoint("utility", owner=None))
+        _add(*resolve_endpoint("utility", owner=_current_owner() or None))
     except Exception:
         pass
     try:
-        _add(*resolve_endpoint("default", owner=None))
+        _add(*resolve_endpoint("default", owner=_current_owner() or None))
     except Exception:
         pass
     try:
-        utility_fallbacks = resolve_utility_fallback_candidates(owner=None) or []
+        utility_fallbacks = resolve_utility_fallback_candidates(owner=_current_owner() or None) or []
     except TypeError:
         utility_fallbacks = resolve_utility_fallback_candidates() or []
     for cand in utility_fallbacks:
         _add(*cand)
     try:
-        chat_fallbacks = resolve_chat_fallback_candidates(owner=None) or []
+        chat_fallbacks = resolve_chat_fallback_candidates(owner=_current_owner() or None) or []
     except TypeError:
         chat_fallbacks = resolve_chat_fallback_candidates() or []
     for cand in chat_fallbacks:
@@ -1485,7 +1547,10 @@ def _download_attachment(uid, index, folder="INBOX", account=None):
     raw = msg_data[0][1]
     msg = email.message_from_bytes(raw)
 
-    target_dir = Path(MAIL_ATTACHMENTS_DIR) / f"{folder}_{uid}"
+    target_dir = attachment_scope_dir(
+        MAIL_ATTACHMENTS_DIR, folder, uid,
+        owner=_current_owner(), account_id=_load_config(account).get("account_id"),
+    )
     filepath = _extract_attachment_to_disk(msg, index, target_dir)
     if not filepath:
         return {"error": f"Attachment index {index} not found"}
@@ -1824,6 +1889,9 @@ async def list_tools() -> list[Tool]:
 
 @server.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    arguments = dict(arguments) if isinstance(arguments, dict) else {}
+    _CURRENT_OWNER.set(str(arguments.pop(OWNER_ARG, "") or "").strip() or None)
+    _SINGLE_USER.set(arguments.pop(SINGLE_USER_ARG, None) is True)
     try:
         if name == "list_email_accounts":
             rows = _list_accounts_raw()

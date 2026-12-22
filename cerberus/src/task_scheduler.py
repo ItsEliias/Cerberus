@@ -1881,6 +1881,15 @@ class TaskScheduler:
             logger.warning(f"Task {task.id}: MCP manager not available for delivery")
             return
 
+        # MCP servers hold the operator's logins, and regular users may not call
+        # their tools from chat. A task's output target must not get around that.
+        # The email server is fine: below, it is held to the owner's accounts.
+        from src.email_mcp_args import EMAIL_TOOL_PREFIX, with_email_owner
+        from src.tool_security import owner_is_admin_or_single_user
+        if not tool_name.startswith(EMAIL_TOOL_PREFIX) and not owner_is_admin_or_single_user(task.owner):
+            logger.warning(f"Task {task.id}: MCP delivery via {tool_name} refused, owner is not an admin")
+            return
+
         # Resolve recipient — prefer the configured email From (the established
         # "email yourself" pattern from daily_brief), fall back to task.owner.
         # `_get_email_config()` is the single source of truth that handles both
@@ -1888,7 +1897,7 @@ class TaskScheduler:
         recipient = None
         try:
             from routes.email_helpers import _get_email_config
-            cfg = _get_email_config() or {}
+            cfg = _get_email_config(owner=task.owner or "") or {}
             recipient = cfg.get("from_address") or None
         except Exception as _e:
             logger.debug(f"_deliver_via_mcp: email config lookup failed: {_e}")
@@ -1917,7 +1926,7 @@ class TaskScheduler:
                 "set an email From address in Settings or give the task an owner email."
             )
         try:
-            mcp_result = await mcp.call_tool(tool_name, args)
+            mcp_result = await mcp.call_tool(tool_name, with_email_owner(tool_name, args, task.owner))
             stderr = mcp_result.get("stderr", "")
             stdout = mcp_result.get("stdout", "")
             body_len = len(result or "")
