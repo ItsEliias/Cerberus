@@ -32,82 +32,82 @@ function _injectStyles() {
   style.textContent = `
 .cc-mem-timeline {
   margin: 8px 12px 0; padding: 10px 12px 12px;
-  background: color-mix(in srgb, var(--cc-void-mid, var(--bg, #1a1d23)) 92%, transparent);
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  background: color-mix(in srgb, var(--cc-void-mid, var(--bg)) 92%, transparent);
+  border: 1px solid var(--cc-border, var(--border));
   border-radius: 3px;
   display: flex; flex-direction: column; gap: 8px;
 }
 .cc-mem-timeline .cc-section-label {
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
-  font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--cc-crimson, var(--red, #c0392b));
+  font-family: var(--font-display);
+  font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text);
 }
 .cc-mem-cat-chips {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
 .cc-mem-cat-chip {
   background: transparent;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 70%, transparent);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 9px; letter-spacing: 0.06em;
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 0.06em;
   padding: 3px 8px;
   border-radius: 2px; cursor: pointer;
   -webkit-appearance: none; appearance: none;
   transition: border-color 0.15s, color 0.15s;
 }
 .cc-mem-cat-chip:hover {
-  border-color: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 55%, transparent);
+  border-color: color-mix(in srgb, var(--cc-crimson, var(--red)) 55%, transparent);
 }
 .cc-mem-cat-chip.active {
-  border-color: var(--cc-crimson, var(--red, #c0392b));
-  color: var(--cc-crimson, var(--red, #c0392b));
+  border-color: var(--cc-crimson, var(--red));
+  color: var(--accent-text);
 }
 .cc-mem-week-group {
   display: flex; flex-direction: column; gap: 4px;
 }
 .cc-mem-week-label {
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 55%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--fg-secondary);
   padding: 4px 0;
-  border-bottom: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  border-bottom: 1px solid var(--cc-border, var(--border));
 }
 .cc-mem-entry {
   display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px;
   align-items: baseline;
   padding: 6px 4px;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
   cursor: pointer;
-  border-bottom: 1px solid color-mix(in srgb, var(--cc-border, var(--border, #3a2a2a)) 35%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--cc-border, var(--border)) 35%, transparent);
 }
 .cc-mem-entry:hover {
-  background: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 5%, transparent);
+  background: color-mix(in srgb, var(--cc-crimson, var(--red)) 5%, transparent);
 }
 .cc-mem-entry.expanded {
   grid-template-columns: 1fr;
-  background: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 6%, transparent);
+  background: color-mix(in srgb, var(--cc-crimson, var(--red)) 6%, transparent);
 }
 .cc-mem-entry.expanded .cc-mem-entry-text { white-space: pre-wrap; }
 .cc-mem-entry-cat {
-  font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 70%, transparent);
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--cc-crimson, var(--red)) 70%, transparent);
   padding: 1px 5px;
-  border: 1px solid color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cc-crimson, var(--red)) 35%, transparent);
   border-radius: 2px;
 }
 .cc-mem-entry-text {
   font-size: 11px; letter-spacing: 0.02em;
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  color: var(--cc-fg, var(--fg));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cc-mem-entry-age {
-  font-size: 9px;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 40%, transparent);
+  font-size: 10px;
+  color: var(--fg-muted);
 }
 .cc-mem-entry-del {
   background: transparent; border: none;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 35%, transparent);
+  color: var(--fg-muted);
   font-size: 12px; line-height: 1;
   cursor: pointer; padding: 0 4px;
   -webkit-appearance: none; appearance: none;

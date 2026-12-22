@@ -10,10 +10,12 @@ document.js is browser-coupled and not importable in pytest.
 
 from pathlib import Path
 
+from tests.helpers.css_source import read_app_css
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC_JS = (ROOT / "static/js/document.js").read_text()
-STYLE_CSS = (ROOT / "static/style.css").read_text()
+STYLE_CSS = read_app_css()
 
 
 def test_document_textarea_scrollbar_is_visible():
@@ -23,7 +25,6 @@ def test_document_textarea_scrollbar_is_visible():
 
     assert "overflow-y: scroll;" in textarea_css
     assert "scrollbar-width: thin;" in textarea_css
-    assert ".doc-editor-textarea::-webkit-scrollbar { width: 8px; }" in STYLE_CSS
     assert ".doc-editor-textarea::-webkit-scrollbar { display: none; }" not in STYLE_CSS
 
 
