@@ -88,7 +88,7 @@ Before submitting any change that affects what the app looks like — buttons, i
    - Reuse existing CSS variables (`--red`, `--fg`, `--bg`, `--card`, `--border`, …). Do not introduce new color values, font sizes, or spacing units.
    - Reuse existing button, input, card, and border classes. Don't invent parallel styling for similar widgets.
    - **No Unicode emoji in UI or code.** Use inline SVG (matching the monochrome icon style already in `static/index.html`) or plain text.
-   - Monospaced font (`Fira Code`) for primary UI text. Don't override.
+   - IBM Plex Sans for reading text, JetBrains Mono for labels, numbers and code, Orbitron for the wordmark and big headings. Use the `--font-*` tokens.
    - Dark theme is the default; any light-mode work goes through the existing theme system, not hard-coded.
 4. **Don't add parallel components.** If a similar widget already exists in the app, extend it instead of writing a new one.
 
