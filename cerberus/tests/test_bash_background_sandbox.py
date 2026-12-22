@@ -12,7 +12,7 @@ from src.agent_tools import subprocess_tools
 
 
 @pytest.fixture
-def launched(monkeypatch):
+def launched(monkeypatch, tmp_path):
     calls = []
 
     def launch(command, **kwargs):
@@ -20,6 +20,7 @@ def launched(monkeypatch):
         return {"id": "job1"}
 
     monkeypatch.setattr(bg_jobs, "launch", launch)
+    monkeypatch.setattr(te, "_AGENT_WORKDIR", str(tmp_path / "agent_workspace"))
     monkeypatch.setattr(te, "owner_is_admin_or_single_user", lambda owner: True)
     monkeypatch.setattr(te, "get_mcp_manager", lambda: None)
     return calls
