@@ -1,0 +1,55 @@
+name: Mac
+
+# Does what an owner does: starts from the main branch, pastes the update command
+# into zsh, and waits for Cerberus to answer. Mac runners have no Docker, so the
+# sandbox isn't covered here (agent-sandbox.yml covers it on Linux).
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mac.yml"
+      - "cerberus/start-macos.sh"
+      - "cerberus/update-macos.sh"
+      - "cerberus/tests/test_update_macos.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update and start on a Mac
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - name: Install the main branch, as it is today
+        run: |
+          sw_vers; /bin/bash --version | head -1; /bin/zsh --version
+          git clone -q https://github.com/ItsEliias/Cerberus.git "$HOME/Cerberus"
+          mkdir -p "$HOME/Cerberus/cerberus/data" && echo mine > "$HOME/Cerberus/cerberus/data/keep.txt"
+      - name: Paste the update command
+        run: |
+          echo "curl -fsSL https://raw.githubusercontent.com/ItsEliias/Cerberus/$BRANCH/cerberus/update-macos.sh -o /tmp/update-cerberus.sh && bash /tmp/update-cerberus.sh $BRANCH" > "$RUNNER_TEMP/paste.zsh"
+          /bin/zsh -n "$RUNNER_TEMP/paste.zsh"
+          cd "$HOME"
+          CERBERUS_NO_OPEN=1 nohup /bin/zsh "$RUNNER_TEMP/paste.zsh" > "$RUNNER_TEMP/update.log" 2>&1 &
+          for i in $(seq 180); do
+            curl -fs http://127.0.0.1:7860/api/health && break
+            grep -q '^✗' "$RUNNER_TEMP/update.log" && break
+            sleep 10
+          done
+          curl -fsS http://127.0.0.1:7860/api/health
+          cat "$HOME"/cerberus-backups/*/data/keep.txt "$HOME/Cerberus/cerberus/data/keep.txt"
+      - name: What it printed
+        if: always()
+        run: cat "$RUNNER_TEMP/update.log"
+      - name: Its tests, with this Mac's tools
+        run: |
+          cd "$HOME/Cerberus/cerberus"
+          ./venv/bin/python -m pip install -q pytest pytest-asyncio
+          ./venv/bin/python -m pytest -v tests/test_update_macos.py tests/test_claude_agent.py
