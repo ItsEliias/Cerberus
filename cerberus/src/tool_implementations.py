@@ -351,6 +351,24 @@ def _skill_dump(sk) -> Dict:
 # Task management tool
 # ---------------------------------------------------------------------------
 
+def _task_action_denied(owner: Optional[str], task_type: Optional[str], action_name: Optional[str],
+                        *, writes_content: bool = False) -> Optional[Dict]:
+    """Apply the shared task-action policy to a tool call. Returns the tool
+    error to hand back, or None when the call is allowed."""
+    from src.task_action_policy import (
+        agent_host_shell_action_denied,
+        is_admin_only_task_action,
+        owner_has_admin_task_privileges,
+    )
+    if is_admin_only_task_action(task_type, action_name) and not owner_has_admin_task_privileges(owner):
+        return {"error": f"Action '{action_name}' requires admin privileges", "exit_code": 1}
+    if writes_content:
+        reason = agent_host_shell_action_denied(task_type, action_name)
+        if reason:
+            return {"error": reason, "exit_code": 1}
+    return None
+
+
 async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
     """Handle manage_tasks tool calls: CRUD on scheduled tasks."""
     import uuid as _uuid
@@ -394,6 +412,9 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
                 return {"error": "Prompt is required for llm/research tasks", "exit_code": 1}
             if task_type == "action" and not args.get("action_name"):
                 return {"error": "action_name is required for action tasks", "exit_code": 1}
+            denied = _task_action_denied(owner, task_type, args.get("action_name"), writes_content=True)
+            if denied:
+                return denied
 
             # Compute next_run for schedule triggers
             next_run = None
@@ -438,8 +459,19 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
+
+            # Check the task as it would be after the edit, so an llm task
+            # can't be flipped into a shell action.
+            denied = _task_action_denied(
+                owner,
+                args["task_type"] if args.get("task_type") is not None else task.task_type,
+                args["action_name"] if args.get("action_name") is not None else task.action,
+                writes_content=any(args.get(k) is not None for k in ("prompt", "task_type", "action_name")),
+            )
+            if denied:
+                return denied
 
             changed = []
             for field in ("name", "prompt", "output_target"):
@@ -484,7 +516,7 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
             name = task.name
             db.delete(task)
@@ -498,12 +530,15 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
 
             if action == "pause":
                 task.status = "paused"
             else:
+                denied = _task_action_denied(owner, task.task_type, task.action)
+                if denied:
+                    return denied
                 task.status = "active"
                 if (task.trigger_type or "schedule") == "schedule":
                     task.next_run = compute_next_run(
@@ -519,8 +554,11 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
+            denied = _task_action_denied(owner, task.task_type, task.action)
+            if denied:
+                return denied
 
             from src.event_bus import get_task_scheduler
             scheduler = get_task_scheduler()

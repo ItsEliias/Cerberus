@@ -9,6 +9,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, Tuple
 
+from src.task_action_policy import is_admin_only_task_action, owner_has_admin_task_privileges
+
 logger = logging.getLogger(__name__)
 
 
@@ -678,6 +680,28 @@ class TaskScheduler:
                     stale.finished_at = _utcnow()
                     stale.error = f"Task no longer active (status={task.status if task else 'deleted'})"
                     db.commit()
+                return
+
+            # The routes and manage_tasks refuse admin-only actions for other
+            # users. Check again here so rows that predate the rule, or whose
+            # owner lost admin, can't run through a schedule, event, chain or
+            # webhook either.
+            if (
+                is_admin_only_task_action(task.task_type, task.action)
+                and not owner_has_admin_task_privileges(task.owner)
+            ):
+                msg = f"Action '{task.action}' requires admin privileges"
+                blocked = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if blocked:
+                    blocked.status = "error"
+                    blocked.result = msg
+                    blocked.error = msg
+                    blocked.finished_at = _utcnow()
+                task.status = "paused"
+                task.next_run = None
+                task.last_run = _utcnow()
+                db.commit()
+                logger.warning("Paused admin-only task %s: owner %r is not an admin", task_id, task.owner)
                 return
 
             # Flip the run from queued → running. Reset started_at to the

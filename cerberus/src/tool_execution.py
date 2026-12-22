@@ -652,11 +652,21 @@ async def execute_tool_block(
     # marker runs DETACHED — returns a job id immediately so the chat stream
     # isn't held open for a multi-minute install/ffmpeg/download. The always-on
     # monitor re-invokes the agent with the full output when the job finishes.
+    #
+    # Host backend only. bg_jobs starts a process on the Cerberus host, so with
+    # the sandbox on the marker would be a way out of it: there the command
+    # runs in the sandbox like any other and its output comes straight back.
     if tool == "bash" and session_id:
+        from src.agent_tools import subprocess_tools
         _is_bg, _bg_cmd = _split_bg_marker(content)
-        if _is_bg and _bg_cmd:
+        if _is_bg and subprocess_tools._SANDBOX_ENABLED:
+            content = _bg_cmd
+        elif _is_bg and _bg_cmd:
             from src import bg_jobs
-            rec = bg_jobs.launch(_bg_cmd, session_id=session_id, cwd=_AGENT_WORKDIR)
+            rec = bg_jobs.launch(
+                _bg_cmd, session_id=session_id, cwd=_AGENT_WORKDIR,
+                env=_agent_subprocess_env(),
+            )
             short = _bg_cmd.strip().split(chr(10))[0][:80]
             desc = f"bash (background): {short}"
             result = {

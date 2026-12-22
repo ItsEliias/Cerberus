@@ -25,7 +25,7 @@ def is_internal_tool_request(request: Request) -> bool:
     Checks the token rather than request.state.current_user: owner
     impersonation stamps a real (possibly admin) username on these requests.
     """
-    hdr = request.headers.get(INTERNAL_TOOL_HEADER)
+    hdr = (getattr(request, "headers", None) or {}).get(INTERNAL_TOOL_HEADER)
     return bool(hdr) and secrets.compare_digest(hdr.encode(), INTERNAL_TOOL_TOKEN.encode())
 
 
