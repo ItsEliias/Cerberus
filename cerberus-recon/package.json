@@ -12,7 +12,7 @@
   "author": "Eliias",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^31.0.0",
+    "electron": "^45.8.2",
     "electron-rebuild": "^3.2.9"
   },
   "dependencies": {
