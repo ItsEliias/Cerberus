@@ -12,7 +12,6 @@ import json
 import csv
 import io
 import os
-import httpx
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import urljoin, urlparse, urlunparse
@@ -21,7 +20,7 @@ from fastapi import APIRouter, Query, Depends, Response, HTTPException
 from typing import List, Dict, Optional
 
 from core.middleware import require_admin
-from src.url_safety import check_outbound_url
+from src.url_safety import check_outbound_url, env_blocks_private, safe_request
 
 logger = logging.getLogger(__name__)
 
@@ -61,11 +60,18 @@ def _validate_carddav_url(url: str) -> str:
     cleaned = (url if isinstance(url, str) else "").strip().rstrip("/")
     ok, reason = check_outbound_url(
         cleaned,
-        block_private=os.getenv("CARDDAV_BLOCK_PRIVATE_IPS", "false").lower() == "true",
+        block_private=env_blocks_private("CARDDAV_BLOCK_PRIVATE_IPS"),
     )
     if not ok:
         raise ValueError(f"Rejected CardDAV URL: {reason}")
     return cleaned
+
+
+def _dav_request(method: str, url: str, **kwargs):
+    """HTTP request to the CardDAV server, judged again at connect time."""
+    return safe_request(
+        method, url, block_private=env_blocks_private("CARDDAV_BLOCK_PRIVATE_IPS"), **kwargs
+    )
 
 
 def _carddav_base_url(cfg: Dict) -> str:
@@ -270,7 +276,7 @@ def _fetch_via_report(cfg, auth):
     `href` field, or None if the server doesn't support it / errors."""
     from defusedxml import ElementTree as ET
     try:
-        r = httpx.request(
+        r = _dav_request(
             "REPORT", cfg["url"],
             content=_ADDRESSBOOK_QUERY.encode("utf-8"),
             headers={"Content-Type": "application/xml; charset=utf-8", "Depth": "1"},
@@ -328,7 +334,7 @@ def _fetch_contacts(force=False):
         contacts = _fetch_via_report(cfg, auth)
         if contacts is None:
             # Fallback: plain GET, concatenated vCards, no hrefs.
-            r = httpx.get(cfg["url"], auth=auth, timeout=10)
+            r = _dav_request("GET", cfg["url"], auth=auth, timeout=10)
             if r.status_code != 200:
                 logger.warning(f"CardDAV returned {r.status_code}")
                 return _contact_cache["contacts"]
@@ -382,9 +388,9 @@ def _create_contact(name: str, email: str) -> bool:
         auth = None
         if cfg["username"]:
             auth = (cfg["username"], cfg["password"])
-        r = httpx.put(
-            url,
-            data=vcard.encode("utf-8"),
+        r = _dav_request(
+            "PUT", url,
+            content=vcard.encode("utf-8"),
             headers={"Content-Type": "text/vcard; charset=utf-8"},
             auth=auth,
             timeout=10,
@@ -472,8 +478,8 @@ def _import_vcards(text: str) -> Dict:
         vcard = block.replace("\n", "\r\n") + "\r\n"
         url = base_url + "/" + quote(uid, safe="") + ".vcf"
         try:
-            r = httpx.put(
-                url, data=vcard.encode("utf-8"),
+            r = _dav_request(
+                "PUT", url, content=vcard.encode("utf-8"),
                 headers={"Content-Type": "text/vcard; charset=utf-8"},
                 auth=auth, timeout=15,
             )
@@ -633,9 +639,9 @@ def _update_contact(uid: str, name: str, emails: List[str], phones: List[str]) -
     try:
         url = _resolve_resource_url(uid)
         auth = (cfg["username"], cfg["password"]) if cfg["username"] else None
-        r = httpx.put(
-            url,
-            data=vcard.encode("utf-8"),
+        r = _dav_request(
+            "PUT", url,
+            content=vcard.encode("utf-8"),
             headers={"Content-Type": "text/vcard; charset=utf-8"},
             auth=auth,
             timeout=10,
@@ -662,7 +668,7 @@ def _delete_contact(uid: str) -> bool:
     try:
         url = _resolve_resource_url(uid)
         auth = (cfg["username"], cfg["password"]) if cfg["username"] else None
-        r = httpx.delete(url, auth=auth, timeout=10)
+        r = _dav_request("DELETE", url, auth=auth, timeout=10)
         if r.status_code in (200, 204):
             _contact_cache["fetched_at"] = None
             return True

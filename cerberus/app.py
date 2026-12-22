@@ -1139,6 +1139,7 @@ async def _startup_event():
     async def _warmup_endpoints():
         try:
             import httpx
+            from src.url_safety import AsyncPinnedTransport, model_block_private
             # model_discovery has no get_endpoints(); that call raised
             # AttributeError every run and silently disabled warmup/keepalive.
             # Resolve the /models probe URLs via the real discovery API, off the
@@ -1149,7 +1150,8 @@ async def _startup_event():
             )
             for url in urls:
                 try:
-                    async with httpx.AsyncClient(timeout=5.0) as client:
+                    transport = AsyncPinnedTransport(block_private=model_block_private())
+                    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
                         await client.get(url)
                     logger.info(f"Warmup ping OK: {url}")
                 except Exception as e:

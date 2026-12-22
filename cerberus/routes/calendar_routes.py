@@ -1,5 +1,6 @@
 """Calendar routes — local SQLite-backed calendar CRUD."""
 
+import asyncio
 import logging
 import re
 import uuid
@@ -791,9 +792,10 @@ def setup_calendar_routes() -> APIRouter:
                             pass
         if not (url and user and pw):
             return {"ok": False, "error": "Missing URL, username, or password"}
-        from src.caldav_sync import validate_caldav_url
+        from src.caldav_sync import judge_caldav_address, validate_caldav_url
+        from src.url_safety import AsyncPinnedTransport
         try:
-            url = validate_caldav_url(url)
+            url = await asyncio.to_thread(validate_caldav_url, url)
         except ValueError as e:
             return {"ok": False, "error": str(e)}
         import httpx
@@ -803,7 +805,8 @@ def setup_calendar_routes() -> APIRouter:
             '</d:prop></d:propfind>'
         )
         try:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=False, trust_env=False) as cx:
+            transport = AsyncPinnedTransport(judge=judge_caldav_address, trust_env=False, max_bytes=5_000_000)
+            async with httpx.AsyncClient(timeout=8.0, follow_redirects=False, trust_env=False, transport=transport) as cx:
                 r = await cx.request(
                     "PROPFIND", url,
                     auth=(user, pw),

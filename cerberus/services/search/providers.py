@@ -10,6 +10,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.constants import SEARXNG_INSTANCE
+from src.url_safety import safe_get
 from .analytics import RateLimitError, error_logger
 from .query import build_enhanced_query
 
@@ -186,7 +187,7 @@ def searxng_search_api(query: str, count: Optional[int] = None, categories: str 
             ]
 
         def _run(search_params):
-            response = httpx.get(
+            response = safe_get(
                 f"{instance}/search",
                 params=search_params,
                 headers=headers or None,
@@ -256,7 +257,7 @@ def searxng_search(query, max_results=10):
     if api_key:
         req_headers["Authorization"] = f"Bearer {api_key}"
     try:
-        response = httpx.get(
+        response = safe_get(
             f"{instance}/search",
             params={"q": query, "safesearch": _safesearch_for("searxng")},
             headers=req_headers,

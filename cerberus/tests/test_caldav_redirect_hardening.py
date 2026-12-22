@@ -24,11 +24,14 @@ def test_build_dav_client_disables_redirects():
     assert client.session.max_redirects == 0
 
 
-def test_dav_client_does_not_follow_redirect_to_internal_host():
+def test_dav_client_does_not_follow_redirect_to_internal_host(monkeypatch):
     """End-to-end through the real DAVClient: a 302 toward an internal host
     must NOT be followed. Without the fix the sink is contacted (SSRF); with it
     the redirect is refused and the sink is never reached."""
     pytest.importorskip("caldav")
+    # Both servers run on loopback, which the address policy would refuse. This
+    # test is about the redirect alone.
+    monkeypatch.setattr(caldav_sync, "_validate_caldav_address", lambda addr: None)
 
     sink_hits: list[str] = []
     public_methods: list[str] = []

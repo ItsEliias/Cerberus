@@ -15,6 +15,7 @@ import time
 from typing import Dict, Optional, Tuple
 
 from src.constants import GENERATED_IMAGES_DIR
+from src.url_safety import image_http_client, model_get
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,6 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
 
     Raises ValueError if model not found.
     """
-    import httpx
     from src.database import SessionLocal, ModelEndpoint
     from src.llm_core import _detect_provider, ANTHROPIC_MODELS
     from src.auth_helpers import owner_filter
@@ -125,7 +125,7 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
                 try:
                     models_url = build_models_url(base)
                     if models_url:
-                        r = httpx.get(models_url, headers=headers, timeout=5)
+                        r = model_get(models_url, headers=headers, timeout=5)
                         r.raise_for_status()
                         data = r.json()
                         model_ids = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -1114,7 +1114,6 @@ async def do_list_models(content: str, session_id: Optional[str] = None, owner: 
 
     Content = optional filter keyword.
     """
-    import httpx
     from src.database import SessionLocal, ModelEndpoint
     from src.llm_core import _detect_provider, ANTHROPIC_MODELS
     from src.auth_helpers import owner_filter
@@ -1148,7 +1147,7 @@ async def do_list_models(content: str, session_id: Optional[str] = None, owner: 
                 try:
                     models_url = build_models_url(base)
                     if models_url:
-                        r = httpx.get(models_url, headers=headers, timeout=5)
+                        r = model_get(models_url, headers=headers, timeout=5)
                         r.raise_for_status()
                         data = r.json()
                         model_ids = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -1619,7 +1618,6 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
             try:
                 from src.database import SessionLocal, ModelEndpoint
                 from src.auth_helpers import owner_filter
-                import httpx as _req
                 _idb = SessionLocal()
                 try:
                     _img_q = _idb.query(ModelEndpoint).filter(
@@ -1634,7 +1632,7 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
                         if not _ibase.endswith("/v1"):
                             _ibase += "/v1"
                         try:
-                            _r = _req.get(_ibase + "/models", timeout=3)
+                            _r = model_get(_ibase + "/models", timeout=3)
                             _r.raise_for_status()
                             _mids = [m.get("id") for m in (_r.json().get("data") or []) if m.get("id")]
                             if _mids:
@@ -1691,7 +1689,9 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
 
     try:
         # GPT image models can take 30-120s+ depending on quality
-        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0)) as client:
+        async with image_http_client(
+            timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0), model_endpoint=True
+        ) as client:
             resp = await client.post(images_url, json=payload, headers=headers)
 
             if resp.status_code != 200:
@@ -1748,7 +1748,8 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
             elif img.get("url"):
                 # Download external URL and save locally (DALL-E returns temp URLs)
                 try:
-                    dl_resp = httpx.get(img["url"], timeout=60)
+                    async with image_http_client(timeout=60) as download:
+                        dl_resp = await download.get(img["url"])
                     if dl_resp.status_code == 200:
                         img_dir = Path(GENERATED_IMAGES_DIR)
                         img_dir.mkdir(parents=True, exist_ok=True)

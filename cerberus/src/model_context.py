@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Tuple
 
 from urllib.parse import urlparse
 
-import httpx
+from src.url_safety import model_get
 
 logger = logging.getLogger(__name__)
 
@@ -276,7 +276,7 @@ def _query_context_length(endpoint_url: str, model: str) -> int:
     if _is_local_endpoint(endpoint_url):
         try:
             base = endpoint_url.split("/v1")[0] if "/v1" in endpoint_url else endpoint_url.rsplit("/", 1)[0]
-            r = httpx.get(f"{base}/slots", timeout=REQUEST_TIMEOUT)
+            r = model_get(f"{base}/slots", timeout=REQUEST_TIMEOUT)
             if r.is_success:
                 slots = r.json()
                 if isinstance(slots, list) and slots:
@@ -301,7 +301,7 @@ def _query_context_length(endpoint_url: str, model: str) -> int:
 
     models_url = build_models_url(endpoint_url)
     try:
-        r = httpx.get(models_url, timeout=REQUEST_TIMEOUT)
+        r = model_get(models_url, timeout=REQUEST_TIMEOUT)
         if r.is_success:
             data = r.json()
             models_list = data.get("data") or []
