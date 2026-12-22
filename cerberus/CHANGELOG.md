@@ -22,6 +22,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Test the sandbox — one button that starts the sandboxes and checks they can't reach your home network
 - Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
+#### Documents
+- Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network
+
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
