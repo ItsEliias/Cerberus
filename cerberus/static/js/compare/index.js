@@ -696,7 +696,7 @@ async function _executeCompare(message) {
               if (data.error) {
                 aiBody.innerHTML = '<div style="color:var(--color-error);font-size:0.85em;">Error: ' + escapeHtml(data.error) + '</div>';
               } else if (!data.results || data.results.length === 0) {
-                aiBody.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 50%, transparent);font-size:0.85em;font-style:italic;">No results found</div>';
+                aiBody.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;font-style:italic;">No results found</div>';
               } else {
                 aiBody.appendChild(_renderSearchResults(data));
               }
@@ -748,7 +748,7 @@ async function _executeCompare(message) {
         if (data.error) {
           aiBody.innerHTML = '<div style="color:var(--color-error);font-size:0.85em;">Error: ' + escapeHtml(data.error) + '</div>';
         } else if (!data.results || data.results.length === 0) {
-          aiBody.innerHTML = '<div style="color:color-mix(in srgb, var(--fg) 50%, transparent);font-size:0.85em;font-style:italic;">No results found</div>';
+          aiBody.innerHTML = '<div style="color:var(--fg-muted);font-size:0.85em;font-style:italic;">No results found</div>';
         } else {
           aiBody.appendChild(_renderSearchResults(data));
         }
@@ -1093,7 +1093,7 @@ function _exportPrint() {
   try { w.opener = null; } catch (_) {}
   const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = '<!doctype html><meta charset="utf-8"><title>Compare export</title>' +
-    '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:780px;margin:32px auto;padding:0 24px;line-height:1.55;color:#222}' +
+    '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:780px;margin:32px auto;padding:0 24px;line-height:1.55;color:#222}' +
     'pre{background:#f5f5f5;border-radius:6px;padding:10px;white-space:pre-wrap}' +
     'h1{margin-top:0}h2{border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:32px}' +
     'hr{border:none;border-top:1px solid #ccc;margin:24px 0}' +
@@ -1396,7 +1396,7 @@ async function showShufflePoolEditor() {
   body.style.padding = '12px 16px';
 
   const desc = document.createElement('p');
-  desc.style.cssText = 'color:color-mix(in srgb, var(--fg) 55%, transparent);font-size:0.85em;margin:0 0 12px;';
+  desc.style.cssText = 'color:var(--fg-secondary);font-size:0.85em;margin:0 0 12px;';
   desc.textContent = 'Uncheck models to exclude them from random shuffle. They can still be picked manually.';
   body.appendChild(desc);
 
@@ -1412,7 +1412,7 @@ async function showShufflePoolEditor() {
   Object.entries(groups).forEach(([type, items]) => {
     if (items.length === 0) return;
     const heading = document.createElement('div');
-    heading.style.cssText = 'font-size:0.78em;font-weight:600;color:color-mix(in srgb, var(--fg) 50%, transparent);text-transform:uppercase;letter-spacing:0.5px;padding:8px 4px 4px;';
+    heading.style.cssText = 'font-size:0.78em;font-weight:600;color:var(--fg-muted);text-transform:uppercase;letter-spacing:0.5px;padding:8px 4px 4px;';
     heading.textContent = type === 'chat' ? 'Chat Models' : 'Image Models';
     list.appendChild(heading);
 
