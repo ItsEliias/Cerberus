@@ -38,6 +38,10 @@ from src.secret_storage import decrypt as _decrypt
 logger = logging.getLogger(__name__)
 
 
+class EmailNotConfiguredError(ValueError):
+    """The requested mailbox does not exist, is disabled, or is not the caller's."""
+
+
 def _smtp_security_mode(cfg: dict) -> str:
     raw = str(cfg.get("smtp_security") or "").strip().lower()
     if raw in {"ssl", "starttls", "none"}:
@@ -225,7 +229,7 @@ def _assert_owns_account(account_id: str, owner: str) -> None:
             row = db.query(_EA).filter(_EA.id == account_id).first()
             if row is None:
                 raise HTTPException(404, "Account not found")
-            if row.owner and row.owner != owner:
+            if not _account_visible_to_owner(row, owner):
                 # Treat as 404 (not 403) so we don't leak existence.
                 raise HTTPException(404, "Account not found")
         finally:
@@ -237,6 +241,31 @@ def _assert_owns_account(account_id: str, owner: str) -> None:
         # through. 503 tells the caller to retry; logs preserve detail.
         logger.error(f"Account-owner check failed: {e}")
         raise HTTPException(503, "Account check failed")
+
+
+def _account_visible_to_owner(row, owner: str) -> bool:
+    """Whether `owner` may act on this EmailAccount row.
+
+    `email_accounts` is left out of the legacy-owner backfill in
+    core/database.py, so rows without an owner persist on multi-user deploys
+    (an account added while auth was off, or seeded from settings.json). Such a
+    row is only visible to the user whose own address it is, or to an admin,
+    who already controls the server that holds it. `owner == ""` is
+    single-user mode and sees everything."""
+    owner_norm = str(owner or "").strip().lower()
+    if not owner_norm:
+        return True
+    row_owner = str(getattr(row, "owner", None) or "").strip().lower()
+    if row_owner:
+        return row_owner == owner_norm
+    if owner_norm in {
+        str(getattr(row, "imap_user", None) or "").strip().lower(),
+        str(getattr(row, "from_address", None) or "").strip().lower(),
+    }:
+        return True
+    from src.tool_security import owner_is_admin_or_single_user
+    return owner_is_admin_or_single_user(owner_norm)
+
 
 def _q(name: str) -> str:
     """Quote an IMAP mailbox name. Defensive: escapes `\\` and `"` and wraps
@@ -339,18 +368,17 @@ def _ensure_owner_scoped_email_cache_table(conn, table: str, create_sql: str, co
         _lg.getLogger(__name__).warning(f"{table} owner-migration skipped: {_mig_e}")
 
 
-def attachment_extract_dir(folder: str, uid: str) -> Path:
-    """Containment-safe extraction directory for an attachment.
+def attachment_extract_dir(folder: str, uid: str, *, owner: str = "",
+                           account_id: str | None = None) -> Path:
+    """Containment-safe, per-user extraction directory for an attachment.
 
-    `folder` and `uid` are user-controlled (query/path params). Flatten them to
-    a single safe path segment so a value like folder='../../tmp' can't escape
-    ATTACHMENTS_DIR, then assert containment as belt-and-suspenders."""
-    key = re.sub(r"[^A-Za-z0-9._-]", "_", f"{folder}_{uid}") or "_"
-    target = (ATTACHMENTS_DIR / key).resolve()
-    base = ATTACHMENTS_DIR.resolve()
-    if target != base and base not in target.parents:
+    `folder` and `uid` are user-controlled (query/path params); see
+    src/mail_attachment_paths.py for how they are kept inside ATTACHMENTS_DIR."""
+    from src.mail_attachment_paths import attachment_scope_dir
+    try:
+        return attachment_scope_dir(ATTACHMENTS_DIR, folder, uid, owner=owner, account_id=account_id)
+    except ValueError:
         raise HTTPException(400, "Invalid attachment location")
-    return target
 
 
 def _init_scheduled_db():
@@ -589,6 +617,17 @@ def _save_settings(settings):
     atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
 
 
+def _blank_email_config() -> dict:
+    """The `_get_email_config` shape with nothing filled in, for display."""
+    return {
+        "account_id": None, "account_name": "",
+        "smtp_host": "", "smtp_port": 465, "smtp_security": "ssl",
+        "smtp_user": "", "smtp_password": "",
+        "imap_host": "", "imap_port": 993, "imap_user": "", "imap_password": "",
+        "imap_starttls": True, "from_address": "",
+    }
+
+
 def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
     """Return IMAP/SMTP config as a dict.
 
@@ -599,6 +638,11 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
       4. Else → legacy flat keys in data/settings.json (kept for envs
          where the migration hasn't run yet or accounts table is empty).
       5. Else → env vars (SMTP_HOST / IMAP_HOST / ...).
+
+    Raises EmailNotConfiguredError when `account_id` names an account `owner`
+    may not use (it never falls through to another mailbox), and when a
+    non-admin has no account of their own: steps 4 and 5 are the operator's
+    credentials.
 
     Returned dict always has the same shape as before; an `account_id` key is
     added so callers can stamp derivative records (email_ai_replies etc.).
@@ -626,13 +670,13 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
         try:
             if account_id:
                 row = db.query(_EA).filter(_EA.id == account_id, _EA.enabled == True).first()  # noqa: E712
-                # If the resolved row belongs to a different owner, treat as
-                # not-found rather than silently serving it. This is a defense
-                # in depth — `require_owner` already calls `_assert_owns_account`
-                # for query-param account_ids, but other callers (cookbook
-                # rules, scheduled poller) may not.
-                if row is not None and owner and row.owner and row.owner != owner:
-                    row = None
+                # A named account that is gone, disabled or someone else's must
+                # never turn into a different mailbox: falling through to the
+                # default below would read from or send as the wrong account.
+                # `require_owner` already checks query-param ids; other callers
+                # (scheduled poller, reminders, tasks) rely on this.
+                if row is None or not _account_visible_to_owner(row, owner):
+                    raise EmailNotConfiguredError("Email account not found")
             # Fallback path — restrict to this owner's accounts so we don't
             # leak another user's default mailbox to an unconfigured user.
             if row is None:
@@ -667,10 +711,20 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
                 return cfg
         finally:
             db.close()
+    except EmailNotConfiguredError:
+        raise
     except Exception as e:
+        if account_id:
+            raise EmailNotConfiguredError("Email account lookup failed") from e
         logger.debug(f"email_accounts lookup failed, falling back to settings.json: {e}")
 
-    # Legacy fallback — flat keys in settings.json / env vars
+    # Legacy fallback — flat keys in settings.json / env vars. These are the
+    # operator's own credentials, so a regular user without an account must not
+    # inherit them.
+    if owner:
+        from src.tool_security import owner_is_admin_or_single_user
+        if not owner_is_admin_or_single_user(owner):
+            raise EmailNotConfiguredError("No email account configured")
     settings = _load_settings()
     cfg = {
         "account_id": resolved_id,

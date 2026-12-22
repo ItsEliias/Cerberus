@@ -40,7 +40,7 @@ from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTE
 from routes.email_helpers import (
     _strip_think, _extract_reply, _apply_email_style_mechanics, require_owner, require_user, _assert_owns_account,
     _q, _attach_compose_uploads, _cleanup_compose_uploads,
-    _load_settings, _save_settings, _get_email_config,
+    _load_settings, _save_settings, _get_email_config, _blank_email_config, EmailNotConfiguredError,
     _send_smtp_message, _smtp_security_mode,
     _IMAP_TIMEOUT_SECONDS, _open_imap_connection,
     _imap_connect, _imap, _decode_header, _detect_sent_folder, _detect_drafts_folder,
@@ -62,6 +62,7 @@ CERBERUS_MAIL_ORIGIN = "cerberus-ui"
 
 def _email_tag_owner_aliases(account_id: str | None, owner: str = "") -> list[str]:
     aliases = [owner or ""]
+    unowned_account = False
     try:
         from core.database import SessionLocal as _SL, EmailAccount as _EA
         db = _SL()
@@ -80,17 +81,32 @@ def _email_tag_owner_aliases(account_id: str | None, owner: str = "") -> list[st
                     resolved_account_id = None
             row = db.get(_EA, resolved_account_id) if resolved_account_id else None
             if row:
+                unowned_account = not (row.owner or "").strip()
                 aliases.extend([row.owner or "", row.imap_user or "", row.from_address or ""])
         finally:
             db.close()
     except Exception:
         pass
+    others = _other_usernames(owner) if owner else set()
     out = []
     for a in aliases:
         a = (a or "").strip()
+        # The mailbox addresses are free text the user typed. One that spells
+        # another user's name must not unlock that user's tag rows.
+        if a and a != owner and a.lower() in others:
+            continue
+        # Rows without an owner only belong with an account without one, not
+        # with every account that has a blank field.
+        if owner and not a and not unowned_account:
+            continue
         if a not in out:
             out.append(a)
     return out or [""]
+
+
+def _other_usernames(owner: str) -> set[str]:
+    from core.auth import AuthManager
+    return {str(u).strip().lower() for u in AuthManager().users} - {(owner or "").strip().lower()}
 
 
 def _email_tag_owner_clause(account_id: str | None, owner: str = "") -> tuple[str, list[str]]:
@@ -1426,7 +1442,7 @@ def setup_email_routes():
             msg = email_mod.message_from_bytes(raw)
 
             # Extract to a per-email folder
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -1461,7 +1477,7 @@ def setup_email_routes():
             raw = msg_data[0][1]
             msg = email_mod.message_from_bytes(raw)
 
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -1669,7 +1685,7 @@ def setup_email_routes():
             raw = msg_data[0][1]
             msg = email_mod.message_from_bytes(raw)
 
-            target_dir = attachment_extract_dir(folder, uid)
+            target_dir = attachment_extract_dir(folder, uid, owner=owner, account_id=account_id)
             filepath = _extract_attachment_to_disk(msg, index, target_dir)
             if not filepath:
                 return {"error": f"Attachment index {index} not found"}
@@ -2305,7 +2321,10 @@ def setup_email_routes():
         """
         if req.account_id:
             _assert_owns_account(req.account_id, owner)
-        cfg = _get_email_config(req.account_id, owner=owner)
+        try:
+            cfg = _get_email_config(req.account_id, owner=owner)
+        except EmailNotConfiguredError as e:
+            return {"success": False, "error": str(e)}
 
         # Multipart plain+HTML when the WYSIWYG composer supplied HTML, so a
         # reopened draft keeps its formatting; plain MIMEText otherwise.
@@ -2826,7 +2845,10 @@ def setup_email_routes():
     @router.get("/config")
     async def get_email_config(owner: str = Depends(require_user)):
         """Get email configuration (passwords masked)."""
-        cfg = _get_email_config(owner=owner)
+        try:
+            cfg = _get_email_config(owner=owner)
+        except EmailNotConfiguredError:
+            cfg = _blank_email_config()
         cfg["smtp_password"] = "***" if cfg["smtp_password"] else ""
         cfg["imap_password"] = "***" if cfg["imap_password"] else ""
         # Include preferences from settings.json
