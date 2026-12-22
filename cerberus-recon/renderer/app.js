@@ -278,9 +278,9 @@ function focusTerminal() { if (term) term.focus(); }
 
 function initTerminal() {
   term = new window.Terminal({
-    fontFamily: 'JetBrains Mono, monospace', fontSize: 12.5, cursorBlink: true,
+    fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5, cursorBlink: true,
     theme: {
-      background: '#050607', foreground: '#c5c9d0', cursor: '#c0392b',
+      background: '#070708', foreground: '#e4e4e9', cursor: '#c0392b',
       selectionBackground: 'rgba(192,57,43,0.32)',
       black: '#0d0f12', red: '#c0392b', green: '#2ecc71', yellow: '#f1c40f',
       blue: '#3498db', magenta: '#9b59b6', cyan: '#1abc9c', white: '#c5c9d0', brightRed: '#e04535',
