@@ -3857,6 +3857,9 @@ async def do_edit_image(content: str, owner: Optional[str] = None) -> Dict:
     action = args.get("action", "")
     if not image_id or not action:
         return {"error": "image_id and action are required", "exit_code": 1}
+    # The action becomes part of the URL, so "../" must not pick another route.
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", str(action)):
+        return {"error": f"Unknown image action: {action}", "exit_code": 1}
     payload = {"image_id": image_id}
     if args.get("prompt"):
         payload["prompt"] = args["prompt"]
@@ -3906,6 +3909,10 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         except Exception:
             return None
 
+    def _owned(d):
+        # Same rule as /api/research: a signed-in user sees only their own.
+        return not owner or (isinstance(d, dict) and d.get("owner") == owner)
+
     if action in ("read", "open", "view", "get"):
         if not rid:
             return {"error": "Provide the research id (from action='list')."}
@@ -3913,6 +3920,8 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         if not p.exists():
             return {"error": f"Research '{rid}' not found."}
         d = _load(p) or {}
+        if not _owned(d):
+            return {"error": f"Research '{rid}' not found."}
         summary = d.get("result") or d.get("raw_report") or d.get("summary") or d.get("report") or "(no report body)"
         srcs = d.get("sources", []) or []
         out = f"# {d.get('query', '(untitled)')}\n\n{summary}"
@@ -3926,7 +3935,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         if not rid:
             return {"error": "Provide the research id to delete (from action='list')."}
         p = data_dir / f"{rid}.json"
-        if p.exists():
+        if p.exists() and _owned(_load(p)):
             try:
                 p.unlink()
             except Exception as e:
@@ -3940,7 +3949,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
     if data_dir.exists():
         for p in data_dir.glob("*.json"):
             d = _load(p)
-            if not d:
+            if not d or not _owned(d):
                 continue
             q = d.get("query", "")
             if search and search not in q.lower():

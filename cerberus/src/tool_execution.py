@@ -241,6 +241,11 @@ _ADMIN_TOOLS = {
     "serve_preset",
     "stop_served_model",
     "cancel_download",
+    "adopt_served_model",
+    # Cookbook reads go through admin-only routes too, see tool_security.
+    "list_served_models", "tail_serve_output", "list_downloads",
+    "search_hf_models", "list_cached_models", "list_serve_presets",
+    "list_cookbook_servers",
 }
 
 

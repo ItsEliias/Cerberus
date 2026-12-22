@@ -238,6 +238,24 @@ def _digest_windows(now):
     ]
 
 
+def _checkin_calendar_events(db, owner, start, end):
+    """Calendar events in [start, end] for ONE owner, for the check-in digest.
+
+    Ownership lives on CalendarCal.owner; events inherit it via calendar_id.
+    With auth off there is one person and their rows may carry no owner.
+    """
+    from core.database import CalendarCal, CalendarEvent
+    from src.auth_helpers import _auth_disabled
+    q = db.query(CalendarEvent).filter(
+        CalendarEvent.dtstart >= start,
+        CalendarEvent.dtstart <= end,
+        CalendarEvent.status != "cancelled",
+    )
+    if owner or not _auth_disabled():
+        q = q.join(CalendarCal, CalendarEvent.calendar_id == CalendarCal.id).filter(CalendarCal.owner == owner)
+    return q.order_by(CalendarEvent.dtstart).all()
+
+
 class TaskScheduler:
     def __init__(self, session_manager):
         self._session_manager = session_manager
@@ -1144,18 +1162,14 @@ class TaskScheduler:
         # Calendar: today+tomorrow, this week, month ahead
         # Pull directly from DB so we can include event_type and importance.
         try:
-            from core.database import SessionLocal as _SL, CalendarEvent as _CE
+            from core.database import SessionLocal as _SL
             _db = _SL()
             try:
                 for label, start, end in _digest_windows(now):
                     # Strip timezone for naive DB comparison
                     _s = start.replace(tzinfo=None) if start.tzinfo else start
                     _e = end.replace(tzinfo=None) if end.tzinfo else end
-                    evs = _db.query(_CE).filter(
-                        _CE.dtstart >= _s,
-                        _CE.dtstart <= _e,
-                        _CE.status != "cancelled",
-                    ).order_by(_CE.dtstart).all()
+                    evs = _checkin_calendar_events(_db, task.owner, _s, _e)
                     if not evs:
                         continue
                     # Group by importance for richer output

@@ -48,6 +48,12 @@ NON_ADMIN_BLOCKED_TOOLS = {
     "stop_served_model",
     "cancel_download",
     "adopt_served_model",
+    # Reading Cookbook state looks harmless, but each of these calls an
+    # admin-only route with the internal tool token and no owner check.
+    # list_cached_models even opens an SSH session to a host the caller picks.
+    "list_served_models", "tail_serve_output", "list_downloads",
+    "search_hf_models", "list_cached_models", "list_serve_presets",
+    "list_cookbook_servers",
 }
 
 
