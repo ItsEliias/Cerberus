@@ -99,3 +99,11 @@ test('the gateway tab sends each decision to the right endpoint', async () => {
   assert.equal(_approvalUrl('a', 'gateway'), '/api/gateway/approve/a');
   assert.equal(_approvalUrl('a', ''), '/api/gateway/approve/a');
 });
+
+test('a new question from the assistant leaves approval cards alone', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const chat = await readFile(new URL('../static/js/chat.js', import.meta.url), 'utf8');
+  const removals = chat.match(/querySelectorAll\('\.ask-user-card[^']*'\)\.forEach\(n => n\.remove/g) || [];
+  assert.ok(removals.length > 0);
+  for (const r of removals) assert.ok(r.includes(':not(.tool-approval-card)'), r);
+});

@@ -2286,7 +2286,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                 if (_aq.question && _opts.length) {
                   const chatBox = document.getElementById('chat-history');
                   // Drop any prior unanswered card so only the latest shows.
-                  chatBox.querySelectorAll('.ask-user-card').forEach(n => n.remove());
+                  chatBox.querySelectorAll('.ask-user-card:not(.tool-approval-card)').forEach(n => n.remove());
                   const card = document.createElement('div');
                   card.className = 'ask-user-card';
                   const multi = !!_aq.multi;

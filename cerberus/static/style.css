@@ -36668,15 +36668,16 @@ body.theme-frosted .modal {
 .ask-user-other-send:disabled { opacity: 0.5; cursor: default; }
 
 /* Held actions (static/js/toolApproval.js). Sits on .ask-user-card. */
+.tool-approval-card .ask-user-question { overflow-wrap: anywhere; }
 .tool-approval-reason { font-size: 12px; opacity: 0.75; margin-bottom: 10px; }
 .tool-approval-fields {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
   gap: 4px 12px;
   margin: 0 0 10px;
   font-size: 13px;
 }
-.tool-approval-fields dt { opacity: 0.65; }
+.tool-approval-fields dt { opacity: 0.65; overflow-wrap: anywhere; }
 .tool-approval-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .tool-approval-body {
   max-height: 320px;
@@ -36695,6 +36696,10 @@ body.theme-frosted .modal {
 .tool-approval-actions { display: flex; gap: 8px; }
 .tool-approval-actions .confirm-btn { appearance: none; min-height: 39px; }
 .tool-approval-actions .confirm-btn:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 820px) {
+  /* Full-width halves with a proper touch height. */
+  .tool-approval-actions .confirm-btn { flex: 1; min-height: 44px; }
+}
 .tool-approval-state { font-size: 13px; margin-top: 8px; }
 .tool-approval-state:empty { display: none; }
 
