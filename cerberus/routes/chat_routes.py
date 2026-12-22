@@ -1258,7 +1258,7 @@ def setup_chat_routes(
                                     skills_manager=skills_manager,
                                     owner=_user,
                                     extract_skills=user_requested_agent and not _claude_agent,
-                                    allow_background_extraction=not (tool_policy.block_all_tool_calls or _claude_agent),
+                                    allow_background_extraction=not tool_policy.block_all_tool_calls and not _claude_agent,
                                 )
                             _stream_set(session, status="done")
                             yield chunk
