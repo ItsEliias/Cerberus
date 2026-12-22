@@ -161,6 +161,41 @@ def normalize_base(url: str) -> str:
     return url
 
 
+def endpoint_url_matches(url: str, base: str) -> bool:
+    """True when ``url`` (a base or chat URL) belongs to the endpoint at ``base``.
+
+    Compares the parsed scheme, host and port, and whole path segments. Substring
+    checks are not enough: ``https://evil.example/https://api.openai.com/v1``
+    contains another endpoint's base, and a match decides which API key is sent.
+    """
+    def _parts(value: str):
+        parsed = urlparse(normalize_base(value))
+        port = parsed.port or {"http": 80, "https": 443}.get(parsed.scheme)
+        return (parsed.scheme, (parsed.hostname or "").lower(), port), parsed.path.rstrip("/") + "/"
+
+    if not url or not base:
+        return False
+    try:
+        origin, path = _parts(url)
+        if not origin[1]:
+            return url == base
+        # build_chat_url may swap in a Tailscale address, so accept that host too.
+        for candidate in (base, build_chat_url(base)):
+            c_origin, c_path = _parts(candidate)
+            if origin == c_origin and (path.startswith(c_path) or c_path.startswith(path)):
+                return True
+    except ValueError:  # malformed port or IPv6 literal
+        pass
+    return False
+
+
+def is_registered_endpoint_url(db, url: str, owner: Optional[str]) -> bool:
+    """True when ``url`` belongs to a model endpoint that ``owner`` can see."""
+    from src.auth_helpers import owner_filter
+    rows = owner_filter(db.query(ModelEndpoint), ModelEndpoint, owner)
+    return any(endpoint_url_matches(url, ep.base_url or "") for ep in rows)
+
+
 def _anthropic_api_root(base: str) -> str:
     """Return Anthropic's API root, preserving /v1 for OpenAI-compatible APIs elsewhere."""
     base = (base or "").strip().rstrip("/")

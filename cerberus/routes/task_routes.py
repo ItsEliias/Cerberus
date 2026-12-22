@@ -14,6 +14,7 @@ from core.database import SessionLocal, ScheduledTask, TaskRun
 from core.constants import internal_api_base
 from src.auth_helpers import get_current_user
 from src.constants import DATA_DIR, EMAIL_URGENCY_CACHE_DIR
+from src.endpoint_resolver import is_registered_endpoint_url
 from src.task_scheduler import compute_next_run, HOUSEKEEPING_DEFAULTS
 from routes.prefs_routes import _load_for_user, _save_for_user
 
@@ -461,6 +462,12 @@ def setup_task_routes(task_scheduler) -> APIRouter:
         except Exception:
             return False
 
+    def _check_endpoint_url(db, url: Optional[str], user: Optional[str]) -> None:
+        """A raw URL makes the server call whatever host the request names, so
+        signed-in non-admins have to pick a saved endpoint, as in sessions."""
+        if url and user and not _is_admin(user) and not is_registered_endpoint_url(db, url, user):
+            raise HTTPException(403, "Choose a registered model endpoint")
+
     def _validate_then_task_id(db, then_task_id: Optional[str], user: Optional[str], current_task_id: Optional[str] = None) -> Optional[str]:
         target_id = (then_task_id or "").strip()
         if not target_id:
@@ -538,6 +545,7 @@ def setup_task_routes(task_scheduler) -> APIRouter:
         task_id = str(uuid.uuid4())
         db = SessionLocal()
         try:
+            _check_endpoint_url(db, req.endpoint_url, user)
             then_task_id = _validate_then_task_id(db, req.then_task_id, user)
             notifications_enabled = (
                 False if req.task_type == "action" and req.notifications_enabled is None
@@ -716,6 +724,8 @@ def setup_task_routes(task_scheduler) -> APIRouter:
             if req.model is not None:
                 task.model = req.model or None
             if req.endpoint_url is not None:
+                if req.endpoint_url != task.endpoint_url:
+                    _check_endpoint_url(db, req.endpoint_url, user)
                 task.endpoint_url = req.endpoint_url or None
             if req.trigger_type is not None:
                 # Generate webhook token when switching to webhook trigger

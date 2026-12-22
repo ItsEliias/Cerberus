@@ -16,7 +16,9 @@ from pydantic import BaseModel
 
 from core.database import SessionLocal, CrewMember, ScheduledTask
 from src.auth_helpers import get_current_user
+from src.endpoint_resolver import is_registered_endpoint_url
 from src.task_scheduler import compute_next_run
+from routes.session_routes import _current_user_is_admin
 
 
 class CheckInUpdate(BaseModel):
@@ -176,6 +178,14 @@ def setup_assistant_routes(task_scheduler) -> APIRouter:
             if payload.model is not None:
                 crew_db.model = payload.model or None
             if payload.endpoint_url is not None:
+                # Same rule as sessions and tasks: only admins may use a raw URL.
+                if (
+                    payload.endpoint_url
+                    and payload.endpoint_url != crew_db.endpoint_url
+                    and not _current_user_is_admin(request, owner)
+                    and not is_registered_endpoint_url(db, payload.endpoint_url, owner)
+                ):
+                    raise HTTPException(403, "Choose a registered model endpoint")
                 crew_db.endpoint_url = payload.endpoint_url or None
             if payload.timezone is not None:
                 crew_db.timezone = payload.timezone or None

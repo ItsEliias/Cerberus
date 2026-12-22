@@ -1604,7 +1604,7 @@ class TaskScheduler:
         headers = {}
         try:
             from core.database import SessionLocal, ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
+            from src.endpoint_resolver import normalize_base, build_headers, endpoint_url_matches
             from src.auth_helpers import owner_filter
             db2 = SessionLocal()
             try:
@@ -1612,7 +1612,7 @@ class TaskScheduler:
                 ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
                 eps = ep_q.all()
                 for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
+                    if endpoint_url_matches(endpoint_url, ep.base_url):
                         headers = build_headers(ep.api_key, normalize_base(ep.base_url))
                         break
             finally:
@@ -1733,7 +1733,7 @@ class TaskScheduler:
         # Resolve headers
         try:
             from core.database import ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
+            from src.endpoint_resolver import normalize_base, build_headers, endpoint_url_matches
             from src.auth_helpers import owner_filter
             db2 = db
             if not headers_from_resolver:
@@ -1741,7 +1741,7 @@ class TaskScheduler:
                 ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
                 eps = ep_q.all()
                 for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
+                    if endpoint_url_matches(endpoint_url, ep.base_url):
                         headers = build_headers(ep.api_key, normalize_base(ep.base_url))
                         break
         except Exception:
