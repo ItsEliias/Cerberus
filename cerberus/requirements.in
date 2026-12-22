@@ -69,3 +69,6 @@ markitdown>=0.1.5
 # Pulls in PyTorch — large install; operators can skip and the fallback
 # identity path keeps everything working without it.
 llmlingua
+# Local prompt-injection detector (src/injection_scan.py). Apache-2.0; ships
+# its small ONNX model in the wheel, so nothing is downloaded or sent out.
+stackone-defender[onnx]
