@@ -89,8 +89,10 @@ def _metadata(lane_name: str, url: str, model: str, dimension: int, fingerprint:
 
 def _load_custom_endpoint() -> Dict[str, str]:
     try:
-        from src.embeddings import _load_persisted_endpoint
+        from src.embeddings import _load_persisted_endpoint, drop_key_of_other_endpoint
         persisted = _load_persisted_endpoint()
+        if persisted.get("url"):
+            drop_key_of_other_endpoint(persisted["url"])
     except Exception:
         persisted = {}
 

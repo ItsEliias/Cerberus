@@ -290,6 +290,8 @@ def setup_embedding_routes():
             data["api_key"] = encrypt(api_key)
 
         _save_custom_endpoint(data)
+        from src.embeddings import drop_key_of_other_endpoint
+        drop_key_of_other_endpoint(url)
         os.environ["EMBEDDING_URL"] = url
         if model:
             os.environ["EMBEDDING_MODEL"] = model

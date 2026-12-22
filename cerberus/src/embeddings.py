@@ -188,6 +188,19 @@ class FastEmbedClient:
         return vecs
 
 
+def drop_key_of_other_endpoint(url: str) -> None:
+    """Forget EMBEDDING_API_KEY when moving to a ``url`` on another host.
+
+    The key belongs to the EMBEDDING_URL beside it. Without this, an endpoint
+    saved without a key would be sent the previous endpoint's key.
+    """
+    current = os.environ.get("EMBEDDING_URL")
+    if current:
+        a, b = httpx.URL(current), httpx.URL(url)
+        if (a.scheme, a.host, a.port) != (b.scheme, b.host, b.port):
+            os.environ.pop("EMBEDDING_API_KEY", None)
+
+
 def _load_persisted_endpoint() -> dict:
     """Load the custom embedding endpoint saved from the admin panel."""
     try:
@@ -226,6 +239,7 @@ def get_embedding_client():
         model = persisted.get("model", "")
         api_key = persisted.get("api_key", "")
         # Also set in env so other code sees it
+        drop_key_of_other_endpoint(url)
         os.environ["EMBEDDING_URL"] = url
         if model:
             os.environ["EMBEDDING_MODEL"] = model
