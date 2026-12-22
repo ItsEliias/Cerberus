@@ -218,6 +218,7 @@ class LsTool:
                     _resolve_search_root,
                     _truncate
                 )
+        from src.tool_execution import _is_denied_tool_path
         workspace = ctx.get("workspace")
         raw_path = ""
         _s = (content or "").strip()
@@ -240,7 +241,7 @@ class LsTool:
             try:
                 with os.scandir(root) as it:
                     for entry in it:
-                        if entry.name.startswith("."):
+                        if entry.name.startswith(".") or _is_denied_tool_path(os.path.realpath(entry.path)):
                             continue
                         try:
                             is_dir = entry.is_dir(follow_symlinks=False)
@@ -273,6 +274,7 @@ class GlobTool:
                     _resolve_search_root,
                     _truncate
                 )
+        from src.tool_execution import _is_denied_tool_path, _path_within
         workspace = ctx.get("workspace")
         args = {}
         _s = (content or "").strip()
@@ -301,6 +303,11 @@ class GlobTool:
                 for p in base.rglob(pattern):
                     if set(p.relative_to(base).parts) & _CODENAV_SKIP_DIRS:
                         continue
+                    # A ".." in the pattern walks out of the root, and a link
+                    # inside it can point anywhere, so judge the real file.
+                    real = os.path.realpath(p)
+                    if not _path_within(real, root) or _is_denied_tool_path(real):
+                        continue
                     try:
                         mtime = p.stat().st_mtime
                     except OSError:
@@ -308,7 +315,7 @@ class GlobTool:
                     matched.append((mtime, str(p)))
                     if len(matched) > _CODENAV_MAX_HITS * 5:
                         break
-            except (OSError, ValueError) as _e:
+            except (OSError, ValueError, NotImplementedError) as _e:
                 return None, f"glob: {_e}"
             matched.sort(key=lambda t: t[0], reverse=True)
             return [pth for _, pth in matched[:_CODENAV_MAX_HITS]], None
@@ -331,6 +338,7 @@ class GrepTool:
                     _resolve_search_root,
                     _truncate
                 )
+        from src.tool_execution import _SENSITIVE_BASENAMES, _SENSITIVE_FILE_PATTERNS, _is_denied_tool_path
         workspace = ctx.get("workspace")
         args: Dict[str, Any] = {}
         _s = (content or "").strip()
@@ -362,6 +370,7 @@ class GrepTool:
             rg = shutil.which("rg")
             if rg:
                 cmd = [rg, "--line-number", "--no-heading", "--color=never",
+                       "--with-filename", "--null",
                        "--max-count", str(max_hits)]
                 if ignore_case:
                     cmd.append("--ignore-case")
@@ -369,11 +378,28 @@ class GrepTool:
                     cmd += ["--glob", glob_pat]
                 for _d in _CODENAV_SKIP_DIRS:
                     cmd += ["--glob", f"!**/{_d}/**"]
+                # Keep secrets out of the search itself. The last matching glob
+                # wins, so these come after the caller's. --iglob: ID_RSA is the
+                # same file as id_rsa on macOS and Windows.
+                for _n in (*_SENSITIVE_BASENAMES, *_SENSITIVE_FILE_PATTERNS):
+                    cmd += ["--iglob", f"!**/{_n}", "--iglob", f"!**/{_n}/**"]
                 cmd += ["--regexp", pattern, root]
                 try:
                     import subprocess
                     p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-                    lines = [ln for ln in (p.stdout or "").splitlines() if ln][:max_hits]
+                    # Then judge every reported file with the same rule as
+                    # read_file, which also knows Cerberus's own state.
+                    lines, allowed = [], {}
+                    for ln in (p.stdout or "").splitlines():
+                        fp, sep, rest = ln.partition("\0")
+                        if not sep:
+                            continue
+                        if fp not in allowed:
+                            allowed[fp] = not _is_denied_tool_path(os.path.realpath(fp))
+                        if allowed[fp]:
+                            lines.append(f"{fp}:{rest}")
+                            if len(lines) >= max_hits:
+                                break
                     return lines, None
                 except subprocess.TimeoutExpired:
                     return None, "grep: timed out"
@@ -397,6 +423,8 @@ class GrepTool:
             for fp in file_iter:
                 if len(hits) >= max_hits:
                     break
+                if _is_denied_tool_path(os.path.realpath(fp)):
+                    continue
                 try:
                     with open(fp, "r", encoding="utf-8", errors="strict") as f:
                         for i, line in enumerate(f, 1):

@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from core.database import CerberusAgent, SessionLocal
 from routes.cerberus_agent_defaults import _DEFAULT_AGENTS
+from core.middleware import reject_internal_tool_request
 from src.auth_helpers import require_user
 
 logger = logging.getLogger(__name__)
@@ -204,6 +205,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
     @router.post("")
     def create_agent(request: Request, body: AgentCreate) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_internal_tool_request(request)
         name = (body.name or "").strip()
         if not name:
             raise HTTPException(400, "Agent name is required")
@@ -256,6 +258,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
     @router.patch("/{agent_id}")
     def patch_agent(agent_id: str, request: Request, body: AgentPatch) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_internal_tool_request(request)
         db = SessionLocal()
         try:
             agent = _get_agent_for_owner(db, agent_id, owner)
@@ -330,6 +333,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
         on GET /api/agents does not resurrect them. Custom agents are hard-deleted.
         """
         owner = require_user(request)
+        reject_internal_tool_request(request)
         db = SessionLocal()
         try:
             agent = _get_agent_for_owner(db, agent_id, owner)

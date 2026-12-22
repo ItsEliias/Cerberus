@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Iterable, Mapping, Optional, Set, Tuple
 
+from src.tool_security import tool_in
+
 
 GUIDE_ONLY_DIRECTIVE = (
     "## GUIDE-ONLY MODE - TOOL POLICY\n"
@@ -114,6 +116,9 @@ class ToolPolicy:
     block_all_tool_calls: bool = False
     disable_mcp: bool = False
     approval_gated_tools: frozenset[str] = frozenset()
+    # None = no allowlist. MCP tool names are dynamic, so inverting the
+    # allowlist into disabled_tools can't cover them; blocks() checks this too.
+    allowed_tools: Optional[frozenset[str]] = None
 
     def all_disabled_names(self) -> Set[str]:
         return set(self.disabled_tools) | set(self.hidden_tools)
@@ -121,7 +126,11 @@ class ToolPolicy:
     def blocks(self, tool_name: Optional[str]) -> bool:
         if not tool_name:
             return False
-        return self.block_all_tool_calls or tool_name in self.disabled_tools or tool_name in self.hidden_tools
+        if self.block_all_tool_calls:
+            return True
+        if self.allowed_tools is not None and not tool_in(tool_name, self.allowed_tools):
+            return True
+        return tool_in(tool_name, self.disabled_tools) or tool_in(tool_name, self.hidden_tools)
 
     def reason_for(self, tool_name: Optional[str]) -> str:
         if tool_name and tool_name in self.reasons:
@@ -172,6 +181,19 @@ def known_tool_names() -> Set[str]:
     return names
 
 
+def data_only_policy() -> ToolPolicy:
+    """No tools at all, for a turn that only writes up data already gathered."""
+
+    names = frozenset(known_tool_names())
+    return ToolPolicy(
+        disabled_tools=names,
+        hidden_tools=names,
+        mode="data_only",
+        block_all_tool_calls=True,
+        disable_mcp=True,
+    )
+
+
 def build_effective_tool_policy(
     *,
     disabled_tools: Optional[Iterable[str]] = None,
@@ -199,7 +221,7 @@ def build_effective_tool_policy(
     if agent_allowlist is not None:
         allowed = {str(t) for t in agent_allowlist if t}
         all_tools = known_tool_names()
-        agent_blocked = all_tools - allowed
+        agent_blocked = {t for t in all_tools if not tool_in(t, allowed)}
         disabled.update(agent_blocked)
         reasons.update({
             t: "Not in this agent's tool allowlist."
@@ -228,4 +250,5 @@ def build_effective_tool_policy(
         hidden_tools=frozenset(hidden),
         reasons=MappingProxyType(dict(reasons)),
         approval_gated_tools=_approval,
+        allowed_tools=None if agent_allowlist is None else frozenset(allowed),
     )

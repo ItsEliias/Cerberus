@@ -2301,7 +2301,10 @@ def setup_model_routes(model_discovery):
         settings = _load_settings()
         disabled = set(settings.get("disabled_tools", []))
         tools = []
-        for tag in sorted(TOOL_TAGS):
+        # Include disabled names outside TOOL_TAGS (the browser, some email
+        # tools): the page saves the whole list, and is the only place left
+        # to switch them back on.
+        for tag in sorted(TOOL_TAGS | {t for t in disabled if isinstance(t, str)}):
             tools.append({"id": tag, "enabled": tag not in disabled})
         return {"tools": tools}
 
@@ -2312,6 +2315,10 @@ def setup_model_routes(model_discovery):
     def update_tools(body: ToolsUpdate, request: Request):
         """Update which tools are disabled."""
         require_admin(request)
+        from core.middleware import is_internal_tool_request
+        if is_internal_tool_request(request):
+            # Checked on the token: owner impersonation can carry an admin name.
+            raise HTTPException(403, "Change tool policy in Settings > Agent Tools, not from chat")
         settings = _load_settings()
         settings["disabled_tools"] = body.disabled
         _save_settings(settings)

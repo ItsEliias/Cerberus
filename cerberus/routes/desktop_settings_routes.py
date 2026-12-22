@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException, Request
 
-from core.middleware import require_admin
+from core.middleware import reject_internal_tool_request, require_admin
 from src.constants import DATA_DIR
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,8 @@ def setup_desktop_settings_routes() -> APIRouter:
     @router.post("/settings")
     async def update_settings(request: Request):
         require_admin(request)
+        # Holds the sandbox switch: an agent turn must not turn its own sandbox off.
+        reject_internal_tool_request(request)
         try:
             body = await request.json()
         except Exception:

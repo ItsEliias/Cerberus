@@ -60,6 +60,8 @@ _EMAIL_READ_TOOLS = frozenset({
 _LOCAL_SOURCE_PREFIXES = (
     "approved action", "saved memory", "past session recall", "skills", "available skills index",
     "active editor document", "retrieved documents",
+    # Set up by the owner and in every prompt, so they must not taint a chat.
+    "saved email writing style", "integrations", "MCP tools",
     "read_file", "grep", "manage_notes", "manage_documents", "manage_memory",
     "manage_contact", "resolve_contact", "search_chats",
 ) + _LOCAL_MCP_PREFIXES
