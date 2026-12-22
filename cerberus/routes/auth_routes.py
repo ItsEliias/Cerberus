@@ -15,7 +15,8 @@ from core.atomic_io import atomic_write_json, atomic_write_text
 from core.auth import AuthManager, PASSWORD_MAX_BYTES, password_too_long, username_error
 from src.constants import DEEP_RESEARCH_DIR, MEMORY_FILE, SKILLS_DIR
 from src.rate_limiter import RateLimiter
-from src.settings_scrub import scrub_settings
+from src.auth_helpers import _auth_disabled
+from src.settings_scrub import project_user_settings, scrub_settings
 from src.settings import (
     load_settings as _load_settings,
     save_settings as _save_settings,
@@ -579,14 +580,18 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
 
     @router.get("/settings")
     async def get_settings(request: Request):
-        """Returns app settings. Admins get the full set; non-admins get
-        a scrubbed copy with secret keys blanked. The frontend uses this
-        for keybinds + TTS prefs, so it stays callable without admin."""
+        """Return app settings: everything for admins, the keys the frontend
+        needs for other signed-in users, and a copy without secrets when auth
+        is switched off."""
         user = _get_current_user(request)
+        if not user and not _auth_disabled():
+            raise HTTPException(401, "Not authenticated")
         settings = _load_settings()
-        if user and auth_manager.is_admin(user):
+        if not user:
+            return scrub_settings(settings)
+        if auth_manager.is_admin(user):
             return settings
-        return scrub_settings(settings)
+        return project_user_settings(settings)
 
     @router.post("/settings")
     async def set_settings(request: Request):
