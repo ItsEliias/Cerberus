@@ -1518,7 +1518,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                       <div class="thinking-header" data-thinking-id="${_liveThinkDomId}">
                         <div class="thinking-header-left"><span class="live-think-header-text">Thinking\u2026</span></div>
                         <span class="live-think-spinner-slot" style="flex-shrink:0;margin-left:auto;"></span>
-                        <span class="live-think-timer" style="font-size:11px;opacity:0.4;font-variant-numeric:tabular-nums;margin-left:6px;margin-right:5px;"></span>
+                        <span class="live-think-timer" style="font-size:11px;opacity:0.72;font-variant-numeric:tabular-nums;margin-left:6px;margin-right:5px;"></span>
                         <span class="thinking-toggle live-think-toggle" id="${_liveThinkDomId}-toggle"></span>
                       </div>
                       <div class="thinking-content" id="${_liveThinkDomId}">
@@ -2489,7 +2489,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                 _cancelThinkingTimer();
                 _removeThinkingSpinner();
                 const budgetDiv = document.createElement('div');
-                budgetDiv.style.cssText = 'font-size:11px;opacity:0.6;font-style:italic;padding:4px 8px;margin:4px 0;';
+                budgetDiv.style.cssText = 'font-size:11px;opacity:0.72;font-style:italic;padding:4px 8px;margin:4px 0;';
                 budgetDiv.textContent = `Tool budget reached (${json.used}/${json.limit} calls). Agent stopped.`;
                 const chatBox = document.getElementById('chat-history');
                 chatBox.appendChild(budgetDiv);
@@ -4349,7 +4349,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
         _researchAvgDuration = data.avg_duration || null;
         _researchTimerEl = document.createElement('div');
         _researchTimerEl.className = 'research-timer';
-        _researchTimerEl.style.cssText = 'font-size:0.8em; opacity:0.6; margin-top:4px; font-family:monospace;';
+        _researchTimerEl.style.cssText = 'font-size:0.8em; opacity:0.72; margin-top:4px; font-family:var(--font-mono);';
         spinner.element.parentNode.insertBefore(_researchTimerEl, spinner.element.nextSibling);
         _researchTimerInterval = setInterval(() => {
           if (!_researchTimerEl) return;

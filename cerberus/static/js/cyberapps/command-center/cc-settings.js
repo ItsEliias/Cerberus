@@ -318,7 +318,7 @@ function _ensureStyles() {
 .cc-sett-overlay[hidden] { display: none; }
 .cc-sett-modal {
   background: var(--cc-surface-raise, var(--surface-raise, #1a1d23));
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  border: 1px solid var(--cc-border, var(--border));
   border-radius: 4px; width: 100%; max-width: 560px; max-height: 88vh;
   display: flex; flex-direction: column; outline: none;
   animation: cc-sett-in .18s ease;
@@ -333,22 +333,22 @@ function _ensureStyles() {
   flex-shrink: 0;
 }
 .cc-sett-title {
-  font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700;
-  letter-spacing: .1em; color: var(--cc-crimson, var(--red, #c0392b));
+  font-family: var(--font-display); font-size: 13px; font-weight: 700;
+  letter-spacing: .1em; color: var(--accent-text);
 }
 .cc-sett-close {
   background: none; border: none; cursor: pointer;
   color: var(--cc-fg); font-size: 16px; padding: 2px 6px; border-radius: 2px;
   -webkit-appearance: none; appearance: none;
 }
-.cc-sett-close:hover { color: var(--cc-crimson, var(--red)); }
+.cc-sett-close:hover { color: var(--accent-text); }
 .cc-sett-body {
   padding: 16px 18px 20px; overflow-y: auto; flex: 1;
-  color: var(--cc-fg); font-family: 'JetBrains Mono','Fira Code',monospace; font-size: 12px;
+  color: var(--cc-fg); font-family: var(--font-mono); font-size: 12px;
 }
 .cc-sett-section-head {
-  font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 700;
-  letter-spacing: .14em; color: var(--cc-crimson, var(--red, #c0392b));
+  font-family: var(--font-display); font-size: 10px; font-weight: 700;
+  letter-spacing: .14em; color: var(--accent-text);
   margin: 18px 0 10px; opacity: .85;
 }
 .cc-sett-section-head:first-child { margin-top: 0; }
@@ -394,11 +394,11 @@ function _ensureStyles() {
   cursor: pointer; font-size: 11px; font-family: inherit;
   -webkit-appearance: none; appearance: none;
 }
-.cc-sett-save-btn:hover { border-color: var(--cc-crimson); color: var(--cc-crimson); }
+.cc-sett-save-btn:hover { border-color: var(--cc-crimson); color: var(--accent-text); }
 .cc-sett-save-status { font-size: 11px; opacity: .6; }
 .cc-sett-link-btn {
   background: none; border: none; cursor: pointer;
-  color: var(--cc-crimson); font-size: 11px; padding: 0;
+  color: var(--accent-text); font-size: 11px; padding: 0;
   font-family: inherit; text-decoration: underline;
   -webkit-appearance: none; appearance: none;
 }

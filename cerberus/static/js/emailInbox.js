@@ -15,7 +15,7 @@ const _acct = () => window.__cerberusActiveEmailAccount
   ? `&account_id=${encodeURIComponent(window.__cerberusActiveEmailAccount)}`
   : '';
 
-const _emailSetupHint = () => '<div style="margin-top:6px;opacity:0.72;font-size:11px;">Setup: <span style="color:var(--accent,var(--red));">Settings &rsaquo; Integrations</span></div>';
+const _emailSetupHint = () => '<div style="margin-top:6px;color:var(--fg-secondary);font-size:11px;">Setup: <span style="color:var(--accent-text);">Settings &rsaquo; Integrations</span></div>';
 
 // SVG icons matching sessions.js dropdown style
 const _replyIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
@@ -988,7 +988,7 @@ function _showRemindSubmenu(em, parentDropdown) {
   for (const p of presets) {
     const item = document.createElement('div');
     item.className = 'dropdown-item-compact';
-    item.innerHTML = `<span>${p.label}</span><span style="margin-left:auto;opacity:0.5;font-size:10px;">${p.sub}</span>`;
+    item.innerHTML = `<span>${p.label}</span><span style="margin-left:auto;opacity:0.72;font-size:10px;">${p.sub}</span>`;
     item.addEventListener('click', async (e) => {
       e.stopPropagation();
       parentDropdown.remove();

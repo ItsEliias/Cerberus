@@ -11,7 +11,7 @@
 // (tabindex=0), announcing them as buttons when it's safe to do so, and
 // activating them with Enter / Space — without changing how they look or
 // how they behave for mouse users. The visible focus ring already exists in
-// style.css (`.list-item:focus-visible`); it simply never fired because the
+// static/css/app (`.list-item:focus-visible`); it simply never fired because the
 // rows were never focusable.
 
 (function () {

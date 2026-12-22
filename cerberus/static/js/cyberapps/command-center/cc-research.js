@@ -228,30 +228,30 @@ function _ensureResearchStyles() {
 .cc-research {
   margin: 8px 12px 4px;
   padding: 10px 12px;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 3%, transparent);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  border: 1px solid var(--cc-border, var(--border));
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 3%, transparent);
+  font-family: var(--font-mono);
 }
 .cc-research-head {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 8px;
 }
 .cc-research-title {
-  font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--cc-crimson, var(--red, #c0392b));
+  font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text);
 }
 .cc-research-clear {
   -webkit-appearance: none; appearance: none;
   background: transparent;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 60%, transparent);
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--fg-secondary);
   font-family: inherit;
-  font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
   padding: 3px 7px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
-.cc-research-clear:hover { color: var(--cc-crimson, var(--red, #c0392b)); border-color: var(--cc-crimson, var(--red, #c0392b)); }
+.cc-research-clear:hover { color: var(--accent-text); border-color: var(--cc-crimson, var(--red)); }
 .cc-research-clear:disabled { opacity: 0.4; cursor: default; }
 
 .cc-research-body { display: flex; flex-direction: column; gap: 2px; }
@@ -262,12 +262,12 @@ function _ensureResearchStyles() {
   align-items: center;
   gap: 8px;
   padding: 4px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--cc-border, var(--border, #3a2a2a)) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--cc-border, var(--border)) 60%, transparent);
 }
 .cc-rs-row:last-child { border-bottom: none; }
 .cc-rs-row[data-saved="0"] { grid-template-columns: 1fr auto auto auto auto; }
 .cc-rs-star {
-  color: var(--cc-crimson, var(--red, #c0392b));
+  color: var(--accent-text);
   font-size: 11px; line-height: 1; padding-left: 1px;
 }
 
@@ -276,22 +276,22 @@ function _ensureResearchStyles() {
   text-align: left; min-width: 0;
   background: transparent; border: none;
   font-family: inherit; font-size: 11px; letter-spacing: 0.02em;
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  color: var(--cc-fg, var(--fg));
   cursor: pointer; padding: 2px 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.cc-rs-rerun:hover { color: var(--cc-crimson, var(--red, #c0392b)); }
+.cc-rs-rerun:hover { color: var(--accent-text); }
 
 .cc-rs-tag {
-  font-size: 8.5px; letter-spacing: 0.10em; text-transform: uppercase;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 55%, transparent);
+  font-size: 10px; letter-spacing: 0.10em; text-transform: uppercase;
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--fg-secondary);
   padding: 1px 5px;
 }
 
 .cc-rs-time {
-  font-size: 9px; letter-spacing: 0.06em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 35%, transparent);
+  font-size: 10px; letter-spacing: 0.06em;
+  color: var(--fg-muted);
   white-space: nowrap;
 }
 
@@ -301,11 +301,11 @@ function _ensureResearchStyles() {
   cursor: pointer;
   font-family: inherit; font-size: 12px; line-height: 1;
   padding: 2px 4px;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 50%, transparent);
+  color: var(--fg-muted);
   transition: color 0.15s;
 }
-.cc-rs-action:hover { color: var(--cc-crimson, var(--red, #c0392b)); }
-.cc-rs-unsave { color: var(--cc-crimson, var(--red, #c0392b)); }
+.cc-rs-action:hover { color: var(--accent-text); }
+.cc-rs-unsave { color: var(--accent-text); }
   `.trim();
   document.head.appendChild(style);
 }
