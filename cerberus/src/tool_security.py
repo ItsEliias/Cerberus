@@ -154,10 +154,9 @@ GATEWAY_APPROVAL_GATED_TOOLS = frozenset({
     "manage_calendar_write",
 })
 
-# Calendar action names that count as writes. agent_loop checks the parsed
-# `action` in the tool block and swaps `manage_calendar` for the sentinel
-# `manage_calendar_write` when one of these matches, so the approval-gate
-# check fires. Keep in lock-step with the action set in calendar tools.
+# The calendar tool's write actions. agent_loop swaps `manage_calendar` for the
+# sentinel `manage_calendar_write` for these, and for any action that is not a
+# known read (see effective_approval_tool_name), so the approval gate fires.
 GATEWAY_CALENDAR_WRITE_ACTIONS = frozenset({
     "create_event",
     "update_event",
@@ -182,19 +181,22 @@ def effective_approval_tool_name(tool_type: str, content: str) -> str:
     """
     if tool_type != "manage_calendar":
         return tool_type
-    # Try JSON parse first (MCP-style argument blob)
-    action = None
-    if isinstance(content, str) and content.strip():
-        try:
-            import json as _json
-            parsed = _json.loads(content)
-            if isinstance(parsed, dict):
-                action = str(parsed.get("action") or "").strip().lower()
-        except Exception:
-            action = None
-    if action and action in GATEWAY_CALENDAR_WRITE_ACTIONS:
+    # Read the arguments the way the tool does. It accepts {"body": {...}}, a
+    # bare {"events": [...]} that creates them all, hyphens and short action
+    # names, so anything that isn't plainly a read counts as a write.
+    from src.tool_implementations import _parse_tool_args
+    try:
+        args = _parse_tool_args(content)
+    except (TypeError, ValueError):
+        return tool_type  # the tool refuses it too
+    if not isinstance(args, dict):
+        return tool_type
+    if isinstance(args.get("events"), list) and not args.get("action"):
         return "manage_calendar_write"
-    return tool_type
+    action = str(args.get("action") or "list_events").replace("-", "_").strip().lower()
+    if action in ("list", "list_events", "list_calendars", "get_event"):
+        return tool_type
+    return "manage_calendar_write"
 
 
 def is_gateway_session(sess) -> bool:
