@@ -180,6 +180,53 @@ def _build_network_policy(extra_hosts: Iterable[str] = ()):
     return NetworkPolicy(defaultAction="deny", egress=rules)
 
 
+async def create_sandbox(
+    *,
+    image: str,
+    policy,
+    env: Optional[dict] = None,
+    timeout_s: int = SANDBOX_TIMEOUT_S,
+    **options,
+):
+    """
+    Create a sandbox and return the SDK object. The caller must kill() and
+    close() it; prefer open_sandbox() unless the sandbox has to outlive one call.
+
+    ``policy`` is required, because without one the server starts the sandbox
+    with open egress. Every failure raises SandboxUnavailableError.
+    """
+    if policy is None:
+        raise SandboxUnavailableError("sandbox: a network policy is required")
+    try:
+        from opensandbox.sandbox import Sandbox
+        from opensandbox.exceptions import SandboxException
+    except ImportError as exc:
+        raise SandboxUnavailableError(
+            "opensandbox package is not installed"
+        ) from exc
+    config = _build_connection_config()
+    try:
+        return await Sandbox.create(
+            image,
+            connection_config=config,
+            timeout=timedelta(seconds=timeout_s),
+            env=env or {},
+            network_policy=policy,
+            **options,
+        )
+    except SandboxException as exc:
+        raise SandboxUnavailableError(
+            f"sandbox: server returned error — {exc}"
+        ) from exc
+    except Exception as exc:
+        raise SandboxUnavailableError(
+            f"sandbox: could not connect to {SANDBOX_URL} — {exc}. "
+            "Docker-backed code execution needs a running Docker/OpenSandbox "
+            "server: start Docker, then enable and point the sandbox at it in "
+            "Settings → Sandbox (SANDBOX_URL)."
+        ) from exc
+
+
 @asynccontextmanager
 async def open_sandbox(
     *,
@@ -198,20 +245,10 @@ async def open_sandbox(
     Raises SandboxUnavailableError if the server is unreachable or the SDK is
     not installed.
     """
-    try:
-        from opensandbox.sandbox import Sandbox
-        from opensandbox.exceptions import SandboxException
-    except ImportError as exc:
-        raise SandboxUnavailableError(
-            "opensandbox package is not installed"
-        ) from exc
-
-    config = _build_connection_config()
     if vault is None:
         vault = _load_vault()
     policy = _build_network_policy(vault.hosts)
     _image = image or SANDBOX_IMAGE
-    _timeout = timedelta(seconds=SANDBOX_TIMEOUT_S)
 
     # Only passed when needed, so sandboxes without credentials don't get their
     # HTTPS traffic decrypted by the sidecar.
@@ -230,26 +267,12 @@ async def open_sandbox(
         _image, SANDBOX_TIMEOUT_S, EGRESS_ALLOWLIST or "[]",
     )
 
-    try:
-        sandbox = await Sandbox.create(
-            _image,
-            connection_config=config,
-            timeout=_timeout,
-            env={**vault.env, **(env or {})},
-            network_policy=policy,
-            **vault_args,
-        )
-    except SandboxException as exc:
-        raise SandboxUnavailableError(
-            f"sandbox: server returned error — {exc}"
-        ) from exc
-    except Exception as exc:
-        raise SandboxUnavailableError(
-            f"sandbox: could not connect to {SANDBOX_URL} — {exc}. "
-            "Docker-backed code execution needs a running Docker/OpenSandbox "
-            "server: start Docker, then enable and point the sandbox at it in "
-            "Settings → Sandbox (SANDBOX_URL)."
-        ) from exc
+    sandbox = await create_sandbox(
+        image=_image,
+        policy=policy,
+        env={**vault.env, **(env or {})},
+        **vault_args,
+    )
 
     # Leaving `async with sandbox` closes the SDK's HTTP client, so the remote
     # container has to be killed before that or the call can't be sent.

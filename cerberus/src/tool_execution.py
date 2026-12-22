@@ -767,6 +767,25 @@ async def execute_tool_block(
     elif tool == "vault_unlock":
         desc = "vault_unlock"
         result = await do_vault_unlock(content, owner=owner)
+    elif tool.startswith("mcp__builtin_browser__"):
+        # Runs in this chat's own sandbox, never through a host process.
+        from src.agent_tools import sandbox_browser
+        try:
+            args = json.loads(content) if content.strip() else {}
+        except (json.JSONDecodeError, TypeError):
+            args = {}
+        name = tool[len(sandbox_browser.TOOL_PREFIX):]
+        desc = f"browser: {name}"
+        # The per-user and admin switches name the server, not its tools.
+        if sandbox_browser.SERVER_ID in (disabled_tools or ()) or (
+            tool_policy and tool_policy.blocks(sandbox_browser.SERVER_ID)
+        ):
+            result = {"error": "The browser is turned off here.", "exit_code": 1}
+        else:
+            result = await sandbox_browser.call_browser_tool(
+                sandbox_browser.browser_key(session_id, owner), name,
+                args if isinstance(args, dict) else {},
+            )
     elif tool.startswith("mcp__"):
         # MCP tool dispatch
         mcp = get_mcp_manager()

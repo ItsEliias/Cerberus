@@ -1339,6 +1339,12 @@ async def _shutdown_event():
         await claude_agent.shutdown()
     except Exception as e:
         logger.warning(f"Claude agent shutdown error: {e}")
+    # Delete the sandboxes that agents' browsers run in
+    try:
+        from src.agent_tools.sandbox_browser import close_all_browsers
+        await close_all_browsers()
+    except Exception as e:
+        logger.warning(f"Browser sandbox shutdown error: {e}")
     # Disconnect all MCP servers
     try:
         await mcp_manager.disconnect_all()
