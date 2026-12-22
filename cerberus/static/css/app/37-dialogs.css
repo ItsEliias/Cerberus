@@ -936,7 +936,7 @@ body.theme-frosted .modal {
   margin: 0 0 10px;
   font-size: 13px;
 }
-.tool-approval-fields dt { opacity: 0.65; overflow-wrap: anywhere; }
+.tool-approval-fields dt { color: var(--fg-secondary); overflow-wrap: anywhere; }
 .tool-approval-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .tool-approval-body {
   max-height: 320px;
