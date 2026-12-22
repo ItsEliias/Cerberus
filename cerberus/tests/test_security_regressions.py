@@ -19,6 +19,23 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.import_state import preserve_import_state
+
+
+# Modules that tests below evict and re-import against stubs.
+_REIMPORTED = (
+    "core.auth", "src.secret_storage", "src.integrations", "src.auth_helpers",
+    "src.chat_handler", "routes.chat_helpers", "routes.document_helpers",
+    "routes.email_helpers", "routes.email_pollers", "routes.mcp_routes",
+)
+
+
+@pytest.fixture(autouse=True)
+def _restore_reimported_modules():
+    """Put the originals back so later test files don't get the re-imported copies."""
+    with preserve_import_state(*_REIMPORTED):
+        yield
+
 
 # ── prompt-injection context wrapper ────────────────────────────
 
