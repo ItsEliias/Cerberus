@@ -409,7 +409,7 @@ def resolve_session_auth(sess, session_id: str, owner: Optional[str] = None):
                 sess.headers = build_headers(api_key, base)
                 if is_chatgpt_subscription:
                     # The bearer is short-lived and re-resolved per request, so it
-                    # stays request-local and is never written to the plaintext
+                    # stays request-local and is never written to the
                     # sessions.headers column. Proactively strip any bearer an
                     # older code path may have persisted so it does not linger.
                     stale_q = db.query(DBSession).filter(DBSession.id == session_id)
