@@ -942,6 +942,9 @@ def _validate_serve_cmd(v: str | None, *, windows_text: bool = False) -> str | N
     # `\` — that's a safe shell/shlex continuation, so the command stays ONE
     # logical invocation and the leading-token allowlist below still governs.
     v = re.sub(r"\\[ \t]*\r?\n[ \t]*", " ", v).strip()
+    # Saved commands often end in `2>&1` or `&`. The runner already captures
+    # stderr and runs detached, so drop them instead of refusing the command.
+    v = re.sub(r"(?:\s+(?:2>&1|&))+$", "", v)
     if not v:
         return None
     # Backticks and control characters (raw newlines too) are never legitimate here.

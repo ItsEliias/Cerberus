@@ -267,3 +267,18 @@ def test_missing_ollama_prints_a_hint_and_runs_nothing(monkeypatch, tmp_path):
     hint = next(line for line in script.splitlines() if "Ollama not found" in line)
     out = argv(hint, setup="curl() { echo CURL RAN >&2; }\n")
     assert "install.sh" in out and "CURL RAN" not in out
+
+
+@pytest.mark.parametrize("tail", [" 2>&1", " &", " 2>&1 &", "  2>&1  "])
+def test_saved_commands_with_a_redirect_or_ampersand_tail_still_launch(tail):
+    cmd = "vllm serve org/model --port 8000"
+    assert _validate_serve_cmd(cmd + tail) == _validate_serve_cmd(cmd)
+
+
+@pytest.mark.parametrize("cmd", [
+    "vllm serve org/model & id", "vllm serve org/model && id &", "vllm serve org/model 2>&1 | sh",
+    "vllm serve org/model > /tmp/x 2>&1",
+])
+def test_only_the_tail_is_dropped(cmd):
+    with pytest.raises(HTTPException):
+        _validate_serve_cmd(cmd)
