@@ -780,10 +780,8 @@ def setup_agent_thread_routes() -> APIRouter:
         async def _generate():
             from src.agent_loop import stream_agent_loop
             if not url or not model:
-                yield (
-                    f'event: error\ndata: {json.dumps({"error": "No LLM provider configured."
-                    " Add a model in Settings → Add Models.", "status": 503})}\n\n'
-                )
+                message = "No LLM provider configured. Add a model in Settings → Add Models."
+                yield f'event: error\ndata: {json.dumps({"error": message, "status": 503})}\n\n'
                 return
 
             parts: list[str] = []
