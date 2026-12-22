@@ -1,0 +1,940 @@
+.cookbook-task-dropdown .dropdown-item-compact:hover {
+  background: color-mix(in srgb, var(--accent, var(--red)) 10%, transparent);
+}
+.cookbook-dropdown-danger:hover {
+  color: var(--red) !important;
+}
+.cookbook-task-retry:hover { color: var(--color-warning, #f0ad4e); }
+.cookbook-task-kill:hover { color: var(--color-error, var(--warn)); }
+
+/* Serve "Edit command" modal */
+.cookbook-edit-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+}
+.cookbook-edit-modal {
+  width: min(720px, 92vw);
+  background: var(--panel, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.cookbook-edit-title {
+  font-size: 13px; font-weight: 600; color: var(--fg);
+}
+.cookbook-edit-textarea {
+  width: 100%;
+  min-height: 140px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 8px;
+  outline: none;
+  resize: vertical;
+  white-space: pre;
+  overflow: auto;
+}
+.cookbook-edit-textarea:focus { border-color: var(--accent, var(--fg)); }
+.cookbook-edit-actions {
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+.cookbook-edit-save {
+  background: color-mix(in srgb, var(--accent) 20%, transparent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* Running tasks */
+/* Each running task is a real card with a left accent stripe coloured by
+   status, instead of an invisible divider against bg. */
+.cookbook-task {
+  margin: 0 0 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+  background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  transition: border-color 0.15s, background 0.15s;
+}
+.cookbook-task:hover {
+  border-color: color-mix(in srgb, var(--fg) 25%, var(--border));
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+/* Status-driven left stripe via :has() — graceful fallback to neutral. */
+.cookbook-task:has(.cookbook-task-running) { border-left-color: var(--green, #50fa7b); }
+.cookbook-task:has(.cookbook-task-done)    { border-left-color: var(--green, #50fa7b); }
+.cookbook-task:has(.cookbook-task-error)   { border-left-color: var(--color-error, var(--warn, #f87171)); }
+.cookbook-task:has(.cookbook-task-queued)  { border-left-color: var(--color-warning, #f0ad4e); }
+
+/* Serve crashed / unreachable — full red frame so a dead server in the
+   Running tab is obvious at a glance (mirrors the endpoint health dot). */
+.cookbook-task.cookbook-task-unreachable,
+.cookbook-task[data-type="serve"][data-status="error"],
+.cookbook-task[data-type="serve"][data-status="crashed"] {
+  border-color: var(--color-error, #f44);
+  border-left-color: var(--color-error, #f44);
+  background: color-mix(in srgb, var(--color-error, #f44) 8%, var(--bg));
+}
+
+.cookbook-task-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  font-size: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 6%, transparent);
+  /* Pin the row so flex parents + Firefox mobile can't squeeze its height to 0,
+     which hides the type pill + model name and leaves only the sub-line +
+     output visible. */
+  flex-shrink: 0;
+  min-height: 32px;
+}
+.cookbook-task-type {
+  text-transform: uppercase;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  width: 67.3px;
+  text-align: center;
+}
+.cookbook-task-type[data-type="serve"] {
+  background: color-mix(in srgb, var(--green, #50fa7b) 16%, transparent);
+  color: var(--green, #50fa7b);
+}
+.cookbook-dl-add-server {
+  position: relative;
+  top: -3px;
+}
+.cookbook-task-type[data-type="download"] {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--fg-muted);
+}
+/* Finished state — overrides the per-type colors so a completed download or
+   serve task shows the same green FINISHED chip. */
+.cookbook-task-type.cookbook-task-type-done {
+  background: color-mix(in srgb, var(--green, #50fa7b) 16%, transparent);
+  color: var(--green, #50fa7b);
+}
+.cookbook-task-backend {
+  width: 67.3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.5;
+}
+.cookbook-task-name {
+  flex: 1;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cookbook-task-wave {
+  font-size: 11px;
+  letter-spacing: -1px;
+  color: #fff;
+  /* Gentle pulse on top of the cycling bars so a running task reads as clearly
+     alive — especially when the card is collapsed and the log isn't visible. */
+  animation: cookbook-wave-pulse 1.3s ease-in-out infinite;
+}
+@keyframes cookbook-wave-pulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+.cookbook-task-indicator {
+  min-width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  /* The done/clear pill inside is wider than 24px and would otherwise
+     overflow into the edit/save buttons that sit immediately before it on
+     a serve task. Push it right so it stops crashing into them on desktop. */
+  margin-left: 8px;
+}
+.cookbook-task-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  top: 0;
+  cursor: pointer;
+  padding: 1px 6px 1px 4px;
+  border-radius: 9px;
+  color: var(--red, #ff5555);
+  transition: background 0.15s;
+}
+.cookbook-task-check svg { flex-shrink: 0; }
+.cookbook-task-check:hover { background: color-mix(in srgb, var(--red, #ff5555) 18%, transparent); }
+/* Terminal task clear pill. */
+.cookbook-task-done-label,
+.cookbook-task-clear-label {
+  font-size: 9px;
+  line-height: 1;
+  text-transform: lowercase;
+}
+.cookbook-task-done-label { color: var(--red, #ff5555); }
+.cookbook-task-clear-label { display: none; }
+.cookbook-task-check-ico { display: none; }
+.cookbook-task-clear-ico { display: inline; }
+.cookbook-task[data-status="done"] .cookbook-task-check {
+  color: var(--green, #50fa7b);
+}
+.cookbook-task[data-status="done"] .cookbook-task-check:hover {
+  background: color-mix(in srgb, var(--green, #50fa7b) 16%, transparent);
+}
+.cookbook-task[data-status="done"] .cookbook-task-done-label {
+  color: var(--green, #50fa7b);
+}
+.cookbook-task[data-status="done"] .cookbook-task-check-ico { display: inline; }
+.cookbook-task[data-status="done"] .cookbook-task-clear-ico { display: none; }
+.cookbook-task-start-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  top: -4px;
+  cursor: pointer;
+  /* Tightened vertical padding so the hover-background isn't disproportionately
+     tall vs the icon+label. */
+  padding: 0 6px 0 4px;
+  height: 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 9px;
+  line-height: 1;
+  text-transform: lowercase;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.cookbook-task-start-now svg {
+  flex-shrink: 0;
+  position: relative;
+  top: 0;
+}
+.cookbook-task-start-now:hover {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+/* "Serve" button on a finished download — green pill matching the "running" /
+   finished badge (it sits next to the green FINISHED chip + check). */
+.cookbook-task-serve-btn {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border: none;
+  border-radius: 3px;
+  line-height: 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+  font-family: inherit;
+  background: color-mix(in srgb, var(--green, #50fa7b) 20%, transparent);
+  color: var(--green, #50fa7b);
+  position: relative;
+  top: -2px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+.cookbook-task-serve-btn:hover { background: color-mix(in srgb, var(--green, #50fa7b) 32%, transparent); }
+.cookbook-task-sub {
+  padding: 1px 10px 4px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cookbook-task-session {
+  font-size: 9px;
+  color: var(--fg-muted);
+  font-family: 'Fira Code', monospace;
+  opacity: 0.35;
+  letter-spacing: 0.3px;
+}
+.cookbook-task-server {
+  font-size: 9px;
+  color: var(--fg-muted);
+  font-family: 'Fira Code', monospace;
+  opacity: 0.4;
+}
+.cookbook-task-uptime {
+  font-size: 9px;
+  color: var(--fg-muted);
+  font-family: 'Fira Code', monospace;
+  opacity: 0.4;
+}
+.cookbook-task-status {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  text-align: left;
+  flex-shrink: 0;
+  line-height: 16px;
+}
+.cookbook-task-running { background: color-mix(in srgb, var(--green, #50fa7b) 20%, transparent); color: var(--green, #50fa7b); }
+/* Stopping: same pill treatment as "running" but orange. */
+.cookbook-task-stopping { background: color-mix(in srgb, var(--orange, #ffb86c) 22%, transparent); color: var(--orange, #ffb86c); }
+.cookbook-task-done { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
+.cookbook-task-error { background: color-mix(in srgb, var(--color-error, var(--warn)) 20%, transparent); color: var(--color-error, var(--warn)); }
+/* Crashed: same filled-pill treatment as "running" but red, with a red border. */
+.cookbook-task-crashed { background: color-mix(in srgb, var(--red, #ff5555) 16%, transparent); color: var(--red, #ff5555); border: 1px solid var(--red, #ff5555); padding: 0 5px; }
+.cookbook-task-stopped { background: color-mix(in srgb, var(--color-warning, #f0ad4e) 22%, transparent); color: var(--color-warning, #f0ad4e); }
+.cookbook-task-queued { background: color-mix(in srgb, var(--color-warning, #f0ad4e) 15%, transparent); color: var(--color-warning, #f0ad4e); }
+/* Stopped / crashed servers get an orange surround instead of the heavier
+   red — communicates "this isn't running, here's the last command you used,
+   relaunch when ready" without screaming "error". Color stays normal so the
+   command text remains easy to copy. */
+.cookbook-task[data-status="stopped"],
+.cookbook-task[data-status="error"],
+.cookbook-task[data-status="crashed"] {
+  border-color: color-mix(in srgb, var(--color-warning, #f0ad4e) 55%, var(--border));
+  background: color-mix(in srgb, var(--color-warning, #f0ad4e) 6%, var(--bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-warning, #f0ad4e) 18%, transparent);
+}
+.cookbook-task[data-status="stopped"] .cookbook-output-pre,
+.cookbook-task[data-status="error"]   .cookbook-output-pre,
+.cookbook-task[data-status="crashed"] .cookbook-output-pre {
+  border-top-color: color-mix(in srgb, var(--color-warning, #f0ad4e) 35%, var(--border));
+}
+.cookbook-task-retry,
+.cookbook-task .cookbook-output-wrap { margin: 0; }
+.cookbook-task .cookbook-output-pre {
+  border-radius: 0;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+  max-height: 150px;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+.cookbook-task .cookbook-output-pre:empty {
+  display: none;
+}
+.cookbook-task-collapsed {
+  display: none !important;
+}
+.cookbook-task-header {
+  cursor: pointer;
+}
+
+/* Env bar — match admin-card */
+.cookbook-env-bar {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.cookbook-env-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cookbook-env-row > .cookbook-field-label {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+.cookbook-env-row .cookbook-field-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.cookbook-extra-label { grid-column: 1 / -1; }
+
+/* Tabs — match library tabs */
+.cookbook-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+/* Mobile: every modal tab strip should swipe horizontally instead of wrapping
+   or getting cut off. Hide the scrollbar (still pannable via touch / drag). */
+@media (max-width: 768px) {
+  .cookbook-tabs,
+  .memory-tabs,
+  .admin-tabs,
+  .lib-tabs,
+  .gallery-tabs,
+  .preset-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .cookbook-tabs::-webkit-scrollbar,
+  .memory-tabs::-webkit-scrollbar,
+  .admin-tabs::-webkit-scrollbar,
+  .lib-tabs::-webkit-scrollbar,
+  .gallery-tabs::-webkit-scrollbar,
+  .preset-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .cookbook-tabs > *,
+  .memory-tabs > *,
+  .admin-tabs > *,
+  .lib-tabs > *,
+  .gallery-tabs > *,
+  .preset-tabs > * {
+    flex-shrink: 0;
+  }
+}
+.cookbook-tab {
+  /* `background: none` isn't enough on Windows — Chrome/Edge fall back to the
+     OS native button background (dark gray / black under dark mode) when
+     no explicit color + appearance reset is applied. Force transparent +
+     appearance:none so the tab inherits the modal's panel color. */
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  background-color: transparent;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--fg-muted);
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s;
+  gap: 4px;
+}
+.cookbook-tab:hover {
+  color: var(--fg);
+}
+.cookbook-tab.active {
+  color: var(--accent, var(--red));
+  border-bottom-color: var(--accent, var(--red));
+}
+/* Mobile: hide tab icons so labels don't wrap to a new row */
+@media (max-width: 640px) {
+  .cookbook-tab svg {
+    display: none;
+  }
+  .cookbook-tab {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  /* Mobile cookbook text: matched to the calendar/library modals so
+     cookbook doesn't read noticeably larger than the rest of the app.
+     Inputs stay at 16px specifically — anything smaller triggers iOS
+     Safari's auto-zoom on focus, which yanks the layout. */
+  .cookbook-body {
+    font-size: 13px;
+  }
+  .cookbook-body h2 { font-size: 14px; }
+  .cookbook-body .memory-desc,
+  .cookbook-body .doclib-desc { font-size: 12px; }
+  .cookbook-body .memory-item-title { font-size: 13px; }
+  .cookbook-body .memory-item-meta { font-size: 11px !important; }
+  .cookbook-body .hwfit-sf,
+  .cookbook-body .cookbook-field-input,
+  .cookbook-body .cookbook-dl-repo { font-size: 16px; }
+  .cookbook-body .memory-toolbar-btn { font-size: 12px; }
+}
+
+/* Mobile cookbook sizing — kept in line with calendar/library modals. */
+@media (max-width: 768px) {
+  /* The Speculative control (checkbox + method dropdown + token stepper)
+     is too wide for a phone — the stepper ran off the right edge of the
+     modal. Let the group wrap onto its own line, take full width, and
+     shrink the method dropdown so the +/− stepper stays on-screen. */
+  .hwfit-spec-group {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    row-gap: 4px;
+  }
+  .hwfit-spec-group .hwfit-spec-method { min-width: 0; flex: 1 1 auto; }
+  .hwfit-numstep { flex: 0 0 auto; }
+  .cookbook-card-title { font-size: 13px; }
+  .cookbook-card-desc { font-size: 12px; }
+  .cookbook-field-label { font-size: 12px; }
+  .cookbook-field-input { font-size: 16px; padding: 7px 10px; }
+  /* Dropdown pickers (Dependencies / Download tabs) don't need the 16px
+     no-zoom-on-focus trick that text inputs do, and 16px reads oversized next
+     to the Serve tab's 11px selects. Shrink just the selects to match. */
+  select.cookbook-field-input { font-size: 13px !important; padding: 5px 8px; }
+  /* Repo input + model search read oversized at 16px; bring their text and
+     placeholder hints down to match the rest of the cookbook. */
+  .cookbook-dl-repo, .hwfit-search { font-size: 13px !important; }
+  .cookbook-cmd-preview { font-size: 12px; padding: 8px 10px; }
+  .cookbook-btn { font-size: 12px; padding: 6px 12px; }
+  .cookbook-tab { font-size: 13px; }
+  .cookbook-task-header { font-size: 13px; padding: 6px 10px; }
+  .cookbook-task-name { font-size: 13px; }
+  .cookbook-task-sub { font-size: 11px; }
+  .cookbook-task-status {
+    font-size: 10px;
+    /* Vertical alignment of the phase/loading badge against the task title. */
+    position: relative;
+    top: 2px;
+  }
+  /* Keep the ascii wave aligned with the badge (both 2px down). */
+  .cookbook-task-wave {
+    position: relative;
+    top: 2px;
+  }
+  /* Session id (serve-…) + uptime sub-line down 1px. */
+  .cookbook-task-session,
+  .cookbook-task-uptime {
+    position: relative;
+    top: 1px;
+  }
+  /* Rest of the header row down 2px to match the status badge + wave: the
+     model title, the serve/download type tag, and the edit/save/menu icons. */
+  .cookbook-task-type,
+  .cookbook-task-name,
+  .cookbook-task-edit-btn,
+  .cookbook-task-save-btn {
+    position: relative;
+    top: 2px;
+  }
+  /* The ⋮ menu sits higher than the rest of the row. */
+  .cookbook-task-menu-btn {
+    position: relative;
+    top: -2px;
+    /* Mobile has no hover — the base rule's opacity:0 left the ⋮ button
+       invisible AND effectively unclickable. Always show + give a proper
+       touch target. */
+    opacity: 0.7 !important;
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 18px !important;
+  }
+  /* The copied-confirmation checkmark sits 2px higher than the copy icon. */
+  .cookbook-output-copy.copied svg {
+    position: relative;
+    top: 2px;
+  }
+  .cookbook-section-title { font-size: 12px; }
+  .cookbook-settings-label { font-size: 12px; }
+  .cookbook-settings-hint { font-size: 11px; }
+  .cookbook-settings-input { font-size: 16px; }
+  /* Settings stack is flex:1 + overflow:hidden with no inner scroll, so on a
+     short mobile viewport its lower half gets clipped. Let it scroll. */
+  .cookbook-settings-stack { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+  /* The Servers card is flex:1 + its own overflow-y:auto — a nested scroll that
+     collapses and crops its list inside the now-scrolling stack. Let both cards
+     take natural height and scroll the whole stack as one instead. */
+  .cookbook-settings-stack > .admin-card {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+  .cookbook-dl-repo { font-size: 16px; }
+  .cookbook-dl-btn { font-size: 14px; }
+  .cookbook-serve-preset-name { font-size: 14px; }
+  .cookbook-serve-preset-meta { font-size: 12px; }
+  .cookbook-saved-name { font-size: 14px; }
+  .cookbook-saved-host { font-size: 12px; }
+  .cookbook-slot-btn { font-size: 13px; }
+  /* The serve-panel "Save" split button reads larger than the surrounding
+     controls (it's also bold) — knock it down so it matches the row. */
+  .cookbook-saved-save,
+  .cookbook-saved-arrow { font-size: 11px; }
+  .cookbook-output-pre { font-size: 12px; }
+  .cookbook-dep-tag { font-size: 12px; }
+  .cookbook-checkbox-label { font-size: 13px; }
+  .cookbook-gpu-btn { font-size: 13px; }
+}
+
+/* Slider — range + text value */
+.cookbook-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cookbook-slider {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  margin: 8px 0;
+  padding: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent, var(--red)) 0%, var(--accent, var(--red)) 50%, color-mix(in srgb, var(--fg) 12%, transparent) 50%);
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+  transition: opacity 0.1s;
+}
+.cookbook-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--fg);
+  border: 2px solid var(--panel);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.cookbook-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, var(--red)) 20%, transparent);
+}
+.cookbook-slider:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent, var(--red)) 25%, transparent);
+}
+.cookbook-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg);
+  border: 2px solid var(--panel);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  cursor: pointer;
+}
+.cookbook-slider::-moz-range-progress {
+  background: var(--accent, var(--red));
+  height: 6px;
+  border-radius: 4px;
+}
+.cookbook-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 4px;
+}
+.cookbook-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.cookbook-slider-value {
+  width: 64px !important;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 11px;
+}
+
+/* Toggle switches — match admin-switch */
+.cookbook-checkbox-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 4px 0;
+}
+.cookbook-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  cursor: pointer;
+  user-select: none;
+}
+.cookbook-checkbox-label:hover { color: var(--fg); }
+.cookbook-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 30px;
+  height: 16px;
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+  border-radius: 8px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.08s;
+  flex-shrink: 0;
+}
+.cookbook-checkbox::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+  transition: transform 0.08s;
+}
+.cookbook-checkbox:checked {
+  background: var(--red);
+}
+.cookbook-checkbox:checked::after {
+  transform: translateX(14px);
+}
+
+/* GPU toggle grid */
+.cookbook-gpu-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.cookbook-gpu-label {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fg) 60%, transparent);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.cookbook-gpu-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.cookbook-gpu-btn:hover {
+  color: var(--fg);
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.cookbook-gpu-btn.active {
+  background: var(--red);
+  color: var(--panel);
+  border-color: var(--red);
+}
+
+/* Instance / Save buttons */
+.cookbook-add-instance-btn,
+.cookbook-save-btn {
+  background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent);
+  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  font-size: 11px;
+}
+.cookbook-add-instance-btn:hover,
+.cookbook-save-btn:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.cookbook-remove-instance-btn {
+  background: transparent;
+  border: none;
+  color: color-mix(in srgb, var(--fg) 40%, transparent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+.cookbook-remove-instance-btn:hover { color: var(--red); }
+
+/* Preset chips */
+/* Saved card styling */
+.cookbook-saved-card .cookbook-card-desc {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fg) 50%, transparent);
+}
+.cookbook-delete-preset-btn {
+  color: color-mix(in srgb, var(--fg) 50%, transparent);
+  font-size: 12px;
+}
+.cookbook-delete-preset-btn:hover {
+  color: var(--red);
+}
+
+/* Sliders span full row for alignment */
+.cookbook-field-slider {
+  grid-column: 1 / -1;
+}
+
+/* Kill button */
+.cookbook-kill-btn {
+  border-color: var(--color-error);
+  color: var(--color-error);
+  background: transparent;
+}
+.cookbook-kill-btn:hover {
+  background: var(--color-error);
+  color: var(--panel);
+  border-color: var(--color-error);
+}
+
+/* Error diagnosis banner */
+.cookbook-diagnosis {
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-error) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
+  border-radius: 6px;
+  /* The diagnosis body can carry traceback fragments and long unbroken
+     paths (e.g. /home/.../snapshots/<sha>/<file>.gguf). Without these,
+     a single long token pushes the card wider than the cookbook modal,
+     scrolling the row right and clipping the action buttons. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.cookbook-diagnosis pre,
+.cookbook-diagnosis code {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.cookbook-diag-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  top: -4px;
+  margin-bottom: -4px;
+}
+.cookbook-diag-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-error);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-right: auto;
+}
+.cookbook-diag-fold:hover {
+  background: transparent;
+  color: var(--color-error);
+  opacity: 0.85;
+}
+.cookbook-diag-chevron {
+  display: inline-block;
+  width: 10px;
+  font-size: 10px;
+}
+.cookbook-diag-copy {
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 0 2px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cookbook-diag-copy:hover {
+  background: transparent;
+  color: var(--fg);
+}
+.cookbook-diag-copy.copied {
+  color: var(--green, #50fa7b);
+}
+.cookbook-diag-copy svg {
+  display: block;
+}
+.cookbook-diag-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 0;
+  width: 16px;
+  height: 18px;
+  min-height: 18px;
+  line-height: 16px;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  top: -2px;
+}
+.cookbook-diag-dismiss:hover {
+  background: transparent;
+  color: var(--color-error);
+}
+.cookbook-diag-body {
+  margin-top: 7px;
+}
+.cookbook-diag-message {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-error);
+  margin-bottom: 4px;
+  margin-left: 2px;
+  user-select: text;
+}
+.cookbook-diag-suggestion {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--fg-muted);
+  margin-bottom: 8px;
+  margin-left: 2px;
+  user-select: text;
+}
+.cookbook-diag-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cookbook-diag-actions {
+  position: relative;
+  display: inline-flex;
+}
+.cookbook-diag-action-trigger {
+  font-size: 11px;
+  padding: 4px 10px;
+  min-height: 24px;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent);
+  color: var(--fg);
+}
+.cookbook-diag-action-trigger:hover {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+.cookbook-diag-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  min-width: 180px;
+  z-index: 80;
+}
+.cookbook-diag-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
+}
+.cookbook-diag-btn {
+  font-size: 11px;
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent);
+  color: var(--fg);
+}
+.cookbook-diag-btn:hover {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+}
+/* Icons on the left of diagnosis action buttons (Retry / Copy / Edit / etc.). */
+.cookbook-diag-btn,
+.cookbook-diag-menu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cookbook-diag-btn-ico {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
