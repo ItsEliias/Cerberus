@@ -85,13 +85,25 @@ The state survives restarts and context compaction. Held calls go to `/api/appro
 
 **Not covered:** a chat that has read outside content can still fetch a page, write a file or save a memory without approval unless the detector flagged something. A saved memory reaches later chats wrapped as untrusted, but doesn't make them stricter.
 
+## Scanned PDFs
+
+A PDF can be built to attack the program that opens it. Text recognition (`src/pdf_ocr.py`) uses PDFium and Tesseract, so it runs in its own process that gives up its access before it opens the file:
+
+- **Linux:** Landlock limits file reads to the library and its language data. Seccomp refuses sockets, new programs and calls that reach other processes.
+- **macOS:** `sandbox-exec` denies everything except reading Python, its packages and system libraries.
+- **Everywhere:** no environment variables, no file writes, a memory limit (Linux), a CPU limit and a deadline.
+
+Each run first tries to read a file, open a connection, write a file and start a program. If any of those works, it stops without opening the PDF. Systems without these walls, Windows included, don't get text recognition. The process answers in JSON, and only text is taken from it.
+
+The PDF's own text layer is still read by `pypdf` inside the app.
+
 ## Security Headers
 
 `core/middleware.py:SecurityHeadersMiddleware` sets headers on every response:
 
 - `X-Frame-Options: DENY` + `frame-ancestors 'none'` on all routes except tool-render iframes (which are sandboxed at the HTML level).
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` everywhere.
-- **CSP:** nonce-based `script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net`. `style-src 'unsafe-inline'` is intentionally kept — `static/index.html` ships inline `<style>` blocks and JS modules set `style=""` attributes at runtime. Inline styles do not execute script so the risk is visual-only. Removing this requires templating the HTML files and auditing all JS-set style attributes.
+- **CSP:** nonce-based `script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval' https://cdn.jsdelivr.net`. `'wasm-unsafe-eval'` lets the private wake word run WebAssembly; it allows neither `eval()` nor inline script. `style-src 'unsafe-inline'` is intentionally kept — `static/index.html` ships inline `<style>` blocks and JS modules set `style=""` attributes at runtime. Inline styles do not execute script so the risk is visual-only. Removing this requires templating the HTML files and auditing all JS-set style attributes.
 
 ## Known Gaps
 
