@@ -304,25 +304,6 @@ export function prefetchAtlasData() {
   return _prefetchPromise;
 }
 
-async function _wipeCePersonalDataOnce() {
-  // v4: also clears leftover project_summaries from pre-CE builds.
-  const flag = 'cerberus_ce_personal_wiped_v4';
-  if (localStorage.getItem(flag) === '1') return;
-  try {
-    await fetch('/api/cerberus/ce/wipe-personal-data', { method: 'POST', credentials: 'same-origin' });
-    localStorage.setItem(flag, '1');
-  } catch (_) {}
-  try {
-    localStorage.removeItem('odysseus-calendar-cache');
-    localStorage.removeItem('cal-filters-collapsed');
-    localStorage.removeItem('cal-wk-hour-px');
-    localStorage.removeItem('odysseus.cal.detailH');
-    localStorage.removeItem('lastSessionId');
-    sessionStorage.removeItem('ody-session-probe');
-  } catch (_) {}
-}
-
-/** Boot Atlas shell immediately on app init (before loadSessions). */
 /** Refresh Atlas data after first-run setup completes. */
 export async function onSetupComplete() {
   try {
@@ -336,8 +317,8 @@ export async function onSetupComplete() {
   window.dispatchEvent(new CustomEvent('cerberus-graph-changed'));
 }
 
+/** Boot Atlas shell immediately on app init (before loadSessions). */
 export function bootAtlasHome() {
-  void _wipeCePersonalDataOnce();
   import('./windowResize.js').then((m) => m.clearWindowResizeLock?.()).catch(() => {});
   startCerberusBackdrop();
   prefetchAtlasData();

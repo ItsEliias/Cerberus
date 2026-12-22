@@ -586,6 +586,9 @@ app.include_router(setup_admin_wipe_routes(session_manager))
 from routes.desktop_settings_routes import setup_desktop_settings_routes
 app.include_router(setup_desktop_settings_routes())
 
+from routes.sandbox_credential_routes import setup_sandbox_credential_routes
+app.include_router(setup_sandbox_credential_routes())
+
 # Memory
 from routes.memory_routes import setup_memory_routes
 memory_router = setup_memory_routes(memory_manager, session_manager, memory_vector=memory_vector)
