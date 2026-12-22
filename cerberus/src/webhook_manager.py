@@ -58,6 +58,7 @@ def _ip_is_private(addr: ipaddress._BaseAddress) -> bool:
         or addr.is_reserved
         or addr.is_multicast
         or addr.is_unspecified
+        or getattr(addr, "is_site_local", False)
     ):
         return True
 

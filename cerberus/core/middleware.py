@@ -85,12 +85,13 @@ def _inline_script_hashes(html_path: str) -> str:
 
 
 def is_cors_preflight(method: str, headers) -> bool:
-    """True for a genuine CORS preflight: an OPTIONS request carrying the
-    Access-Control-Request-Method header. Such requests are credential-less by
+    """True for a genuine CORS preflight: an OPTIONS request carrying the Origin
+    and Access-Control-Request-Method headers. CORSMiddleware answers exactly
+    those itself, so nothing without both may skip auth. Such requests are credential-less by
     design and must reach CORSMiddleware to be answered -- gating them on auth
     401s the preflight and breaks every cross-origin browser/WebView client.
     Pure so it can be unit-tested without standing up the app."""
-    return method == "OPTIONS" and "access-control-request-method" in headers
+    return method == "OPTIONS" and "origin" in headers and "access-control-request-method" in headers
 
 
 _WEBHOOK_TRIGGER_RE = re.compile(r"^/api/tasks/[^/]+/webhook/[^/]+/?$")
