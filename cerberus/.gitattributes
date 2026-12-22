@@ -25,3 +25,6 @@ docker/entrypoint.sh text eol=lf
 *.ico  binary
 *.woff binary
 *.woff2 binary
+*.onnx binary
+*.wasm binary
+*.wav  binary
