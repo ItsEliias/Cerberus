@@ -38,10 +38,14 @@ import routes.cerberus_agent_thread_routes as gw_approve
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(autouse=True)
-def _reset_approval_store():
+def _reset_approval_store(monkeypatch):
     """Start every test with a clean approval store. The store is module-level
     in agent_approval; previous tests in the same process could otherwise
     leak pending/executed entries into the next assertion."""
+    # The :memory: test database is separate for each thread, so a request saved
+    # here can't be deleted by the TestClient's thread. Restart behaviour has its
+    # own tests, on a real file, in test_agent_journal.py.
+    monkeypatch.setattr(aa, "_save_row", lambda entry: None)
     aa._store.clear()
     yield
     aa._store.clear()

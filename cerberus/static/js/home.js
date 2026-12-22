@@ -304,23 +304,6 @@ export function prefetchAtlasData() {
   return _prefetchPromise;
 }
 
-function _clearPreCeBrowserStateOnce() {
-  // This browser's leftovers only. Never delete server data from here: the flag
-  // is per browser, so every new browser would wipe the whole install again.
-  const flag = 'cerberus_ce_personal_wiped_v4';
-  if (localStorage.getItem(flag) === '1') return;
-  try {
-    localStorage.setItem(flag, '1');
-    localStorage.removeItem('odysseus-calendar-cache');
-    localStorage.removeItem('cal-filters-collapsed');
-    localStorage.removeItem('cal-wk-hour-px');
-    localStorage.removeItem('odysseus.cal.detailH');
-    localStorage.removeItem('lastSessionId');
-    sessionStorage.removeItem('ody-session-probe');
-  } catch (_) {}
-}
-
-/** Boot Atlas shell immediately on app init (before loadSessions). */
 /** Refresh Atlas data after first-run setup completes. */
 export async function onSetupComplete() {
   try {
@@ -334,8 +317,8 @@ export async function onSetupComplete() {
   window.dispatchEvent(new CustomEvent('cerberus-graph-changed'));
 }
 
+/** Boot Atlas shell immediately on app init (before loadSessions). */
 export function bootAtlasHome() {
-  _clearPreCeBrowserStateOnce();
   import('./windowResize.js').then((m) => m.clearWindowResizeLock?.()).catch(() => {});
   startCerberusBackdrop();
   prefetchAtlasData();
