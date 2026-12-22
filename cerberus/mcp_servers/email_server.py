@@ -519,7 +519,10 @@ def _extract_text(msg):
                     charset = part.get_content_charset() or "utf-8"
                     raw_html = payload.decode(charset, errors="replace")
                     text = re.sub(r"<br\s*/?>", "\n", raw_html, flags=re.I)
-                    text = re.sub(r"<[^>]+>", "", text)
+                    # Tags end at the last ">". Past it the pattern would rescan
+                    # the rest of the mail for every "<".
+                    end = text.rfind(">") + 1
+                    text = re.sub(r"<[^>]+>", "", text[:end]) + text[end:]
                     text = html.unescape(text)
                     text_parts.append(text.strip())
         return "\n".join(text_parts)
