@@ -232,9 +232,47 @@
       }, { once: true });
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css">
+  <!-- App styles, split by feature. The number in each file name is its place
+       in the cascade, so keep these links in order. -->
+  <link rel="stylesheet" href="/static/css/app/01-base.css">
+  <link rel="stylesheet" href="/static/css/app/02-sidebar.css">
+  <link rel="stylesheet" href="/static/css/app/03-sidebar-sections.css">
+  <link rel="stylesheet" href="/static/css/app/04-welcome-composer.css">
+  <link rel="stylesheet" href="/static/css/app/05-composer-menus.css">
+  <link rel="stylesheet" href="/static/css/app/06-message-actions.css">
+  <link rel="stylesheet" href="/static/css/app/07-windows.css">
+  <link rel="stylesheet" href="/static/css/app/08-controls.css">
+  <link rel="stylesheet" href="/static/css/app/09-theme-picker.css">
+  <link rel="stylesheet" href="/static/css/app/10-compare.css">
+  <link rel="stylesheet" href="/static/css/app/11-messages.css">
+  <link rel="stylesheet" href="/static/css/app/12-agent-thread.css">
+  <link rel="stylesheet" href="/static/css/app/13-markdown-presets.css">
+  <link rel="stylesheet" href="/static/css/app/14-memory.css">
+  <link rel="stylesheet" href="/static/css/app/15-documents.css">
+  <link rel="stylesheet" href="/static/css/app/16-document-review.css">
+  <link rel="stylesheet" href="/static/css/app/17-admin.css">
+  <link rel="stylesheet" href="/static/css/app/18-library.css">
+  <link rel="stylesheet" href="/static/css/app/19-library-cards.css">
+  <link rel="stylesheet" href="/static/css/app/20-gallery.css">
+  <link rel="stylesheet" href="/static/css/app/21-cookbook.css">
+  <link rel="stylesheet" href="/static/css/app/22-cookbook-tasks.css">
+  <link rel="stylesheet" href="/static/css/app/23-cookbook-fit.css">
+  <link rel="stylesheet" href="/static/css/app/24-settings.css">
+  <link rel="stylesheet" href="/static/css/app/25-tasks.css">
+  <link rel="stylesheet" href="/static/css/app/26-admin-tools.css">
+  <link rel="stylesheet" href="/static/css/app/27-research-report.css">
+  <link rel="stylesheet" href="/static/css/app/28-gallery-editor.css">
+  <link rel="stylesheet" href="/static/css/app/29-gallery-editor-tools.css">
+  <link rel="stylesheet" href="/static/css/app/30-email.css">
+  <link rel="stylesheet" href="/static/css/app/31-email-threads.css">
+  <link rel="stylesheet" href="/static/css/app/32-notes.css">
+  <link rel="stylesheet" href="/static/css/app/33-notes-form.css">
+  <link rel="stylesheet" href="/static/css/app/34-calendar.css">
+  <link rel="stylesheet" href="/static/css/app/35-assistant.css">
+  <link rel="stylesheet" href="/static/css/app/36-research.css">
+  <link rel="stylesheet" href="/static/css/app/37-dialogs.css">
   <!-- jarvis-v2 design system (branch: design/jarvis-cerberus-skilled)
-       Loaded after style.css so jx2- tokens layer on top.
+       Loaded after the app styles so jx2- tokens layer on top.
        Skill-informed: frontend-design + ui-ux-pro-max + frontend-design-pro.
        Phase B (surfaces-phase-b.css): email, brain, calendar, compare,
        cookbook, deep research, gallery, notes, tasks, theme, search,

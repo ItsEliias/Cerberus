@@ -1,0 +1,1037 @@
+    /* Mobile swipe-to-delete */
+    .drag-placeholder {
+      background: color-mix(in srgb, var(--red) 10%, transparent);
+      border: 2px dashed color-mix(in srgb, var(--color-accent) 40%, transparent);
+      border-radius: 6px;
+      margin: 4px 0;
+      transition: height 0.15s ease;
+    }
+    .list-item,
+    .models-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 3px 8px;
+      margin: 0;
+      border-radius: 4px;
+      border: none;
+      line-height: 1.3;
+      font-size: 13px;
+      background: transparent;
+      transition: background 0.08s;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+    .list-item button {
+      margin: 0;
+      height: 24px;
+      padding: 0 8px;
+      font-size: 9px;
+    }
+    /* Inline "+" action on a tool/section row (Library → new document,
+       Email → compose). Sizing forced + min-* zeroed so the mobile
+       touch-target rule (44px) can't inflate it. Selector intentionally
+       NOT scoped to `.list-item` so the same class also styles buttons
+       sitting in `.section-header-flex` (e.g. #email-compose-btn). */
+    .list-item-plus-btn {
+      all: unset;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      position: relative;
+      left: 4px;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      height: 14px !important;
+      min-height: 0 !important;
+      width: auto !important;
+      min-width: 0 !important;
+      padding: 0 5px !important;
+      border-radius: 4px;
+      color: var(--fg);
+      /* Always visible at rest. On hover (devices that have it) the + spins
+         90° and "new" reveals to its right — neat expand affordance. */
+      opacity: 1 !important;
+      cursor: pointer;
+      gap: 0;
+      overflow: visible;
+      z-index: 1;
+      transition: background 0.12s, color 0.12s, gap 0.18s ease;
+    }
+    .list-item-plus-btn svg.list-item-plus-icon {
+      width: 13px; height: 13px;
+      transition: transform 0.22s ease;
+    }
+    /* Legacy fallback for plus-btns without the `.list-item-plus-icon` class. */
+    .list-item-plus-btn svg:not(.list-item-plus-icon) { width: 13px; height: 13px; }
+    /* Label is absolutely positioned to the LEFT of the icon so the + stays
+       put — it just appears beside it on hover instead of pushing it. The
+       button's intrinsic width remains the icon, so neighbours don't shift. */
+    .list-item-plus-label {
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      padding-right: 5px;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      font-size: 9.5px;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      transition: opacity 0.18s ease, transform 0.22s ease;
+    }
+    @media (hover: hover) {
+      .list-item-plus-btn:hover .list-item-plus-icon {
+        transform: rotate(90deg);
+      }
+      .list-item-plus-btn:hover .list-item-plus-label {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+        pointer-events: auto;
+      }
+      .list-item-plus-btn .list-item-plus-label {
+        transform: translateY(-50%) translateX(6px);
+      }
+    }
+    .list-item-plus-btn:hover {
+      background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
+      color: var(--accent, var(--red));
+    }
+    .list-item span {
+      color: var(--fg);
+      font-size: 9.75px;
+    }
+    .grow {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: clip;
+      white-space: nowrap;
+    }
+    input, textarea, button, select {
+      background:var(--bg);
+      color:var(--fg);
+      border:1px solid var(--border);
+      font-family:inherit;
+      padding:6.9px;
+      border-radius: 4px;
+      transition: background 0.08s, border-color 0.08s, color 0.08s, opacity 0.08s;
+    }
+    input:hover, textarea:hover, button:hover, select:hover {
+      border-color: var(--fg);
+      background-color: var(--panel);
+    }
+    :root.light input,
+    :root.light textarea,
+    :root.light button,
+    :root.light select {
+      background:#eaeaea;
+      color-scheme: light;
+    }
+    input[type="text"] { height:32px; width:100%; }
+    textarea { width:100%; min-height:32px; height:auto; max-height:30lh; overflow-y:auto; resize:none; }
+    button { height:32px; padding:0 10px; }
+    #chat-form button[type="submit"] { height:38px; }
+    select {
+      height:32px;
+      color-scheme: dark;
+      background-color: var(--select-bg);
+      color: var(--select-fg);
+    }
+    select option,
+    select optgroup {
+      background-color: var(--select-option-bg);
+      color: var(--select-option-fg);
+    }
+    select option:checked {
+      background-color: var(--select-option-active-bg);
+      color: var(--select-option-fg);
+    }
+    :root.light select { color-scheme: light; }
+    .chat-container {
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      padding:0 16px;
+      overflow:hidden;
+      position:relative;
+      min-height:0;
+      min-width:0;
+      margin-top:8px;
+      margin-bottom: 0;
+      transition: margin-left 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+                  margin-right 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    .chat-meta { font-size:12px; color:color-mix(in srgb, var(--fg) 60%, transparent); margin-bottom:6px; }
+    .chat-history {
+      flex:1;
+      overflow-y:auto;
+      overflow-x:hidden;
+      overscroll-behavior-y: none;
+      margin-bottom:8px;
+      white-space:normal;
+      min-height:0;
+      --chat-max: 800px;
+      padding-left: max(0px, calc((100% - var(--chat-max)) / 2));
+      padding-right: max(12px, calc((100% - var(--chat-max)) / 2 + 12px));
+    }
+    /* Sortable Cookbook column headers had no visual cue, so users couldn't tell
+       a header was clickable (the Newest sort on the Model column was invisible).
+       Show a pointer + hover highlight, and underline the active sort column. */
+    .hwfit-header .hwfit-sortable { cursor: pointer; transition: color .12s; }
+    .hwfit-header .hwfit-sortable:hover { color: var(--fg); text-decoration: underline dotted; }
+    .hwfit-header .hwfit-sort-active { color: var(--fg); font-weight: 600; }
+    /* Welcome screen — centered in available space above input bar */
+    #welcome-screen {
+      position:absolute;
+      top:40%;
+      left:50%;
+      transform:translate(-50%,-50%);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      text-align:center;
+      pointer-events:none;
+      animation: welcome-enter 0.4s ease-out both;
+      transition: top 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, transform 0.3s ease;
+    }
+    #welcome-screen .welcome-tip,
+    #welcome-screen .welcome-sub {
+      transition: opacity 0.25s ease, max-height 0.25s ease, margin 0.25s ease;
+      max-height: 60px;
+      overflow: hidden;
+    }
+    /* The tip is a full sentence that wraps to 4-5 lines on narrow phones,
+       where the welcome block shrink-wraps small; the shared 60px ceiling
+       (sized for the one-line sub/version) clipped its last line. Give the tip
+       a taller ceiling so it isn't truncated. Kept above the max-height:650px
+       block below so that rule's max-height:0 still collapses it on short
+       viewports. */
+    #welcome-screen .welcome-tip {
+      max-height: 120px;
+    }
+    @media (max-height: 650px) {
+      #welcome-screen { top: 28%; }
+      #welcome-screen .welcome-tip { opacity: 0; max-height: 0; margin: 0; }
+      .incognito-btn { margin-top: 8px; }
+    }
+    @media (max-height: 500px) {
+      #welcome-screen { top: 22%; }
+      #welcome-screen .welcome-name { font-size: 1.4rem; margin-bottom: 0; }
+      #welcome-screen .welcome-sub { opacity: 0; max-height: 0; margin: 0; }
+      .incognito-btn { margin-top: 4px !important; }
+    }
+    @media (max-height: 380px) {
+      #welcome-screen { opacity: 0; pointer-events: none; }
+    }
+    #welcome-screen.hidden { display:none; }
+    #welcome-screen.kb-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+    @media (max-width: 768px) {
+      #welcome-screen { top: 42%; }
+      #welcome-screen .welcome-name { margin-bottom: 2px; }
+      #welcome-screen .welcome-sub { margin-bottom: 0; }
+      #welcome-screen .incognito-btn { margin-top: 6px; }
+    }
+    #welcome-screen .welcome-name {
+      font-size:2.2rem;
+      font-weight:700;
+      background: linear-gradient(135deg, var(--brand-color, var(--red)), color-mix(in srgb, var(--brand-color, var(--red)) 60%, var(--fg)));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing:0.03em;
+      margin-bottom:10px;
+    }
+    .welcome-boat {
+      width: 1.8rem;
+      height: 1.8rem;
+      margin-right: 0.4rem;
+      vertical-align: -0.15em;
+      color: var(--brand-color, var(--red));
+    }
+    #welcome-screen .welcome-sub {
+      font-size:0.85rem;
+      color:color-mix(in srgb, var(--fg) 60%, transparent);
+      opacity:0.6;
+      line-height:1.5;
+      max-width:300px;
+    }
+    #welcome-screen .welcome-tip {
+      font-size:0.75rem;
+      color:var(--fg);
+      opacity:0.2;
+      margin-top:24px;
+      max-width:320px;
+      line-height:1.4;
+    }
+    /* Incognito toggle — on welcome screen */
+    .incognito-btn {
+      pointer-events: auto;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      opacity: 0.25;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+      margin-top: 16px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .incognito-btn:hover {
+      opacity: 0.6;
+      background: color-mix(in srgb, var(--fg) 6%, transparent);
+    }
+    .incognito-btn.active {
+      opacity: 1;
+      color: var(--accent);
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    .incognito-btn.active .eye-open { display: none; }
+    .incognito-btn.active .eye-blinded { display: inline !important; }
+    .incognito-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+    /* When welcome is active, push input bar up toward center */
+    .chat-container .chat-input-bar {
+      transition: margin 0.3s ease, max-width 0.3s ease;
+    }
+    .chat-container.welcome-active .chat-input-bar {
+      margin-bottom:30vh;
+      margin-left:auto;
+      margin-right:auto;
+      max-width: 800px;
+      width: 100%;
+    }
+    @media (max-width:768px) {
+      #welcome-screen .welcome-name { font-size:1.8rem; }
+      #welcome-screen .welcome-sub { font-size:0.8rem; }
+      .chat-container.welcome-active .chat-input-bar {
+        margin-bottom:0;
+        margin-left:0;
+        margin-right:0;
+      }
+    }
+    .msg {
+      margin: 8px 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: fit-content;
+      max-width: 85%;
+      min-width: 80px;
+      border-radius: 12px;
+      padding: 10px 12px;
+      line-height: 1.4;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      overflow: hidden;
+      animation: msg-enter 0.3s ease-out both;
+    }
+    .msg-user {
+      align-items: flex-end;
+      margin-left: auto;
+      margin-right: 8px;
+      background: var(--user-bubble-bg, color-mix(in srgb, var(--fg) 8%, var(--bg)));
+      border: 1px solid var(--bubble-border, var(--border));
+      border-radius: 18px 18px 0 18px;
+      align-self: flex-end;
+      width: fit-content;
+      max-width: 85%;
+      min-width: 80px;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      overflow: hidden;
+    }
+    .msg-ai {
+      align-items: flex-start;
+      margin-right: auto;
+      margin-left: 8px;
+      background: var(--ai-bubble-bg, var(--panel));
+      border: 1px solid var(--bubble-border, var(--border));
+      border-radius: 18px 18px 18px 0;
+      align-self: flex-start;
+      width: 85%;
+      max-width: 85%;
+      min-width: 80px;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      overflow: hidden;
+      transition: min-height 0.25s ease-out;
+    }
+    .msg .role {
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .msg .role::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--model-dot, color-mix(in srgb, var(--fg) 30%, transparent));
+      flex-shrink: 0;
+    }
+    .msg .role.has-logo::before { display: none; }
+    .role-provider-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
+    .role-provider-logo svg { width: 12px; height: 12px; }
+    .msg-user .role {
+      color: color-mix(in srgb, var(--fg) 60%, transparent);
+    }
+    .msg-user .role::before {
+      background: color-mix(in srgb, var(--fg) 40%, transparent);
+    }
+    .msg .body {
+      width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+      font-size: 0.95em;
+      margin: 0;
+      overflow: hidden;
+      max-width: 100%;
+    }
+    .msg .body > * {
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+    .msg .body > *:first-child {
+      margin-top: 0;
+    }
+    .msg .body > *:last-child {
+      margin-bottom: 0;
+    }
+    .msg .body p:empty {
+      display: none;
+    }
+    .msg-user .body {
+      color: var(--fg);
+    }
+.msg-ai .body {
+  color: var(--fg);
+}
+.model-endpoint-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 7px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--red) 34%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  color: var(--red);
+  font: inherit;
+  font-size: 0.78em;
+  line-height: 1.45;
+  cursor: pointer;
+  vertical-align: 1px;
+}
+.model-endpoint-add-btn:hover {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  border-color: color-mix(in srgb, var(--red) 55%, var(--border));
+}
+.model-endpoint-add-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+.model-endpoint-add-btn.added {
+  color: var(--color-save-green, #4caf50);
+  border-color: color-mix(in srgb, var(--color-save-green, #4caf50) 45%, var(--border));
+  background: color-mix(in srgb, var(--color-save-green, #4caf50) 9%, transparent);
+}
+.task-completed-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 2px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-save-green, #4caf50) 42%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-save-green, #4caf50) 9%, transparent);
+  color: var(--color-save-green, #4caf50);
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.task-completed-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-save-green, #4caf50) 18%, transparent);
+  flex: 0 0 auto;
+}
+.rag-sources {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 12px;
+    }
+    .rag-sources summary {
+      cursor: pointer;
+      color: var(--red);
+      font-weight: bold;
+      font-size: 11px;
+    }
+    .rag-source-item {
+      margin-top: 8px;
+      padding: 6px;
+      background: color-mix(in srgb, var(--fg) 4%, transparent);
+      border-radius: 4px;
+      border-left: 2px solid var(--red);
+    }
+    .rag-similarity {
+      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      font-size: 10px;
+      margin-left: 6px;
+    }
+    .rag-snippet {
+      color: color-mix(in srgb, var(--fg) 65%, transparent);
+      font-size: 11px;
+      margin-top: 4px;
+      white-space: pre-wrap;
+      max-height: 60px;
+      overflow: hidden;
+    }
+    .rag-file-delete {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      cursor: pointer;
+      font-size: 10px;
+      padding: 1px 5px;
+    }
+    .rag-file-delete:hover { color: var(--fg); border-color: var(--fg); }
+    .rag-file-size {
+      color: color-mix(in srgb, var(--fg) 50%, transparent);
+      font-size: 10px;
+      margin-left: 4px;
+    }
+    .rag-upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+      color: color-mix(in srgb, var(--fg) 45%, transparent);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .rag-upload-zone.dragover {
+      border-color: var(--red);
+      color: var(--red);
+    }
+    .msg .timestamp {
+      font-size: 10px;
+      color: color-mix(in srgb, var(--fg) 45%, transparent);
+      margin-top: 4px;
+      text-align: right;
+      opacity: 0.7;
+    }
+    .msg-user .timestamp {
+      color: color-mix(in srgb, var(--fg) 72%, transparent);
+    }
+    pre {
+      overflow: hidden;
+      padding: 6px 4px 2px 4px;
+      border: 1px solid var(--border);
+      position: relative;
+      font-family: 'Fira Code', 'Courier New', monospace;
+      min-height: 38px;
+      max-width: 100%;
+      margin: 8px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-radius: 4px;
+      min-height: 20px;
+      min-width: 80px;
+    }
+    
+    /* Ensure code block headers are only slightly larger than regular text */
+    pre h1, pre h2, pre h3, pre h4, pre h5, pre h6 {
+      font-size: 1.1em;
+      font-weight: bold;
+      margin: 8px 0 4px 0;
+      color: var(--fg);
+    }
+    code { font-family:inherit; }
+    .loading { color:var(--red); font-style:italic; }
+    #chat-form { display:none; }
+
+    /* Unified chat input bar */
+    .chat-input-bar {
+      background: var(--input-bg, var(--panel));
+      border: 1px solid var(--input-border, var(--border));
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 800px;
+      margin-left: auto;
+      margin-right: auto;
+      width: 100%;
+    }
+    .chat-input-top {
+      width: 100%;
+      position: relative;
+    }
+    .chat-input-top > .model-picker-wrap {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 250;
+      transform-origin: top right;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      will-change: opacity, transform;
+    }
+    .chat-input-top > .model-picker-wrap.model-picker-autohide {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-4px) scale(0.96);
+    }
+    .ghost-text-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 0;
+      border: 1px solid transparent;
+      color: transparent;
+      z-index: 1;
+    }
+    .ghost-text-overlay .ghost-suggestion {
+      color: color-mix(in srgb, var(--fg) 30%, transparent);
+    }
+    .chat-input-bar textarea#message {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--fg);
+      min-height: 24px;
+      max-height: 200px;
+      padding: 0;
+      font-family: inherit;
+      transition: height 0.12s ease-out;
+    }
+    .chat-input-bar textarea#message::placeholder {
+      color: color-mix(in srgb, var(--fg) 35%, transparent);
+    }
+    .chat-input-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+    /* Progressive shrinkage: as the chat input bar gets narrow, sacrifice
+       chrome before the typing area. First the Agent/Chat toggle drops out,
+       then the model picker — textarea + send button always stay. Container
+       queries so it responds to *bar width*, not viewport width (the bar
+       can be in a split pane). */
+    .chat-input-bar { container-type: inline-size; container-name: chatbar; }
+    @container chatbar (max-width: 340px) {
+      .chat-input-right .mode-toggle { display: none !important; }
+    }
+    @container chatbar (max-width: 260px) {
+      #model-picker-wrap { display: none !important; }
+    }
+    .chat-input-left {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      min-width: 0;
+      flex: 1;
+    }
+    /* Collapsible buttons shrink away; collapsed ones disappear */
+    .chat-input-left > .input-icon-btn {
+      flex-shrink: 0;
+    }
+    .chat-input-left > .input-icon-btn.toolbar-collapsed {
+      display: none !important;
+    }
+    /* Always keep overflow wrapper visible and leftmost */
+    .chat-input-left > .overflow-wrapper {
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+    .chat-input-right {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .input-icon-btn {
+      background: none;
+      border: none;
+      color: var(--fg);
+      opacity: 0.5;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+      position: relative;
+    }
+    .input-icon-btn:hover {
+      opacity: 0.8;
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
+    .input-icon-btn.active,
+    .input-icon-btn.expanded {
+      opacity: 1;
+      color: var(--fg);
+      background: color-mix(in srgb, var(--fg) 9%, transparent);
+    }
+    /* GitHub-style task lists (- [ ] / - [x]) */
+    li.task-item {
+      list-style: none;
+      margin-left: -1.2em;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    li.task-item .task-check {
+      flex: 0 0 auto;
+      width: 15px;
+      height: 15px;
+      margin-top: 3px;
+      border-radius: 4px;
+      border: 1.5px solid color-mix(in srgb, var(--fg) 45%, transparent);
+      box-sizing: border-box;
+      position: relative;
+    }
+    li.task-item.task-done .task-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    li.task-item.task-done .task-check::after {
+      content: '';
+      position: absolute;
+      left: 4px;
+      top: 1px;
+      width: 4px;
+      height: 8px;
+      border: solid var(--bg);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    li.task-item.task-done .task-text {
+      opacity: 0.6;
+      text-decoration: line-through;
+    }
+    /* Plan window: a draggable/dockable modal (shares .modal framework) */
+    .plan-window-content {
+      width: 520px;
+      max-width: 92vw;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .plan-window-body {
+      overflow-y: auto;
+      padding: 14px 18px;
+      flex: 1 1 auto;
+      line-height: 1.55;
+    }
+    .plan-window-footer {
+      padding: 10px 18px;
+      border-top: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+      display: flex;
+      justify-content: flex-end;
+    }
+    /* While the menu is open the chevron stays in its highlighted state
+       — don't run the opacity fade transition so we never flash from
+       0.5 → hover-1.0 → drop-back. The state holds steady. */
+    .input-icon-btn.expanded { transition: none; }
+    /* Accent color for Research, Compare toolbar indicators */
+    #research-toggle-btn.active,
+    .tool-indicator.active {
+      color: var(--red);
+      background: color-mix(in srgb, var(--red) 12%, transparent);
+    }
+    /* Research button glow while actively running */
+    #research-toggle-btn.research-running {
+      opacity: 1 !important;
+      color: var(--red);
+      animation: research-pulse 2s ease-in-out infinite;
+    }
+    .tool-indicator-x {
+      margin-left: 2px;
+      opacity: 0.4;
+      flex-shrink: 0;
+      transition: opacity 0.15s;
+    }
+    .tool-indicator:hover .tool-indicator-x {
+      opacity: 1;
+    }
+    /* Character indicator — hide name text below 768px, icon always visible */
+    @media (max-width: 768px) {
+      #character-indicator-name { display: none !important; }
+    }
+
+    /* Document indicator — hidden by default, shown when docs exist */
+    #doc-indicator-btn { display: none !important; }
+    #doc-indicator-btn.visible { display: inline-flex !important; }
+    /* On mobile, the minimized-dock chip replaces this indicator — keep
+       it hidden regardless of `.visible`. */
+    @media (max-width: 768px) {
+      #doc-indicator-btn,
+      #doc-indicator-btn.visible { display: none !important; }
+    }
+    #doc-indicator-btn.active {
+      color: var(--accent, var(--accent-primary, var(--red))) !important;
+      opacity: 1 !important;
+      background: color-mix(in srgb, var(--fg) 9%, transparent) !important;
+    }
+    #overflow-doc-btn.has-docs,
+    #overflow-doc-btn.active {
+      color: var(--accent, var(--red));
+      opacity: 1;
+    }
+    #overflow-doc-btn.has-docs.active {
+      background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
+    }
+    .send-btn {
+      /* Prefer the theme accent (--red). A stored custom `--send-btn-bg`
+         override only kicks in if it's set to a non-white value — guards
+         against ChatGPT-style themes where the stored override leaked
+         to white and rendered the send button invisible. */
+      background: var(--send-btn-bg, var(--red));
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      min-width: 32px;
+      width: 32px;
+      height: 32px !important;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.25s, border-color 0.25s, color 0.25s, width 0.3s cubic-bezier(0.34, 1, 0.64, 1), padding 0.3s, border-radius 0.3s, opacity 0.1s;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    /* Instant feedback while the send handler is spinning up before streaming begins */
+    .send-btn.send-pending {
+      opacity: 0.55;
+      pointer-events: none;
+      animation: send-pending-pulse 0.9s ease-in-out infinite;
+    }
+    @keyframes send-pending-pulse {
+      0%, 100% { opacity: 0.55; }
+      50%      { opacity: 0.85; }
+    }
+    /* Send button icon transitions — send mode forces no animation */
+    .send-btn[data-mode="send"] svg { animation: none !important; }
+    /* Spin out: + rotates away, then arrow spins in via anim-spin */
+    .send-btn.anim-spin-swap svg { animation: btn-spin-out 0.15s ease-in forwards; }
+    .send-btn.anim-spin-swap .send-btn-label { opacity: 0; transition: opacity 0.1s; }
+    @keyframes btn-spin-out {
+      0%   { transform: rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: rotate(90deg) scale(0); opacity: 0; }
+    }
+    .send-btn.anim-spin svg { animation: btn-spin-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .send-btn.anim-launch svg { animation: btn-launch 0.3s cubic-bezier(0.6, 0, 0.4, 1) forwards; }
+    .send-btn.anim-land svg { animation: btn-land 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes btn-spin-in {
+      0%   { transform: rotate(-180deg) scale(0); opacity: 0; }
+      100% { transform: rotate(0deg) scale(1); opacity: 1; }
+    }
+    /* Arrow flies UP and OUT of the button before the stop icon lands in.
+       Stays opaque most of the way so it reads as a real launch instead of a
+       fade-in-place. .anim-launch temporarily lifts the button's overflow so
+       the icon escapes the 32px box. */
+    @keyframes btn-launch {
+      0%   { transform: translateY(0)    scale(1);    opacity: 1; }
+      70%  { transform: translateY(-30px) scale(0.95); opacity: 1; }
+      100% { transform: translateY(-58px) scale(0.55); opacity: 0; }
+    }
+    .send-btn.anim-launch { overflow: visible !important; }
+    .send-btn.anim-launch svg { transform-origin: 50% 50%; }
+    @keyframes btn-land {
+      0%   { transform: translateY(10px) scale(0.3); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    /* Stop button — Processing: Siren pulse, Receiving: Quarter turn spin */
+    .send-btn[data-mode="streaming"][data-phase="processing"] svg {
+      animation: siren-icon 1.5s ease-in-out infinite;
+    }
+    .send-btn[data-mode="streaming"][data-phase="receiving"] svg {
+      animation: quarter-turn 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes siren-icon {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(0.8); }
+    }
+    @keyframes quarter-turn {
+      0%, 15%  { transform: rotate(0deg); }
+      25%, 40% { transform: rotate(90deg); }
+      50%, 65% { transform: rotate(180deg); }
+      75%, 90% { transform: rotate(270deg); }
+      100%     { transform: rotate(360deg); }
+    }
+    .send-btn:hover {
+      background: var(--send-btn-hover, color-mix(in srgb, var(--red) 80%, white));
+      color: #fff;
+    }
+    .send-btn.mic-mode,
+    .send-btn.newchat-mode {
+      /* Idle / new-chat / mic states blend the picked Send Btn color into
+         the panel so the user's color choice is visible across every state,
+         not only briefly while typing. */
+      background: color-mix(in srgb, var(--send-btn-bg, var(--red)) 30%, var(--panel, #2a2a2a));
+      color: var(--fg);
+      border: 1px solid var(--border);
+      transition: width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s, border-color 0.25s, color 0.25s, border-radius 0.3s;
+    }
+    .send-btn.mic-mode:hover,
+    .send-btn.newchat-mode:hover {
+      background: color-mix(in srgb, var(--send-btn-hover, var(--send-btn-bg, var(--red))) 85%, var(--panel, #2a2a2a));
+      color: #fff;
+    }
+    /* Hover: just spin the + 90° (no size change). The "New chat" affordance
+       is the tooltip (title="New chat") plus the icon rotation.
+       Gated on data-mode="newchat" so the arrow variant (empty-session state
+       which keeps the newchat-mode class but shows the send arrow) does NOT
+       rotate on hover. */
+    .send-btn[data-mode="newchat"] svg {
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .send-btn[data-mode="newchat"]:hover svg {
+      transform: rotate(90deg);
+    }
+    /* "New Session" expanding label */
+    .send-btn-label {
+      width: 0;
+      max-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      opacity: 0;
+      padding: 0;
+      margin: 0;
+      transition: max-width 0.35s cubic-bezier(0.34, 1.2, 0.64, 1), width 0.35s, opacity 0.25s, margin-left 0.25s;
+    }
+    .send-btn.newchat-expanded .send-btn-label {
+      width: auto;
+      max-width: 50px;
+      opacity: 1;
+      margin-left: 4px;
+    }
+    .send-btn.newchat-expanded {
+      width: 68px;
+      padding: 0 10px 0 8px;
+    }
+    .send-btn.recording {
+      background: var(--red) !important;
+      color: #fff !important;
+      border: none !important;
+      animation: pulse-recording 1.5s infinite;
+    }
+    @keyframes pulse-recording {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    /* Mode toggle — Agent / Chat */
+    .mode-toggle {
+      display: flex;
+      flex-shrink: 0;
+      height: 28px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .mode-toggle::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 50%;
+      height: 100%;
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      border-radius: 9px;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 0;
+    }
+    .mode-toggle.mode-chat::before {
+      transform: translateX(100%);
+    }
+    #mode-agent-btn {
+      border-radius: 10px 0 0 10px;
+    }
+    #mode-chat-btn {
+      border-radius: 0 10px 10px 0;
+    }
+    .mode-toggle-btn {
+      background: none;
+      border: none;
+      color: color-mix(in srgb, var(--fg) 40%, transparent);
+      cursor: pointer;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 500;
+      font-family: inherit;
+      transition: color 0.2s;
+      white-space: nowrap;
+      height: 100%;
+      position: relative;
+      z-index: 1;
+    }
+    .mode-toggle-btn:not(.active):hover {
+      color: color-mix(in srgb, var(--fg) 60%, transparent);
+    }
+    .mode-toggle-btn:hover {
+      background: none !important;
+      border-color: transparent !important;
+    }
+    .mode-toggle-btn.active,
+    .mode-toggle-btn.active:hover,
+    .mode-toggle-btn.active:focus {
+      color: var(--fg) !important;
+      background: none !important;
+      border-color: transparent !important;
+      cursor: default;
+    }
+    .mode-toggle-btn + .mode-toggle-btn {
+      border-left: none;
+    }

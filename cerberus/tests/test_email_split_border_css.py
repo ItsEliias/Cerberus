@@ -1,7 +1,7 @@
-from pathlib import Path
+from tests.helpers.css_source import read_app_css
 
 
-CSS = (Path(__file__).parents[1] / "static" / "style.css").read_text(encoding="utf-8")
+CSS = read_app_css()
 
 
 def _rule(selector: str) -> str:
