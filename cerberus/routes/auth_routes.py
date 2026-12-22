@@ -80,6 +80,22 @@ class SetOpenRegistrationRequest(BaseModel):
 SESSION_COOKIE = "cerberus_session"
 
 
+def _secure_cookie(request: Request) -> bool:
+    """Whether to mark the session cookie ``Secure``.
+
+    An explicit SECURE_COOKIES=true or false wins. Unset or empty follows the
+    request: HTTPS directly, or X-Forwarded-Proto from a TLS proxy such as
+    `tailscale serve` or cloudflared. core/middleware.py uses the same test to
+    send HSTS, so a browser that gets a Secure cookie is also kept on HTTPS.
+    """
+    configured = os.getenv("SECURE_COOKIES", "").strip().lower()
+    if configured in ("true", "false"):
+        return configured == "true"
+    # Chained proxies send a list; the client-facing hop comes first.
+    forwarded = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return request.url.scheme == "https" or forwarded == "https"
+
+
 def _check_new_password(password: str) -> None:
     if len(password) < 8:
         raise HTTPException(400, "Password must be at least 8 characters")
@@ -154,7 +170,7 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
             value=token,
             httponly=True,
             samesite="lax",
-            secure=os.getenv("SECURE_COOKIES", "false").lower() == "true",
+            secure=_secure_cookie(request),
             path="/",
         )
         if body.remember:
