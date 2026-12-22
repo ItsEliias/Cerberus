@@ -2225,6 +2225,8 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/backup/restore", # destructive restore
     "/api/sandbox",        # sandbox credentials: an agent must not rebind a secret
     "/api/claude-agent",   # the owner's Claude login: only a person turns this on
+    "/api/approvals",      # only the user decides on held actions
+    "/api/gateway/approve",
 )
 
 # (method, prefix) pairs to refuse specifically. Used for endpoints
