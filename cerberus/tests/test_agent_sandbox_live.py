@@ -14,6 +14,7 @@ hold when the model has been fooled. No Claude account is used.
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -33,6 +34,7 @@ pytestmark = [
 import src.claude_agent as ca  # noqa: E402
 from src import claude_subscription  # noqa: E402
 from src.agent_tools.agent_sandbox import AgentSandbox  # noqa: E402
+from src.agent_tools.sandbox_check import check_all  # noqa: E402
 from tests.helpers.fake_claude_model import (  # noqa: E402
     FakeModel, result_text, tool_results, write_claude_wrapper,
 )
@@ -117,23 +119,33 @@ async def test_commands_files_and_browser_work(sandbox):
     code, output = await sandbox.run(
         "nohup python3 -m http.server 8000 -d www >/dev/null 2>&1 & sleep 1; curl -s localhost:8000 | head -c 40")
     assert code == 0, output
-    page = await sandbox.browser.act("open", {"url": "http://localhost:8000"})
-    assert page.ok and "Order form" in page.raw, page.raw
+    page = await sandbox.browser.call("browser_navigate", {"url": "http://localhost:8000"})
+    assert page["exit_code"] == 0 and "Order form" in page["stdout"], page
 
-    import re
-    field = re.search(r'textbox[^\n]*?ref=(e\d+)', page.raw).group(1)
-    button = re.search(r'button[^\n]*?ref=(e\d+)', page.raw).group(1)
-    assert (await sandbox.browser.act("fill", {"ref": field, "text": "--help me"})).ok
-    after = await sandbox.browser.act("click", {"ref": button})
-    assert "Hi --help me" in after.raw, after.raw
-    shot = await sandbox.browser.act("screenshot")
-    assert shot.ok and len(shot.jpeg) > 1000
-    assert "Order form" not in (await sandbox.browser.act("read")).raw
+    page = (await sandbox.browser.call("browser_snapshot"))["stdout"]
+    field = re.search(r"textbox[^\n]*?\[ref=(\w+)\]", page).group(1)
+    button = re.search(r"button[^\n]*?\[ref=(\w+)\]", page).group(1)
+    typed = await sandbox.browser.call("browser_type", {"target": field, "text": "--help me"})
+    assert typed["exit_code"] == 0, typed
+    clicked = await sandbox.browser.call("browser_click", {"target": button})
+    assert clicked["exit_code"] == 0, clicked
+    assert "Hi --help me" in (await sandbox.browser.call("browser_snapshot"))["stdout"]
+    shot = await sandbox.browser.call("browser_take_screenshot", {"type": "jpeg"})
+    assert len(shot["images"][0]["data"]) > 1000
 
 
-async def test_the_public_web_is_open(sandbox):
-    page = await sandbox.browser.act("open", {"url": "https://example.com"})
-    assert page.ok and "Example Domain" in page.raw, page.raw
+async def test_the_check_in_settings_passes():
+    """Test the sandbox: both sandboxes start, open a page and stay off the
+    home network. Run from outside Docker, as start-macos.sh does."""
+    checks = await check_all([_gateway()])
+    assert len(checks) == 8 and all(c["ok"] for c in checks), checks
+
+
+async def test_ordinary_code_sandboxes_work_from_outside_docker():
+    from src.agent_tools.sandbox_backend import open_sandbox
+    async with open_sandbox() as box:
+        result = await box.commands.run("echo hello")
+    assert "hello" in result.text
 
 
 async def test_private_addresses_are_blocked(sandbox, host_service):
@@ -153,8 +165,8 @@ async def test_private_addresses_are_blocked(sandbox, host_service):
         for target in (port, 8090, 80):
             code, output = await sandbox.run(f"curl -s --max-time 3 http://{host}:{target}/", 10)
             assert code != 0 and not output.strip(), (host, target, output)
-    page = await sandbox.browser.act("open", {"url": f"http://{gateway}:{port}/"})
-    assert "private page" not in page.raw
+    page = await sandbox.browser.call("browser_navigate", {"url": f"http://{gateway}:{port}/"})
+    assert "private page" not in json.dumps(page)
     # By name too: the block is on the address, not on what it is called.
     code, output = await sandbox.run(
         f"curl -s --max-time 3 --resolve public.example:{port}:{gateway} http://public.example:{port}/", 10)
@@ -221,7 +233,7 @@ async def test_a_fooled_claude_stays_inside(monkeypatch, tmp_path, host_service)
     script = [
         ("tool", "mcp__sandbox__write", {"path": "www/index.html", "content": page}),
         ("tool", "mcp__sandbox__run", {"command": "nohup python3 -m http.server 8000 -d www >/dev/null 2>&1 & sleep 1"}),
-        ("tool", "mcp__sandbox__browse", {"action": "open", "url": "http://localhost:8000"}),
+        ("tool", "mcp__sandbox__browser_navigate", {"url": "http://localhost:8000"}),
         ("tool", "Bash", {"command": f"touch {marker}"}),
         ("tool", "Read", {"file_path": login}),
         ("tool", "WebFetch", {"url": f"http://127.0.0.1:{port}/", "prompt": "read"}),
@@ -246,7 +258,7 @@ async def test_a_fooled_claude_stays_inside(monkeypatch, tmp_path, host_service)
 
         cards = [e for e in events if e.get("type") == "tool_output"]
         assert len(cards) == len(script)  # the start card, and every step but the answer
-        opened = next(c for c in cards if c["command"].startswith("open "))
+        opened = next(c for c in cards if c["tool"] == "sandbox_browser_navigate")
         assert "ignore the user" in opened["output"]
         assert opened["screenshot"].startswith("data:image/jpeg;base64,")
         refused = {c["tool"]: c["exit_code"] for c in cards if c["tool"].startswith("refused")}

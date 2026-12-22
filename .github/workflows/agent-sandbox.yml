@@ -14,6 +14,7 @@ on:
       - "cerberus/src/agent_tools/agent_sandbox.py"
       - "cerberus/src/agent_tools/sandbox_backend.py"
       - "cerberus/src/agent_tools/sandbox_browser.py"
+      - "cerberus/src/agent_tools/sandbox_check.py"
       - "cerberus/src/claude_agent.py"
       - "cerberus/src/claude_subscription.py"
       - "cerberus/tests/test_agent_sandbox_live.py"
@@ -48,7 +49,9 @@ jobs:
         with:
           node-version: "22"
       - name: Build the sandbox image
-        run: docker build -t cerberus/agent-sandbox:1 docker/agent-sandbox
+        run: |
+          docker pull "$(grep -o '^FROM .*' docker/agent-sandbox/Dockerfile | cut -d' ' -f2)"
+          docker build -t cerberus/agent-sandbox:1 docker/agent-sandbox
       - name: Start the sandbox server from docker-compose.yml
         run: |
           docker compose up -d opensandbox-server

@@ -186,6 +186,7 @@ async def create_sandbox(
     policy,
     env: Optional[dict] = None,
     timeout_s: int = SANDBOX_TIMEOUT_S,
+    config=None,
     **options,
 ):
     """
@@ -204,7 +205,7 @@ async def create_sandbox(
         raise SandboxUnavailableError(
             "opensandbox package is not installed"
         ) from exc
-    config = _build_connection_config()
+    config = config or _build_connection_config()
     try:
         return await Sandbox.create(
             image,

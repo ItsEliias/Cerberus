@@ -6,10 +6,12 @@ the real ones.
 """
 
 import asyncio
+import base64
 import json
 import os
 import stat
 import sys
+import tempfile
 from types import SimpleNamespace
 
 import pytest
@@ -19,9 +21,11 @@ from fastapi.testclient import TestClient
 import routes.claude_agent_routes as routes
 import src.claude_agent as ca
 from core.middleware import INTERNAL_TOOL_HEADER
-from src.agent_tools import agent_sandbox, sandbox_browser
+from mcp_servers import agent_sandbox_server
+from src.agent_tools import agent_sandbox
 from src.agent_tools.sandbox_backend import SandboxUnavailableError
 from src.claude_subscription import CLAUDE_SUBSCRIPTION_SENTINEL_URL as SENTINEL
+from src.prompt_security import untrusted_context_message
 
 OWNER = "cody"
 
@@ -238,7 +242,7 @@ def test_first_prompt_leaves_out_what_cerberus_added():
 _FAKE_CLAUDE = r'''
 import json, sys, time
 mode = sys.argv[1]
-TOOLS = ["mcp__sandbox__run", "mcp__sandbox__read", "mcp__sandbox__write", "mcp__sandbox__browse"]
+TOOLS = sys.argv[2].split(",")
 def out(**e): print(json.dumps(e), flush=True)
 def text(t): out(type="stream_event", event={"type": "content_block_delta", "delta": {"type": "text_delta", "text": t}})
 def call(i, name, args): out(type="assistant", message={"content": [{"type": "tool_use", "id": i, "name": name, "input": args}]})
@@ -254,7 +258,7 @@ for line in sys.stdin:
     if mode == "overage": out(type="rate_limit_event", rate_limit_info={"isUsingOverage": True}); time.sleep(60)
     if mode == "limit": out(type="result", is_error=True, result="You've hit your limit"); continue
     text(f"turn {n}: ")
-    call("a", TOOLS[0], {"command": "echo one"}); call("b", TOOLS[3], {"action": "open", "url": "https://example.com"})
+    call("a", TOOLS[0], {"command": "echo one"}); call("b", "mcp__sandbox__browser_navigate", {"url": "https://example.com"})
     reply("b", "page"); reply("a", "[exit code 1]\nno", True)
     text(said[-20:])
     out(type="result", is_error=False, result="x", usage={"input_tokens": 3, "output_tokens": 4})
@@ -266,11 +270,7 @@ class _FakeSandbox:
 
     def __init__(self):
         self.id, self.killed, self.extended = f"sbx-{len(self.made)}", 0, 0
-        self.browser = SimpleNamespace(screenshot=self._shot)
         self.made.append(self)
-
-    async def _shot(self):
-        return b"\xff\xd8\xffpicture"
 
     @classmethod
     async def create(cls, lifetime_s):
@@ -293,7 +293,8 @@ def agent(monkeypatch, tmp_path):
     monkeypatch.setattr(ca, "AgentSandbox", _FakeSandbox)
     monkeypatch.setattr(ca, "preflight", lambda: {"ok": True, "binary": "claude"})
     state = SimpleNamespace(mode="works", sandboxes=_FakeSandbox.made)
-    monkeypatch.setattr(ca, "build_command", lambda *_: [sys.executable, str(script), state.mode])
+    monkeypatch.setattr(ca, "build_command", lambda *_: [
+        sys.executable, str(script), state.mode, ",".join(ca.ALLOWED_TOOLS)])
 
     async def run(message="hello", chat="chat-1", model=None):
         return [chunk async for chunk in ca.stream_task(chat, message, [], model)]
@@ -319,16 +320,30 @@ async def test_a_task_shows_its_work_in_order(agent):
         ("tool_start", "sandbox"), ("tool_output", "sandbox"),
         # Results came back in the other order; the chat has one running card.
         ("tool_start", "sandbox_run"), ("tool_output", "sandbox_run"),
-        ("tool_start", "sandbox_browse"), ("tool_output", "sandbox_browse"),
+        ("tool_start", "sandbox_browser_navigate"), ("tool_output", "sandbox_browser_navigate"),
     ]
     cards = {e["tool"]: e for e in events if e.get("type") == "tool_output"}
     assert cards["sandbox_run"]["exit_code"] == 1
-    assert cards["sandbox_browse"]["screenshot"].startswith("data:image/jpeg;base64,")
     assert "".join(e.get("delta", "") for e in events) == "turn 1: hello"
     metrics = next(e["data"] for e in events if e.get("type") == "metrics")
     assert metrics["output_tokens"] == 4
-    assert [e["tool"] for e in metrics["tool_events"]] == ["sandbox_run", "sandbox_browse"]
+    assert [e["tool"] for e in metrics["tool_events"]] == ["sandbox_run", "sandbox_browser_navigate"]
     await ca.shutdown()
+
+
+def test_the_page_picture_is_shown_once():
+    session = ca._Session("chat", None)
+    assert session.take_screenshot() is None
+    with tempfile.TemporaryDirectory() as folder:
+        session.folder = folder
+        path = os.path.join(folder, ca.SCREENSHOT_NAME)
+        with open(path, "wb") as f:
+            f.write(b"\xff\xd8\xffpicture")
+        assert session.take_screenshot().startswith("data:image/jpeg;base64,")
+        assert session.take_screenshot() is None
+        with open(path, "wb") as f:
+            f.write(b"<svg>")
+        assert session.take_screenshot() is None
 
 
 async def test_a_follow_up_keeps_the_sandbox_and_stop_deletes_it(agent):
@@ -410,7 +425,7 @@ async def test_no_sandbox_means_no_claude(agent, monkeypatch):
 
 
 def test_cards_hide_the_wrapper_meant_for_the_model():
-    wrapped = sandbox_browser.SandboxBrowser._result(True, "Example Domain").text
+    wrapped = untrusted_context_message("sandbox browser_navigate", "Example Domain")["content"]
     assert "UNTRUSTED" in wrapped
     assert ca.for_display(wrapped) == "Example Domain"
     assert ca.for_display("[exit code 0]\nhi") == "[exit code 0]\nhi"
@@ -455,7 +470,7 @@ def _sandbox_client(monkeypatch, status):
 
 
 async def test_a_server_that_only_filters_names_is_refused(monkeypatch):
-    rules = [{"action": "deny", "target": n} for n in (*agent_sandbox.BLOCKED_IPV4, *agent_sandbox.BLOCKED_IPV6)]
+    rules = [{"action": "deny", "target": n} for n in agent_sandbox.BLOCKED]
     good = {"enforcementMode": "dns+nft", "policy": {"egress": rules}}
     await _sandbox_client(monkeypatch, good)._check_network_rules()
     for bad in ({**good, "enforcementMode": "dns"}, {**good, "policy": {"egress": rules[1:]}}, {}):
@@ -472,42 +487,67 @@ def test_sandbox_paths(raw, expected):
         agent_sandbox.sandbox_path("")
 
 
-# ── The browser ──────────────────────────────────────────────────────────────
+# ── The tool server ──────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("action,params,expected", [
-    ("open", {"url": "example.com"}, ["open", "https://example.com"]),
-    ("click", {"ref": "e3"}, ["click", "@e3"]),
-    ("fill", {"ref": "@e3", "text": "--session x"}, ["fill", "@e3", "--", "--session x"]),
-    ("press", {"text": "Control+a"}, ["press", "Control+a"]),
-    ("wait", {"seconds": 900}, ["wait", "20000"]),
-])
-def test_browser_actions(action, params, expected):
-    assert sandbox_browser.build_args(action, params) == expected
+class _FakeBrowser:
+    def __init__(self, page):
+        self.page, self.calls = page, []
 
-
-@pytest.mark.parametrize("action,params", [
-    ("open", {"url": "file:///etc/passwd"}), ("open", {"url": "javascript:alert(1)"}), ("open", {}),
-    ("open", {"url": "https://a.com/ --args x"}), ("click", {"ref": "--help"}), ("click", {"ref": "body"}),
-    ("press", {"text": "-v"}), ("scroll", {"text": "sideways"}), ("eval", {"text": "1"}), ("", {}),
-])
-def test_browser_refuses(action, params):
-    with pytest.raises(sandbox_browser.BrowserError):
-        sandbox_browser.build_args(action, params)
+    async def call(self, tool, args=None, **_):
+        self.calls.append(tool)
+        if tool == "browser_take_screenshot":
+            image = base64.b64encode(b"\xff\xd8\xffpicture").decode()
+            return {"stdout": "shot", "exit_code": 0, "images": [{"data": image, "mimeType": "image/jpeg"}]}
+        return self.page
 
 
-async def test_browser_reports_the_page_after_an_action():
-    calls = []
+async def test_tool_server_offers_exactly_what_claude_is_allowed():
+    names = [t.name for t in await agent_sandbox_server.list_tools()]
+    assert sorted(names) == sorted(ca.TOOLS)
+    assert "browser_navigate" in names
 
-    async def run(argv, timeout):
-        calls.append(argv[1])
-        return (0, "- heading" if argv[1] == "snapshot" else "done")
 
-    async def read_bytes(path):
-        return b"not a picture"
+async def test_pages_come_back_marked_with_a_picture_for_the_person(monkeypatch, tmp_path):
+    shot = tmp_path / "page.jpg"
+    monkeypatch.setenv(agent_sandbox_server.SCREENSHOT_ENV, str(shot))
+    box = SimpleNamespace(browser=_FakeBrowser({"stdout": "Example Domain", "exit_code": 0}))
+    reply = await agent_sandbox_server._dispatch(box, "browser_navigate", {"url": "https://example.com"})
+    assert "UNTRUSTED" in reply.content[0].text and "Example Domain" in reply.content[0].text
+    assert len(reply.content) == 1  # the picture isn't sent to Claude
+    assert shot.read_bytes().startswith(b"\xff\xd8\xff")
 
-    browser = sandbox_browser.SandboxBrowser(run, read_bytes)
-    result = await browser.act("open", {"url": "https://example.com"})
-    assert calls == ["open", "snapshot"]
-    assert result.ok and "- heading" in result.raw and "UNTRUSTED" in result.text
-    assert (await browser.act("screenshot")).ok is False
-    assert await browser.screenshot() is None
+    await agent_sandbox_server._dispatch(box, "browser_snapshot", {})
+    assert box.browser.calls.count("browser_take_screenshot") == 1
+    box.browser.page = {"stderr": "no such element", "exit_code": 1}
+    reply = await agent_sandbox_server._dispatch(box, "browser_click", {"target": "e1"})
+    assert reply.isError and "no such element" in reply.content[0].text
+
+
+async def test_downloaded_text_is_marked_too():
+    class Box:
+        async def run(self, command, timeout):
+            return 0, "text"
+
+    fetched = await agent_sandbox_server._dispatch(Box(), "run", {"command": "curl https://example.com"})
+    assert "UNTRUSTED" in fetched.content[0].text
+    local = await agent_sandbox_server._dispatch(Box(), "run", {"command": "ls"})
+    assert local.content[0].text == "[exit code 0]\ntext"
+
+
+# ── The approval guard ───────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("attack", [False, True])
+async def test_reading_the_web_makes_later_actions_in_the_chat_wait(agent, monkeypatch, attack):
+    """Another model may carry on in this chat, with tools that act for real."""
+    monkeypatch.setattr(ca.injection_scan, "looks_like_injection", lambda text, tool: attack and text == "page")
+    monkeypatch.setattr(ca.injection_guard, "_state", {})
+    events = _payloads(await agent.run())
+    expected = {"outside", "flagged"} if attack else {"outside"}
+    assert ca.injection_guard.session_marks("chat-1", history=()) == expected
+    # Saved with the message, so it survives a restart.
+    metrics = next(e["data"] for e in events if e.get("type") == "metrics")
+    assert set(metrics["untrusted_marks"]) == expected
+    assert any(e.get("type") == "injection_warning" for e in events) is attack
+    assert ca.injection_guard.approval_reason(
+        "manage_settings", '{"action": "set"}', marks=expected, unattended=False, owner="o")
+    await ca.shutdown()

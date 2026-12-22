@@ -2,7 +2,7 @@
 
 The owner's own, unmodified Claude Code runs next to Cerberus, signed in the way
 they signed it in. All of its built-in tools are off. The only tools it gets are
-run, read, write and browse from mcp_servers/agent_sandbox_server.py, and each
+run, read, write and a browser from mcp_servers/agent_sandbox_server.py, and each
 call runs in an OpenSandbox container (src/agent_tools/agent_sandbox.py). The
 login therefore stays on the other side of the wall from anything a web page
 could trick Claude into running.
@@ -26,6 +26,7 @@ Rules this module holds to:
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -40,18 +41,18 @@ from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from core.atomic_io import atomic_write_json
 from core.platform_compat import IS_WINDOWS, is_frozen, safe_chmod
-from src import claude_subscription
+from src import claude_subscription, injection_guard, injection_scan
 from src.agent_tools import sandbox_backend
 from src.agent_tools.agent_sandbox import WORKDIR, AgentSandbox
 from src.agent_tools.sandbox_backend import SandboxUnavailableError
-from src.agent_tools.sandbox_browser import CHANGES_PAGE
+from src.agent_tools.sandbox_browser import tool_definitions
 from src.constants import CLAUDE_AGENT_FILE
 from src.prompt_security import GUARD_CLOSE, GUARD_OPEN, UNTRUSTED_CONTEXT_POLICY
 
 logger = logging.getLogger(__name__)
 
 SERVER_NAME = "sandbox"
-TOOLS = ("run", "read", "write", "browse")
+TOOLS = ("run", "read", "write", *(tool["name"] for tool in tool_definitions()))
 ALLOWED_TOOLS = tuple(f"mcp__{SERVER_NAME}__{name}" for name in TOOLS)
 # First release with every flag below. Older ones refuse to start.
 MIN_CLAUDE_VERSION = (2, 1, 354)
@@ -64,6 +65,8 @@ START_TIMEOUT_S = 60
 HEARTBEAT_S = 10
 MAX_HISTORY_CHARS = 40_000
 MAX_CARD_CHARS = 6_000
+MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024
+SCREENSHOT_NAME = "page.jpg"
 _STREAM_LIMIT = 32 * 1024 * 1024
 
 # Everything Claude Code may inherit. An allowlist, because Cerberus's own
@@ -82,12 +85,14 @@ _ENV_FIXED = {
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+    # Load the sandbox tools up front instead of letting Claude search for them.
+    "ENABLE_TOOL_SEARCH": "false",
 }
 
 SYSTEM_PROMPT = f"""You are Claude, working for one person inside their Cerberus workspace.
 
 You have a private Linux sandbox, and your only tools work inside it: run (bash), read and write \
-(files), and browse (a web browser). Start in {WORKDIR}. The sandbox can reach the public web but \
+(files), and browser_* (a web browser). Start in {WORKDIR}. The sandbox can reach the public web but \
 not the person's computer, home network, files, accounts or messages. It is deleted when the task \
 ends, so put anything they need to keep in your reply.
 
@@ -215,6 +220,7 @@ def write_mcp_config(folder: str, sandbox_id: str) -> str:
         "args": [str(root / "mcp_servers" / "agent_sandbox_server.py")],
         "env": {
             "CERBERUS_AGENT_SANDBOX_ID": sandbox_id,
+            "CERBERUS_AGENT_SCREENSHOT": os.path.join(folder, SCREENSHOT_NAME),
             "SANDBOX_URL": sandbox_backend.SANDBOX_URL,
             "SANDBOX_API_KEY": sandbox_backend.SANDBOX_API_KEY,
             "PYTHONPATH": str(root),
@@ -330,6 +336,19 @@ class _Session:
         except (OSError, RuntimeError) as exc:
             raise ClaudeAgentError("Claude Code stopped before it got the message.") from exc
 
+    def take_screenshot(self) -> Optional[str]:
+        """The picture of the page that the tool server left for the person."""
+        path = os.path.join(self.folder or "", SCREENSHOT_NAME)
+        try:
+            with open(path, "rb") as f:
+                jpeg = f.read(MAX_SCREENSHOT_BYTES + 1)
+            os.unlink(path)
+        except OSError:
+            return None
+        if not jpeg.startswith(b"\xff\xd8\xff") or len(jpeg) > MAX_SCREENSHOT_BYTES:
+            return None
+        return f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode('ascii')}"
+
     def why_it_ended(self) -> str:
         lines = [line.strip() for line in self._stderr_tail.splitlines() if line.strip()]
         return f"Claude Code stopped unexpectedly. {lines[-1][:300]}" if lines else (
@@ -440,8 +459,11 @@ def describe_call(name: str, args: Dict[str, Any]) -> str:
         if name == "write":
             text += "\n" + str(args.get("content") or "")
     else:
-        parts = [args.get(k) for k in ("action", "url", "ref", "text", "seconds")]
-        text = " ".join(str(p) for p in parts if p not in (None, ""))
+        # What was done to what, without the page's own element numbers.
+        text = " ".join(
+            value if isinstance(value, str) else json.dumps(value)
+            for key, value in args.items() if key != "target" and value not in (None, "")
+        )
     return text[:MAX_CARD_CHARS]
 
 
@@ -502,6 +524,7 @@ class _Turn:
         self._queue: List[Dict[str, Any]] = []
         self._results: Dict[str, Dict[str, Any]] = {}
         self._after_tools = False
+        self.marks: set = set()  # for the approval guard, see _note_outside_content
 
     async def handle(self, event: Dict[str, Any]) -> AsyncGenerator[str, None]:
         kind = event.get("type")
@@ -576,31 +599,42 @@ class _Turn:
             name = self._name(block)
             text, shot = _result_parts(result)
             failed = bool(result.get("is_error"))
-            action = (block.get("input") or {}).get("action")
-            if name == "browse" and shot is None and not failed and action in CHANGES_PAGE:
-                shot = await self._screenshot()
+            if name.startswith("browser_") and shot is None:
+                shot = self.session.take_screenshot()
             card = {
                 "tool": self._label(name),
                 "command": describe_call(name, block.get("input") or {}),
                 "output": for_display(text),
                 "exit_code": 1 if failed else 0,
             }
+            flagged = name in TOOLS and await self._note_outside_content(name, block, text)
+            if flagged:
+                card["injection_warning"] = True
+                yield _sse({"type": "injection_warning", "tool": card["tool"]})
             self.tool_events.append({"round": self.round, **card, **({"screenshot": shot} if shot else {})})
             yield _sse({"type": "tool_output", **card, **({"screenshot": shot} if shot else {})})
             self._after_tools = True
             if self._queue:
                 yield self._card_start(self._queue[0])
 
-    async def _screenshot(self) -> Optional[str]:
-        """What the page looks like, for the person only. Claude isn't sent it,
-        so it costs none of their allowance."""
-        import base64
-        try:
-            jpeg = await asyncio.wait_for(self.session.sandbox.browser.screenshot(), timeout=15)
-        except Exception:
-            logger.debug("claude agent: no screenshot", exc_info=True)
-            return None
-        return f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode('ascii')}" if jpeg else None
+    async def _note_outside_content(self, name: str, block: Dict[str, Any], text: str) -> bool:
+        """Tell the approval guard this chat has read something from outside.
+
+        Nothing here can act outside the sandbox. But the same chat can go on
+        with another model that can, and its risky actions must then wait for
+        the person (src/injection_guard.py). True when the text looks like an
+        attack.
+        """
+        command = (block.get("input") or {}).get("command")
+        outside = name.startswith("browser_") or (
+            name == "run" and injection_guard.is_outside_source("bash", command)
+        )
+        if not outside:
+            return False
+        flagged = await asyncio.to_thread(injection_scan.looks_like_injection, for_display(text), name)
+        self.marks |= {"outside", "flagged"} if flagged else {"outside"}
+        injection_guard.mark_session(self.session.chat_id, flagged=flagged)
+        return flagged
 
     def metrics(self, result: Dict[str, Any]) -> Dict[str, Any]:
         usage = result.get("usage") or {}
@@ -623,6 +657,8 @@ class _Turn:
                 event.pop("screenshot")
             data["tool_events"] = self.tool_events
             data["round_texts"] = self.round_texts
+        if self.marks:
+            data["untrusted_marks"] = sorted(self.marks)
         return data
 
 

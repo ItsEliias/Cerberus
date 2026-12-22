@@ -2,7 +2,7 @@
 agent_sandbox.py — the sandbox behind the Claude subscription's agent mode.
 
 One long-lived OpenSandbox container per chat, holding a shell, a working
-folder and a browser. Cerberus decides everything about it here: the image, the
+folder and the browser from sandbox_browser.py. Cerberus decides everything about it here: the image, the
 network rules, how long it lives and what is mounted (nothing). Neither the
 model nor the tool server can change any of that.
 
@@ -32,7 +32,7 @@ from typing import List, Optional, Sequence
 
 from src.agent_tools import sandbox_backend
 from src.agent_tools.sandbox_backend import SandboxUnavailableError, _join_output
-from src.agent_tools.sandbox_browser import SandboxBrowser
+from src.agent_tools.sandbox_browser import BLOCKED_NETWORKS, SandboxBrowser
 
 logger = logging.getLogger(__name__)
 
@@ -44,16 +44,10 @@ MAX_COMMAND_S = 600
 MAX_OUTPUT_CHARS = 30_000
 MAX_FILE_BYTES = 1024 * 1024
 
-# Everywhere a sandbox must never reach: this machine, the home or office
-# network, VPN ranges, link-local (cloud metadata) and special-use blocks.
-BLOCKED_IPV4 = (
-    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16",
-    "172.16.0.0/12", "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15",
-    "224.0.0.0/4", "240.0.0.0/4",
-)
-# All of IPv6: devices at home usually have public IPv6 addresses, so no list of
-# private ranges would cover them. Sites stay reachable over IPv4.
-BLOCKED_IPV6 = ("::/0",)
+# The browser's list of private ranges, but with all of IPv6: devices at home
+# usually have public IPv6 addresses, so no list of private ranges would cover
+# them. Sites stay reachable over IPv4.
+BLOCKED = (*(net for net in BLOCKED_NETWORKS if ":" not in net), "::/0")
 # Mail ports, so a hijacked sandbox can't send spam from the owner's address.
 BLOCKED_PORTS = (25, 465, 587)
 
@@ -64,7 +58,7 @@ def network_policy():
         from opensandbox.models.sandboxes import NetworkPolicy, NetworkRule
     except ImportError as exc:
         raise SandboxUnavailableError("opensandbox is not installed") from exc
-    rules = [NetworkRule(action="deny", target=net) for net in (*BLOCKED_IPV4, *BLOCKED_IPV6)]
+    rules = [NetworkRule(action="deny", target=net) for net in BLOCKED]
     rules.append(NetworkRule(action="deny", ports=list(BLOCKED_PORTS)))
     return NetworkPolicy(defaultAction="allow", egress=rules)
 
@@ -87,9 +81,10 @@ def _connection_config():
 class AgentSandbox:
     """A running sandbox. Use :meth:`create` or :meth:`attach`."""
 
-    def __init__(self, sandbox):
+    def __init__(self, sandbox, workdir: str = WORKDIR):
         self._sandbox = sandbox
-        self.browser = SandboxBrowser(self.run_argv, self.read_bytes)
+        self._workdir = workdir
+        self.browser = SandboxBrowser(sandbox)
 
     @property
     def id(self) -> str:
@@ -99,25 +94,20 @@ class AgentSandbox:
     async def create(cls, lifetime_s: int) -> "AgentSandbox":
         """Start a fresh sandbox that the server deletes after ``lifetime_s``."""
         try:
-            from opensandbox.sandbox import Sandbox
-        except ImportError as exc:
-            raise SandboxUnavailableError("opensandbox is not installed") from exc
-        config, policy = _connection_config(), network_policy()
-        try:
-            sandbox = await Sandbox.create(
-                IMAGE,
-                connection_config=config,
-                timeout=timedelta(seconds=lifetime_s),
+            sandbox = await sandbox_backend.create_sandbox(
+                image=IMAGE,
+                policy=network_policy(),
+                config=_connection_config(),
+                timeout_s=lifetime_s,
                 ready_timeout=timedelta(seconds=90),
-                network_policy=policy,
                 resource=dict(RESOURCES),
                 metadata={"cerberus": "claude-agent"},
             )
-        except Exception as exc:
+        except SandboxUnavailableError as exc:
             raise SandboxUnavailableError(
-                f"The sandbox could not start: {exc}. Check that Docker is running, that the "
+                f"The sandbox could not start. Check that Docker is running, that the "
                 f"OpenSandbox server answers at {sandbox_backend.SANDBOX_URL}, and that the "
-                f"image {IMAGE} has been built."
+                f"image {IMAGE} has been built. ({exc})"
             ) from exc
         self = cls(sandbox)
         try:
@@ -151,7 +141,7 @@ class AgentSandbox:
             raise SandboxUnavailableError(
                 f"The sandbox's network rules could not be checked: {_reason(exc)}"
             ) from exc
-        if mode != "dns+nft" or not denied.issuperset((*BLOCKED_IPV4, *BLOCKED_IPV6)):
+        if mode != "dns+nft" or not denied.issuperset(BLOCKED):
             raise SandboxUnavailableError(
                 "The sandbox server doesn't block private addresses. It needs OpenSandbox 1.3 "
                 'with [egress] mode = "dns+nft", as in this repo\'s docker-compose.yml.'
@@ -217,7 +207,7 @@ class AgentSandbox:
                 self._sandbox.commands.run(
                     command,
                     opts=RunCommandOpts(
-                        working_directory=WORKDIR, timeout=timedelta(seconds=timeout_s),
+                        working_directory=self._workdir, timeout=timedelta(seconds=timeout_s),
                     ),
                     handlers=ExecutionHandlers(on_stdout=collect, on_stderr=collect),
                 ),
