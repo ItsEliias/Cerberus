@@ -27,6 +27,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Webhook manager panel in the CC WORKSPACE tab
 - Scheduled-task manager panel in the CC WORKSPACE tab
 - COMMAND tab — replaced placeholder mocks with live task + model data
+- Inbox for scheduled tasks — results wait in Tasks → Inbox until you read them, with an unread count in the sidebar
+- Scheduled tasks try again after 5, 15 and 30 minutes when the model can't be reached, unless a tool had already run
 - Keyboard shortcuts overlay (`?`) + quick-search overlay
 - Expanded keyboard shortcuts: `r`, `t`, `p`, `g`, `Shift+R`, `Cmd+Enter`, `Cmd+/`
 - Browser notifications for agent and room completion events
@@ -89,6 +91,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 ### Fixed
 
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
+- A scheduled task that got an error from the model is no longer saved as a successful run
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
 
 ### Changed

@@ -586,6 +586,7 @@ class ScheduledTask(TimestampMixin, Base):
     max_steps      = Column(Integer, nullable=True)       # max agent loop iterations (null=unlimited)
     email_results  = Column(Boolean, default=True)        # email results to character.email_to
     notifications_enabled = Column(Boolean, default=True) # per-task on/off for completion notifications
+    retry_count    = Column(Integer, default=0)           # automatic retries used since the last real attempt
 
     session = relationship("Session", backref=backref("scheduled_tasks", cascade="save-update, merge"))
     then_task = relationship("ScheduledTask", remote_side=[id], foreign_keys=[then_task_id])
@@ -642,6 +643,8 @@ class TaskRun(Base):
     tokens_used = Column(Integer, nullable=True)
     steps       = Column(Text, nullable=True)             # JSON log of agent tool calls
     model       = Column(String, nullable=True)           # model that actually ran (resolved at execution)
+    inbox_at    = Column(DateTime, nullable=True)         # set when the finished run was put in the inbox
+    read_at     = Column(DateTime, nullable=True)         # when the user read it there
 
     task = relationship("ScheduledTask", backref=backref("runs", cascade="all, delete-orphan",
                         order_by="TaskRun.started_at.desc()"))
@@ -1296,6 +1299,32 @@ def _migrate_add_document_archived_column():
             conn.close()
         except Exception:
             pass
+
+
+def _migrate_add_task_inbox_columns():
+    """Add the inbox and retry columns. Runs that finished before this stay out
+    of the inbox, so an upgrade doesn't fill it with old results."""
+    import sqlite3
+    db_path = DATABASE_URL.replace("sqlite:///", "")
+    if not os.path.exists(db_path):
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path)
+        for table, column, sql_type in (
+            ("task_runs", "inbox_at", "DATETIME"),
+            ("task_runs", "read_at", "DATETIME"),
+            ("scheduled_tasks", "retry_count", "INTEGER DEFAULT 0"),
+        ):
+            columns = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+            if columns and column not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
+        conn.commit()
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"task inbox migration failed: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def _migrate_add_owner_column():
@@ -2409,6 +2438,7 @@ def init_db():
     _migrate_add_provider_auth_id_column()
     _migrate_add_supports_tools_column()
     _migrate_add_task_run_model_column()
+    _migrate_add_task_inbox_columns()
     _migrate_add_owner_column()
     _migrate_add_document_archived_column()
     _migrate_add_last_message_at_column()
