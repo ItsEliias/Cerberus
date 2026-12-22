@@ -2406,7 +2406,7 @@ def setup_cookbook_routes() -> APIRouter:
                 continue
             for line in (ls.stdout or "").splitlines():
                 sid = line.split(":", 1)[0].strip()
-                if not sid or not _SESSION_ID_RE.match(sid):
+                if not sid or not _SESSION_ID_RE.fullmatch(sid):
                     continue
                 if sid in known_sids:
                     continue
@@ -2746,7 +2746,7 @@ def setup_cookbook_routes() -> APIRouter:
             # Defense-in-depth: cookbook state is admin-writable but the values
             # land in shell-interpolated commands below. Reject anything that
             # isn't a benign session-id / hostname / port.
-            if not _SESSION_ID_RE.match(session_id):
+            if not _SESSION_ID_RE.fullmatch(str(session_id)):
                 logger.warning(f"Skipping task with unsafe session_id: {session_id!r}")
                 continue
             if remote:

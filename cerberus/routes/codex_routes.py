@@ -7,6 +7,7 @@ user data.
 
 import asyncio
 import json
+import shlex
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +16,9 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from core.middleware import require_admin
+from core.platform_compat import _ssh_exec_argv
+from routes._validators import validate_remote_host, validate_ssh_port
 from src.auth_helpers import require_authenticated_request, require_user
 from src.tool_implementations import do_manage_notes
 from src.constants import COOKBOOK_STATE_FILE
@@ -73,6 +77,32 @@ def _scope_owner(request: Request, allowed: set[str]) -> str:
             raise HTTPException(403, "API token has no owner")
         return owner
     return require_user(request)
+
+
+def _require_cookbook_scope(request: Request, allowed: set[str]) -> str:
+    """Authorize a Codex cookbook route.
+
+    These routes expose host topology and task logs and run tmux/ssh, so like
+    the /api/cookbook routes they are for admins. API tokens additionally need
+    the scope, and must belong to an account that is still an admin.
+    """
+    owner = _scope_owner(request, allowed)
+    if not getattr(request.state, "api_token", False):
+        require_admin(request)
+        return owner
+    auth_mgr = getattr(request.app.state, "auth_manager", None)
+    if auth_mgr is not None and auth_mgr.is_configured and not auth_mgr.is_admin(owner):
+        raise HTTPException(403, "Admin only")
+    return owner
+
+
+def _ssh_target_for_task(task: dict) -> tuple[str, str | None]:
+    """Return a task's validated (host, port); host is "" for a local task."""
+    def _text(value: Any) -> str | None:
+        return (str(value).strip() or None) if value is not None else None
+
+    host = validate_remote_host(_text(task.get("remoteHost"))) or ""
+    return host, validate_ssh_port(_text(task.get("sshPort")))
 
 
 def _find_endpoint(router: APIRouter | None, method: str, path: str):
@@ -401,12 +431,14 @@ def setup_codex_routes(
     # allowlist (vllm/python3/sglang/llama-server/etc., no shell metachars)
     # keeps the agent inside the same sandbox the UI uses.
 
-    async def _run_shell(cmd: str, timeout: float = 15.0) -> dict:
-        """Run a shell command, return {exit_code, stdout, stderr}."""
+    async def _run_on(host: str, ssh_port: str | None, argv: list[str], timeout: float = 15.0) -> dict:
+        """Run argv locally, or over ssh on host. Return {exit_code, stdout, stderr}."""
         import asyncio as _asyncio
         try:
-            proc = await _asyncio.create_subprocess_shell(
-                cmd,
+            if host:
+                argv = _ssh_exec_argv(host, ssh_port, remote_cmd=shlex.join(argv))
+            proc = await _asyncio.create_subprocess_exec(
+                *argv,
                 stdout=_asyncio.subprocess.PIPE,
                 stderr=_asyncio.subprocess.PIPE,
             )
@@ -414,6 +446,7 @@ def setup_codex_routes(
                 stdout_b, stderr_b = await _asyncio.wait_for(proc.communicate(), timeout=timeout)
             except _asyncio.TimeoutError:
                 proc.kill()
+                await proc.communicate()
                 return {"exit_code": -1, "stdout": "", "stderr": "timed out"}
             return {
                 "exit_code": proc.returncode,
@@ -445,14 +478,14 @@ def setup_codex_routes(
 
     @router.get("/cookbook/tasks")
     async def codex_cookbook_tasks(request: Request):
-        _scope_owner(request, COOKBOOK_READ_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_READ_SCOPES)
         state = _read_cookbook_state()
         tasks = state.get("tasks") or []
         return {"tasks": [_redact_task(t) for t in tasks]}
 
     @router.get("/cookbook/servers")
     async def codex_cookbook_servers(request: Request):
-        _scope_owner(request, COOKBOOK_READ_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_READ_SCOPES)
         state = _read_cookbook_state()
         servers = state.get("env", {}).get("servers") or []
         # Strip ssh creds / passwords; keep only what's needed to pick a host.
@@ -471,7 +504,7 @@ def setup_codex_routes(
 
     @router.get("/cookbook/output/{session_id}")
     async def codex_cookbook_output(request: Request, session_id: str, tail: int = 400):
-        _scope_owner(request, COOKBOOK_READ_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_READ_SCOPES)
         # Defensive: session_id must be the tmux-style id we issue
         # (`serve-XXXX` / `cookbook-XXXX` / `queue-XXXX`); anything else
         # would let the agent run arbitrary `tmux capture-pane` targets.
@@ -486,8 +519,7 @@ def setup_codex_routes(
         task = next((t for t in tasks if t.get("sessionId") == session_id), None)
         if task is None:
             raise HTTPException(404, "task not found")
-        host = (task.get("remoteHost") or "").strip()
-        ssh_port = (task.get("sshPort") or "").strip()
+        host, ssh_port = _ssh_target_for_task(task)
         # Prefer the persisted log file over the tmux pane. The pane gets
         # overwritten by the post-crash neofetch banner + bash prompt the
         # moment vllm exits; the log file is the raw stdout/stderr and
@@ -498,13 +530,7 @@ def setup_codex_routes(
             f"if [ -s {log_path} ]; then tail -n {tail} {log_path}; "
             f"else tmux capture-pane -t {session_id} -p -S -{tail}; fi"
         )
-        if host:
-            port_flag = f"-p {ssh_port} " if ssh_port and ssh_port != "22" else ""
-            import shlex
-            cmd = f"ssh {port_flag}{host} {shlex.quote(inner)}"
-        else:
-            cmd = inner
-        result = await _run_shell(cmd, timeout=15)
+        result = await _run_on(host, ssh_port, ["sh", "-c", inner], timeout=15)
         return {
             "session_id": session_id,
             "host": host or "local",
@@ -515,7 +541,7 @@ def setup_codex_routes(
 
     @router.post("/cookbook/serve")
     async def codex_cookbook_serve(request: Request, body: dict[str, Any] = Body(default_factory=dict)):
-        _scope_owner(request, COOKBOOK_LAUNCH_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_LAUNCH_SCOPES)
         # Wraps /api/model/serve with the SAME validation the UI uses.
         # _validate_serve_cmd (called inside model_serve) rejects shell
         # metachars and requires the leading binary to be in the
@@ -554,21 +580,15 @@ def setup_codex_routes(
 
     @router.post("/cookbook/stop/{session_id}")
     async def codex_cookbook_stop(request: Request, session_id: str):
-        _scope_owner(request, COOKBOOK_LAUNCH_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_LAUNCH_SCOPES)
         import re as _re
         if not _re.fullmatch(r"[a-zA-Z0-9_-]+", session_id):
             raise HTTPException(400, "Invalid session id")
         state = _read_cookbook_state()
         tasks = state.get("tasks") or []
         task = next((t for t in tasks if t.get("sessionId") == session_id), None)
-        host = ((task or {}).get("remoteHost") or "").strip()
-        ssh_port = ((task or {}).get("sshPort") or "").strip()
-        if host:
-            port_flag = f"-p {ssh_port} " if ssh_port and ssh_port != "22" else ""
-            cmd = f"ssh {port_flag}{host} \"tmux kill-session -t {session_id}\""
-        else:
-            cmd = f"tmux kill-session -t {session_id}"
-        result = await _run_shell(cmd, timeout=10)
+        host, ssh_port = _ssh_target_for_task(task or {})
+        result = await _run_on(host, ssh_port, ["tmux", "kill-session", "-t", session_id], timeout=10)
         return {"session_id": session_id, "exit_code": result.get("exit_code"), "host": host or "local"}
 
     @router.get("/cookbook/cached")
@@ -576,7 +596,7 @@ def setup_codex_routes(
         """List cached models on a configured server (or local if host is omitted).
         Mirrors `list_cached_models` from the chat agent so external agents have
         the same inventory view before deciding what to serve/download."""
-        _scope_owner(request, COOKBOOK_READ_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_READ_SCOPES)
         # Hit /api/model/cached internally, with the same modelDirs the chat
         # agent's list_cached_models would resolve from cookbook state.
         state = _read_cookbook_state()
@@ -638,7 +658,7 @@ def setup_codex_routes(
         """List saved serve presets (model + host + port + launch cmd).
         Counterpart to `list_serve_presets`. Use BEFORE composing a `serve`
         body — the user's saved preset usually has the working cmd already."""
-        _scope_owner(request, COOKBOOK_READ_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_READ_SCOPES)
         state = _read_cookbook_state()
         presets = state.get("presets") or []
         out = []
@@ -658,7 +678,7 @@ def setup_codex_routes(
     async def codex_cookbook_serve_preset(request: Request, name: str):
         """Launch a saved preset by name. Reuses the working cmd + host the
         user already saved, avoiding the cmd-allowlist trial-and-error loop."""
-        _scope_owner(request, COOKBOOK_LAUNCH_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_LAUNCH_SCOPES)
         import re as _re
         if not _re.fullmatch(r"[A-Za-z0-9 _.:@\-]+", name):
             raise HTTPException(400, "Invalid preset name")
@@ -710,11 +730,11 @@ def setup_codex_routes(
         cookbook tracking. Needed when serve_model rejects a cmd and the
         agent falls back to direct ssh — without adoption the session is
         invisible to the UI. Body: {tmux_session, model, host?, port?}."""
-        _scope_owner(request, COOKBOOK_LAUNCH_SCOPES)
+        _require_cookbook_scope(request, COOKBOOK_LAUNCH_SCOPES)
         norm = dict(body or {})
         sess = (norm.get("tmux_session") or norm.get("session_id") or "").strip()
         model = (norm.get("model") or norm.get("repo_id") or "").strip()
-        host = (norm.get("host") or norm.get("remote_host") or "").strip()
+        host = validate_remote_host(str(norm.get("host") or norm.get("remote_host") or "").strip()) or ""
         port = norm.get("port") or 8000
         import re as _re
         if not sess or not _re.fullmatch(r"[a-zA-Z0-9_-]+", sess):
@@ -722,12 +742,7 @@ def setup_codex_routes(
         if not model:
             raise HTTPException(400, "model required")
         # Verify the tmux session exists on the target host before adopting.
-        import shlex
-        if host:
-            check = f"ssh {shlex.quote(host)} 'tmux has-session -t {shlex.quote(sess)}'"
-        else:
-            check = f"tmux has-session -t {shlex.quote(sess)}"
-        chk = await _run_shell(check, timeout=8)
+        chk = await _run_on(host, None, ["tmux", "has-session", "-t", sess], timeout=8)
         if chk.get("exit_code") not in (0, None):
             raise HTTPException(404, f"tmux session {sess!r} not found on {host or 'local'}")
         # Write into cookbook_state.json.

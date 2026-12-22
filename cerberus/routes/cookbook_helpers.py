@@ -61,7 +61,7 @@ def _git_bash_path(path: str) -> str:
 
 
 def _validate_repo_id(v: str | None) -> str:
-    if not v or not _REPO_ID_RE.match(v):
+    if not v or not _REPO_ID_RE.fullmatch(v):
         raise HTTPException(400, "Invalid repo_id — must be <org>/<name> using [A-Za-z0-9._-]")
     return v
 
@@ -69,7 +69,7 @@ def _validate_repo_id(v: str | None) -> str:
 def _validate_serve_model_id(v: str | None) -> str:
     if not v:
         raise HTTPException(400, "repo_id is required")
-    if _REPO_ID_RE.match(v) or _LOCAL_MODEL_ID_RE.match(v) or _OLLAMA_MODEL_ID_RE.match(v):
+    if _REPO_ID_RE.fullmatch(v) or _LOCAL_MODEL_ID_RE.fullmatch(v) or _OLLAMA_MODEL_ID_RE.fullmatch(v):
         return v
     raise HTTPException(400, "Invalid repo_id — must be <org>/<name>, an Ollama name:tag, or a cached local model id")
 
@@ -77,7 +77,7 @@ def _validate_serve_model_id(v: str | None) -> str:
 def _validate_include(v: str | None) -> str | None:
     if v is None or v == "":
         return None
-    if not _INCLUDE_RE.match(v):
+    if not _INCLUDE_RE.fullmatch(v):
         raise HTTPException(400, "Invalid include pattern")
     return v
 
@@ -85,7 +85,7 @@ def _validate_include(v: str | None) -> str | None:
 def _validate_token(v: str | None) -> str | None:
     if v is None or v == "":
         return None
-    if not _TOKEN_RE.match(v):
+    if not _TOKEN_RE.fullmatch(v):
         raise HTTPException(400, "Invalid token characters")
     return v
 
@@ -96,7 +96,7 @@ def _validate_local_dir(v: str | None) -> str | None:
     if len(v) >= 2 and v[0] == v[-1] and v[0] in {"'", '"'}:
         v = v[1:-1]
     v = v.rstrip("/") or "/"
-    if not (_LOCAL_DIR_RE.match(v) or _WINDOWS_LOCAL_DIR_RE.match(v)):
+    if not (_LOCAL_DIR_RE.fullmatch(v) or _WINDOWS_LOCAL_DIR_RE.fullmatch(v)):
         raise HTTPException(400, "Invalid local_dir — must be an absolute or ~ path with no shell metacharacters")
     # Reject path segments that start with '-' (option injection). '-' is in the
     # allowlist, so a dir like ``/models/-rf`` or ``D:\models\-rf`` could be read
