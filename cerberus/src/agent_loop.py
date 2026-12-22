@@ -15,6 +15,7 @@ import logging
 from typing import AsyncGenerator, List, Dict, Optional, Set
 from urllib.parse import urlparse
 
+from src import prompt_cache
 from src.llm_core import stream_llm, stream_llm_with_fallback, _is_ollama_native_url
 from src.model_context import estimate_tokens
 from src.settings import get_setting
@@ -1893,6 +1894,13 @@ async def stream_agent_loop(
         if "ui" in (_intent.get("domains") or set()):
             _relevant_tools.add("ui_control")
 
+    # Keep what this chat was offered before. A new set of tools for every
+    # message would make the provider read the whole conversation again. This
+    # comes before the open document's tools below, which must not outlive it.
+    if _relevant_tools is not None and not relevant_tools and not guide_only and not plan_mode:
+        _relevant_tools, _needs_admin = prompt_cache.keep_tools(
+            session_id, _relevant_tools, _needs_admin, context_length)
+
     # If a document is open the model needs the editing tools available
     # regardless of which selection path (RAG, keyword, caller-provided) ran
     # or what keywords were in the latest user message.
@@ -2074,6 +2082,8 @@ async def stream_agent_loop(
     _verifier_instruction = _extract_last_user_message(messages)
     real_input_tokens = 0   # Accumulated real usage from API
     real_output_tokens = 0
+    cached_tokens = 0       # part of real_input_tokens the provider had stored
+    cost_input_tokens = 0   # real_input_tokens weighted by the price of each part
     last_round_input_tokens = 0  # Last round's input tokens (for context % peak)
     has_real_usage = False
     backend_gen_tps = 0      # backend-reported true gen speed (llama.cpp timings)
@@ -2261,6 +2271,8 @@ async def stream_agent_loop(
                         actual_model = u.get("model") or actual_model
                         round_input = u.get("input_tokens", 0)
                         real_input_tokens += round_input
+                        cached_tokens += u.get("cached_tokens", 0)
+                        cost_input_tokens += u.get("cost_input_tokens", round_input)
                         real_output_tokens += u.get("output_tokens", 0)
                         last_round_input_tokens = round_input
                         has_real_usage = True
@@ -2977,6 +2989,10 @@ async def stream_agent_loop(
         backend_prefill_tps=backend_prefill_tps,
     )
     metrics["requested_model"] = requested_model
+    if cached_tokens:
+        metrics["cached_tokens"] = cached_tokens
+    if has_real_usage and cost_input_tokens != real_input_tokens:
+        metrics["cost_input_tokens"] = cost_input_tokens
     yield f"data: {json.dumps({'type': 'metrics', 'data': metrics})}\n\n"
 
     # Teacher-escalation: inline takeover visible in the chat stream.

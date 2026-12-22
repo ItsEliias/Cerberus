@@ -57,6 +57,8 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - Per-agent invocation telemetry (`invocation_count`)
 - Git change summariser — auto-summarises commits on push
 - Thread summariser — condenses long agent threads on demand
+- Long chats reuse what the model has already read — tools stay the same from one message to the next, and Claude stores the conversation as well as the system prompt
+- Message Stats shows how many input tokens were reused, and the cost counts them at their lower price
 
 #### Mobile
 - `GET /api/mobile` — session summary, thread list, paginated thread messages
