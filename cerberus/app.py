@@ -587,6 +587,9 @@ app.include_router(setup_admin_wipe_routes(session_manager))
 from routes.desktop_settings_routes import setup_desktop_settings_routes
 app.include_router(setup_desktop_settings_routes())
 
+from routes.sandbox_credential_routes import setup_sandbox_credential_routes
+app.include_router(setup_sandbox_credential_routes())
+
 # Memory
 from routes.memory_routes import setup_memory_routes
 memory_router = setup_memory_routes(memory_manager, session_manager, memory_vector=memory_vector)
@@ -691,6 +694,8 @@ from src.event_bus import set_task_scheduler
 set_task_scheduler(task_scheduler)
 from routes.task_routes import setup_task_routes
 app.include_router(setup_task_routes(task_scheduler))
+from routes.task_inbox_routes import setup_task_inbox_routes
+app.include_router(setup_task_inbox_routes())
 
 from routes.assistant_routes import setup_assistant_routes
 app.include_router(setup_assistant_routes(task_scheduler))
@@ -809,6 +814,9 @@ app.include_router(setup_agent_thread_routes())
 # V4 Phase 4a — gateway approve/reject endpoints for tool calls raised from
 # inbound gateway (Discord/Telegram/Slack) sessions.
 app.include_router(setup_gateway_approval_routes())
+# Action log, and carrying on a turn that a restart cut off.
+from routes.agent_run_routes import setup_agent_run_routes
+app.include_router(setup_agent_run_routes())
 # Gateway dashboard — GET /api/gateway/status snapshot for the CC HUD.
 from routes.gateway_status_routes import setup_gateway_status_routes
 app.include_router(setup_gateway_status_routes())
@@ -1092,6 +1100,11 @@ async def _startup_event():
             _db.close()
     except Exception as e:
         logger.debug(f"Incognito purge skipped: {e}")
+    # Before anything can start a new turn: label the ones a restart cut off, and
+    # bring back approval requests that are still waiting. Neither runs a tool.
+    from src import agent_approval, agent_journal
+    agent_journal.recover_interrupted()
+    agent_approval.restore_pending()
     # Strong refs to fire-and-forget startup tasks. Without this, Python may
     # GC tasks created with `asyncio.create_task(...)` before they finish.
     _startup_tasks: list[asyncio.Task] = getattr(app.state, "_startup_tasks", [])
@@ -1311,6 +1324,8 @@ async def _startup_event():
     logger.info("Application startup complete")
 
 async def _shutdown_event():
+    from src import agent_journal
+    agent_journal.begin_shutdown()
     logger.info("Application shutting down...")
     if upload_cleanup_task:
         upload_cleanup_task.cancel()

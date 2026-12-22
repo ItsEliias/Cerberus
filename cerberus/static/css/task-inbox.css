@@ -1,0 +1,39 @@
+/* Inbox tab in the Tasks window. Loaded by static/js/taskInbox.js. */
+.task-inbox { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.task-inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.task-inbox-head h2 { margin: 0; }
+.task-inbox-list { flex: 1; overflow: auto; }
+.task-inbox-empty { padding: 12px; color: var(--color-muted); }
+.task-inbox-count { margin-left: 6px; }
+.task-inbox-count[hidden] { display: none; }
+
+.task-inbox-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.task-inbox-item summary {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 10px;
+}
+.task-inbox-item.is-unread { border-left: 3px solid var(--red); }
+.task-inbox-item.is-unread .task-inbox-name { font-weight: 700; }
+.task-inbox-failed { color: var(--accent-text); }
+.task-inbox-time { margin-left: auto; color: var(--color-muted); font-size: 11px; }
+.task-inbox-preview {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+.task-inbox-item[open] .task-inbox-preview { display: none; }
+.task-inbox-body { padding: 0 10px 10px; overflow-wrap: anywhere; }

@@ -4,7 +4,7 @@ import logging
 import sqlite3
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import event, create_engine, Column, String, Text, Boolean, DateTime, Integer, ForeignKey, JSON, Index, func, text
+from sqlalchemy import event, create_engine, Column, String, Text, Boolean, DateTime, Integer, Float, ForeignKey, JSON, Index, func, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.ext.declarative import declarative_base, declared_attr
@@ -365,6 +365,9 @@ class ModelEndpoint(TimestampMixin, Base):
     # can be toggled per-endpoint in the UI. NULL = unknown, falls
     # back to the model-name keyword heuristic in agent_loop.py.
     supports_tools = Column(Boolean, nullable=True, default=None)
+    # JSON {model id: {reasoning_effort, context_length, native_tools}}.
+    # Read and written through src/model_settings.py.
+    model_settings = Column(Text, nullable=True)
     # Per-user ownership. NULL = legacy/shared (visible to every user) — this
     # is the historical default. When non-null, the model picker only shows
     # the endpoint to that user (admins always see everything).
@@ -586,6 +589,7 @@ class ScheduledTask(TimestampMixin, Base):
     max_steps      = Column(Integer, nullable=True)       # max agent loop iterations (null=unlimited)
     email_results  = Column(Boolean, default=True)        # email results to character.email_to
     notifications_enabled = Column(Boolean, default=True) # per-task on/off for completion notifications
+    retry_count    = Column(Integer, default=0)           # automatic retries used since the last real attempt
 
     session = relationship("Session", backref=backref("scheduled_tasks", cascade="save-update, merge"))
     then_task = relationship("ScheduledTask", remote_side=[id], foreign_keys=[then_task_id])
@@ -642,6 +646,8 @@ class TaskRun(Base):
     tokens_used = Column(Integer, nullable=True)
     steps       = Column(Text, nullable=True)             # JSON log of agent tool calls
     model       = Column(String, nullable=True)           # model that actually ran (resolved at execution)
+    inbox_at    = Column(DateTime, nullable=True)         # set when the finished run was put in the inbox
+    read_at     = Column(DateTime, nullable=True)         # when the user read it there
 
     task = relationship("ScheduledTask", backref=backref("runs", cascade="all, delete-orphan",
                         order_by="TaskRun.started_at.desc()"))
@@ -939,6 +945,67 @@ class GatewayMessage(Base):
     __table_args__ = (
         Index("ix_gateway_messages_owner_ts", "owner", "timestamp"),
     )
+
+
+class AgentRun(Base):
+    """One agent turn, written as it happens so a restart leaves a record.
+
+    See src/agent_journal.py. New tables need no migration: create_all makes
+    them on the next start.
+    """
+    __tablename__ = "agent_runs"
+
+    id          = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    owner       = Column(String, nullable=False, default="")
+    source      = Column(String, nullable=False)    # chat | agent_thread | task | follow_up
+    session_id  = Column(String, nullable=True, index=True)
+    agent_id    = Column(String, nullable=True)
+    model       = Column(String, nullable=True)
+    request     = Column(Text, nullable=True)       # start of the message that began the turn
+    partial     = Column(Text, nullable=True)       # reply text as of the last action
+    status      = Column(String, nullable=False)    # running | done | waiting | stopped | error | interrupted
+    marks       = Column(String, nullable=False, default="")   # "outside,flagged": see src/injection_guard.py
+    boot_id     = Column(String, nullable=False)    # which server process owns the turn
+    started_at  = Column(DateTime, default=utcnow_naive)
+    ended_at    = Column(DateTime, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)   # interrupted turn was continued or dismissed
+
+    __table_args__ = (
+        Index("ix_agent_runs_owner_started", "owner", "started_at"),
+    )
+
+
+class AgentAction(Base):
+    """One tool call inside an AgentRun. Written before the tool starts."""
+    __tablename__ = "agent_actions"
+
+    id         = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    run_id     = Column(String, ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    seq        = Column(Integer, nullable=False)
+    tool       = Column(String, nullable=False)
+    effect     = Column(String, nullable=False)     # reads | changes
+    arguments  = Column(Text, nullable=True)        # shortened, secrets hidden
+    output     = Column(Text, nullable=True)        # shortened, secrets hidden
+    exit_code  = Column(Integer, nullable=True)
+    status     = Column(String, nullable=False)     # started | ok | failed | blocked | waiting | rejected | expired | unknown
+    request_id = Column(String, nullable=True, index=True)   # approval request, if one was needed
+    started_at = Column(DateTime, default=utcnow_naive)
+    ended_at   = Column(DateTime, nullable=True)
+
+
+class PendingApproval(Base):
+    """A tool call waiting for a person's yes. Mirrors src/agent_approval.py so
+    a restart doesn't lose it. The row is deleted when it is decided or expires,
+    and the arguments are encrypted because they hold whole emails and files."""
+    __tablename__ = "pending_approvals"
+
+    request_id = Column(String, primary_key=True)
+    owner      = Column(String, nullable=False, default="")
+    agent_id   = Column(String, nullable=False, default="")
+    thread_id  = Column(String, nullable=False, default="")
+    tool_name  = Column(String, nullable=False)
+    payload    = Column(EncryptedText, nullable=False)   # JSON: see agent_approval._PAYLOAD_KEYS
+    created_at = Column(Float, nullable=False)           # epoch seconds, same clock as the TTL
 
 
 def _migrate_add_gateway_messages_table():
@@ -1298,6 +1365,32 @@ def _migrate_add_document_archived_column():
             pass
 
 
+def _migrate_add_task_inbox_columns():
+    """Add the inbox and retry columns. Runs that finished before this stay out
+    of the inbox, so an upgrade doesn't fill it with old results."""
+    import sqlite3
+    db_path = DATABASE_URL.replace("sqlite:///", "")
+    if not os.path.exists(db_path):
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path)
+        for table, column, sql_type in (
+            ("task_runs", "inbox_at", "DATETIME"),
+            ("task_runs", "read_at", "DATETIME"),
+            ("scheduled_tasks", "retry_count", "INTEGER DEFAULT 0"),
+        ):
+            columns = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+            if columns and column not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
+        conn.commit()
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"task inbox migration failed: {e}")
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def _migrate_add_owner_column():
     """Add owner column to sessions table if it doesn't exist."""
     import sqlite3
@@ -1498,6 +1591,30 @@ def _migrate_add_task_run_model_column():
             conn.close()
         except Exception:
             pass
+
+def _migrate_add_model_settings_column():
+    """Add model_settings column to model_endpoints if it doesn't exist."""
+    import sqlite3
+    db_path = DATABASE_URL.replace("sqlite:///", "")
+    if not os.path.exists(db_path):
+        return
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path)
+        cursor = conn.execute("PRAGMA table_info(model_endpoints)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if columns and "model_settings" not in columns:
+            conn.execute("ALTER TABLE model_endpoints ADD COLUMN model_settings TEXT")
+            conn.commit()
+            logging.getLogger(__name__).info("Migrated: added 'model_settings' column to model_endpoints")
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"model_settings migration failed: {e}")
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
 
 def _migrate_add_supports_tools_column():
     """Add supports_tools column to model_endpoints if it doesn't exist."""
@@ -2408,7 +2525,9 @@ def init_db():
     _migrate_add_model_endpoint_owner_column()
     _migrate_add_provider_auth_id_column()
     _migrate_add_supports_tools_column()
+    _migrate_add_model_settings_column()
     _migrate_add_task_run_model_column()
+    _migrate_add_task_inbox_columns()
     _migrate_add_owner_column()
     _migrate_add_document_archived_column()
     _migrate_add_last_message_at_column()

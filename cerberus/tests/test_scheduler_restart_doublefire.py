@@ -13,6 +13,7 @@ polls.
 import sys, types, asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
+import pytest
 from sqlalchemy import create_engine, Column, String, DateTime, Integer, Boolean, Text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
@@ -21,11 +22,28 @@ def _test_utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+_HEAVY = (
+    "src.builtin_actions", "src.ai_interaction", "src.endpoint_resolver",
+    "src.agent_loop", "src.session_manager",
+)
+
+
+@pytest.fixture(autouse=True)
+def _put_the_real_modules_back(monkeypatch):
+    """The helpers below swap in small fakes. Without this, every later test
+    that uses core.database or the scheduler would get them too."""
+    import core.database as cd
+    for name in ("engine", "SessionLocal", "ScheduledTask", "TaskRun"):
+        monkeypatch.setattr(cd, name, getattr(cd, name))
+    loaded = set(sys.modules)
+    yield
+    for name in _HEAVY:
+        if name not in loaded:
+            sys.modules.pop(name, None)
+
+
 def _stub_heavy():
-    for name in [
-        "src.builtin_actions", "src.ai_interaction", "src.endpoint_resolver",
-        "src.agent_loop", "src.session_manager",
-    ]:
+    for name in _HEAVY:
         sys.modules.setdefault(name, types.ModuleType(name))
 
 

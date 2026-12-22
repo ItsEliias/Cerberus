@@ -53,23 +53,6 @@ def _details(content: str) -> Dict[str, Any]:
     }
 
 
-def _failure(result: Dict[str, Any]) -> str:
-    """The error text if the action failed, else "".
-
-    MCP servers often report a failure as ordinary text with exit code 0, so
-    the text is checked too. Saying "done" about an unsent email is worse
-    than an occasional false alarm.
-    """
-    text = str(result.get("output") or result.get("stdout") or "").strip()
-    if result.get("error"):
-        return str(result["error"])
-    if result.get("exit_code") not in (None, 0):
-        return text or f"exit code {result['exit_code']}"
-    if text.lower().startswith(("error", "failed", "failure")) or '"success": false' in text.lower():
-        return text
-    return ""
-
-
 def serialize(entry: Dict[str, Any]) -> Dict[str, Any]:
     content = (entry.get("tool_args") or {}).get("content", "")
     return {
@@ -131,7 +114,10 @@ def setup_approval_routes() -> APIRouter:
     @router.patch("/{request_id}")
     async def approve(request_id: str, request: Request) -> Dict[str, Any]:
         _, owner = _own_pending(request_id, request)
-        entry = agent_approval.approve(request_id)  # atomic: a second click loses
+        try:
+            entry = agent_approval.approve(request_id)  # atomic: a second click loses
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc))
         if not entry:
             raise HTTPException(404, "Approval request not found or already decided")
 
@@ -149,7 +135,7 @@ def setup_approval_routes() -> APIRouter:
             desc, result = entry["tool_name"], {"error": str(exc), "exit_code": 1}
         agent_approval.set_result(request_id, {"desc": desc, "result": result})
 
-        error = _failure(result)
+        error = agent_approval.failure_text(result)
         _note_in_chat(entry, f"{'Approved, but it failed' if error else 'Approved and done'}: {summary}")
         return {
             "approved": True,
