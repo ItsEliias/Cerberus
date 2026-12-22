@@ -75,6 +75,16 @@ The state survives restarts and context compaction. Held calls go to `/api/appro
 
 **Not covered:** a chat that has read outside content can still fetch a page, write a file or save a memory without approval unless the detector flagged something. A saved memory reaches later chats wrapped as untrusted, but doesn't make them stricter.
 
+### Interactive MCP panels
+
+A panel's HTML comes from an MCP server and is treated as hostile (`src/mcp_panels.py`, `static/js/mcpPanel.js`).
+
+- It is served with a `sandbox` policy and shown in a sandboxed iframe, both without `allow-same-origin`, so its origin is opaque: no cookies, no storage, no access to the page around it.
+- `connect-src` and the file sources hold only public HTTPS origins its server listed. Private addresses, IP addresses and Cerberus's own host are dropped. A listed name that resolves to a private address is not caught here.
+- Its messages are accepted only from its own frame. It can call its own server's tools and nothing else. The server side refuses a tool that isn't read-only until the page says the user confirmed, and refuses the agent's loopback outright.
+- Links and text for the message box also need a click, in a bar outside the frame.
+- The model gets the tool's text result, never the panel.
+
 ## Security Headers
 
 `core/middleware.py:SecurityHeadersMiddleware` sets headers on every response:

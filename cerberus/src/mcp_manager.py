@@ -11,6 +11,8 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from src import mcp_panels
+
 logger = logging.getLogger(__name__)
 
 def _format_mcp_connection_error(name: str, command: str = "", args: Optional[List[str]] = None, error: Exception = None) -> str:
@@ -179,7 +181,7 @@ class McpManager:
     async def _connect_stdio(self, server_id: str, name: str, command: str, args: List[str], env: Dict[str, str]) -> bool:
         """Connect to an MCP server via stdio transport."""
         try:
-            from mcp import ClientSession, StdioServerParameters
+            from mcp import StdioServerParameters
             from mcp.client.stdio import stdio_client
             from contextlib import AsyncExitStack
 
@@ -193,7 +195,7 @@ class McpManager:
             try:
                 transport = await stack.enter_async_context(stdio_client(server_params))
                 read_stream, write_stream = transport
-                session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
+                session = await stack.enter_async_context(mcp_panels.client_session(read_stream, write_stream))
 
                 await session.initialize()
 
@@ -212,6 +214,7 @@ class McpManager:
                     # plan-mode read-only gating. Absent on many servers, so we
                     # fall back to a name heuristic in mcp_tool_is_readonly().
                     "annotations": getattr(tool, 'annotations', None),
+                    "ui": mcp_panels.tool_ui(tool),
                 })
 
             self._sessions[server_id] = session
@@ -246,7 +249,6 @@ class McpManager:
     async def _connect_sse(self, server_id: str, name: str, url: str) -> bool:
         """Connect to an MCP server via SSE transport."""
         try:
-            from mcp import ClientSession
             from mcp.client.sse import sse_client
             from contextlib import AsyncExitStack
 
@@ -254,7 +256,7 @@ class McpManager:
             try:
                 transport = await stack.enter_async_context(sse_client(url))
                 read_stream, write_stream = transport
-                session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
+                session = await stack.enter_async_context(mcp_panels.client_session(read_stream, write_stream))
 
                 await session.initialize()
 
@@ -273,6 +275,7 @@ class McpManager:
                     # plan-mode read-only gating. Absent on many servers, so we
                     # fall back to a name heuristic in mcp_tool_is_readonly().
                     "annotations": getattr(tool, 'annotations', None),
+                    "ui": mcp_panels.tool_ui(tool),
                 })
 
             self._sessions[server_id] = session
@@ -323,7 +326,6 @@ class McpManager:
     async def _connect_http(self, server_id: str, name: str, url: str) -> bool:
         """Connect to a Streamable HTTP MCP server (with automatic OAuth)."""
         try:
-            from mcp import ClientSession
             from mcp.client.streamable_http import streamablehttp_client
             from contextlib import AsyncExitStack
             from src.mcp_oauth import build_provider, clear_auth_url
@@ -340,7 +342,7 @@ class McpManager:
             stack = AsyncExitStack()
             transport = await stack.enter_async_context(streamablehttp_client(url, auth=provider))
             read_stream, write_stream, _get_session_id = transport
-            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
+            session = await stack.enter_async_context(mcp_panels.client_session(read_stream, write_stream))
             await session.initialize()
 
             tools_result = await session.list_tools()
@@ -350,6 +352,8 @@ class McpManager:
                     "name": tool.name,
                     "description": tool.description or "",
                     "input_schema": tool.inputSchema if hasattr(tool, "inputSchema") else {},
+                    "annotations": getattr(tool, "annotations", None),
+                    "ui": mcp_panels.tool_ui(tool),
                 })
 
             self._sessions[server_id] = session
@@ -432,7 +436,8 @@ class McpManager:
     async def call_tool(self, qualified_name: str, arguments: Dict) -> Dict:
         """Call an MCP tool by its qualified name (mcp__{server_id}__{tool_name}).
 
-        Returns a result dict compatible with agent_tools format.
+        Returns a result dict compatible with agent_tools format. When the tool
+        comes with an interactive panel, the result has it under "panel".
         """
         parts = qualified_name.split("__", 2)
         if len(parts) != 3 or parts[0] != "mcp":
@@ -444,6 +449,10 @@ class McpManager:
         session = self._sessions.get(server_id)
         if not session:
             return {"error": f"MCP server not connected: {server_id}", "exit_code": 1}
+
+        tool = self._find_tool(server_id, tool_name)
+        if tool and not mcp_panels.model_may_use(tool):
+            return {"error": f"{tool_name} is only for the server's own panel", "exit_code": 1}
 
         try:
             result = await self._do_call(session, tool_name, arguments)
@@ -469,7 +478,18 @@ class McpManager:
                 logger.error(f"MCP tool call failed: {qualified_name}: {e}")
                 return {"error": str(e), "exit_code": 1}
 
+        raw = result.pop("_raw", None)
+        uri = ((tool or {}).get("ui") or {}).get("uri")
+        if uri and raw is not None and result.get("exit_code") == 0:
+            panel = await mcp_panels.open_panel(
+                self._sessions.get(server_id), uri, tool, arguments, raw)
+            if panel:
+                panel["server_name"] = self._connections.get(server_id, {}).get("name", server_id)
+                result["panel"] = panel
         return result
+
+    def _find_tool(self, server_id: str, tool_name: str) -> Optional[Dict]:
+        return next((t for t in self._tools.get(server_id, []) if t["name"] == tool_name), None)
 
     async def _do_call(self, session, tool_name: str, arguments: Dict) -> Dict:
         """Execute a single MCP tool call and return result dict."""
@@ -497,6 +517,7 @@ class McpManager:
         }
         if images:
             result_dict["images"] = images
+        result_dict["_raw"] = result  # for a panel; call_tool takes it out again
         return result_dict
 
     async def _reconnect_builtin(self, server_id: str) -> bool:
@@ -555,7 +576,7 @@ class McpManager:
             label = f"{server_name} ({identity})" if identity else server_name
 
             for tool in tools:
-                if tool["name"] in disabled:
+                if tool["name"] in disabled or not mcp_panels.model_may_use(tool):
                     continue
                 qualified = f"mcp__{server_id}__{tool['name']}"
                 schema = {
@@ -577,6 +598,8 @@ class McpManager:
             conn = self._connections.get(server_id, {})
             disabled = (disabled_map or {}).get(server_id, set())
             for tool in tools:
+                if not mcp_panels.model_may_use(tool):
+                    continue  # the server keeps it for its own panel
                 result.append({
                     "server_id": server_id,
                     "server_name": conn.get("name", server_id),
