@@ -59,4 +59,11 @@ jobs:
         run: |
           cd "$HOME/Cerberus/cerberus"
           ./venv/bin/python -m pip install -q pytest pytest-asyncio
-          ./venv/bin/python -m pytest -v tests/test_update_macos.py tests/test_claude_agent.py
+          ./venv/bin/python -m pytest -v tests/test_update_macos.py tests/test_claude_agent.py tests/test_pdf_ocr.py
+      - name: Install Claude Code the way the script does
+        run: |
+          cd "$HOME/Cerberus/cerberus"
+          version="$(sed -n 's/^CLAUDE_VERSION="\([^"]*\)".*/\1/p' update-macos.sh)"
+          curl -fsSL https://claude.ai/install.sh | bash -s "$version"
+          "$HOME/.local/bin/claude" --version | grep -F "$version"
+          "$HOME/.local/bin/claude" auth status --json || true
