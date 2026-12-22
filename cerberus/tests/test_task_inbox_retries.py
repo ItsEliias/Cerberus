@@ -153,6 +153,16 @@ def test_never_repeated_once_a_tool_has_run(db, sched):
     assert failed.result == "Sending it."
 
 
+def test_never_repeated_while_an_action_waits_for_approval(db, sched):
+    """A second try would ask again, and approving both would send it twice."""
+    add_task(db)
+    sched.script = [sse(type="tool_approval_request", request_id="r1", tool="send_email"),
+                    sse(delta="Waiting for your approval: send an email"), model_down()]
+    run(sched)
+    [task], [failed] = read(db, cdb.ScheduledTask), read(db, cdb.TaskRun)
+    assert task.retry_count == 0 and failed.status == "error"
+
+
 def test_other_model_errors_are_not_repeated():
     assert not TaskModelError("bad key", status=401).can_retry
     assert not TaskModelError("too long", status=400).can_retry

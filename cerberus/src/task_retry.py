@@ -1,6 +1,7 @@
 """When a scheduled task may try again by itself, and how long it waits.
 
-A task is only repeated when the model could not be reached and no tool had run.
+A task is only repeated when the model could not be reached and no tool had run
+or was waiting for approval.
 Then the first attempt did nothing, so a second one can't send an email twice.
 Any other failure is reported once and left to the user.
 

@@ -1715,7 +1715,9 @@ class TaskScheduler:
             if event_str.startswith("data: ") and not event_str.startswith("data: [DONE]"):
                 try:
                     data = json.loads(event_str[6:])
-                    if data.get("type") == "tool_start":
+                    # An action held for approval counts too: trying again would
+                    # hold it a second time, and the user could approve both.
+                    if data.get("type") in ("tool_start", "tool_approval_request"):
                         tools_ran = True
                         model_error = None      # the loop got past the error
                     # Capture text from all event types, not just delta
