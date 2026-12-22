@@ -96,12 +96,47 @@ def normalize_known_username(users: Dict[str, Any], username: str | None) -> Opt
     return key
 
 
+# bcrypt only ever reads the first 72 bytes. bcrypt 5 raises on longer input,
+# older versions silently cut it, so hashes made by those must be checked the
+# way they were made.
+PASSWORD_MAX_BYTES = 72
+_PASSWORD_POLICY = "bcrypt-72-v1"
+
+
+def password_too_long(password: str) -> bool:
+    return len((password or "").encode("utf-8")) > PASSWORD_MAX_BYTES
+
+
 def _hash_password(password: str) -> str:
+    if password_too_long(password):
+        raise ValueError(f"Password must be at most {PASSWORD_MAX_BYTES} bytes")
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
+# Checked when a login names an unknown account, so that a miss takes as long
+# as a wrong password and response time does not reveal which names exist.
+_DUMMY_BCRYPT_HASH = "$2b$12$tOizceL8vhTeF66fKglUE.mFGrM266yRQBK127X6SFori0kjC3RWu"
+
+
 def _verify_password(password: str, hashed: str) -> bool:
-    return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
+    raw = (password or "").encode("utf-8")[:PASSWORD_MAX_BYTES]
+    try:
+        return bcrypt.checkpw(raw, hashed.encode("utf-8"))
+    except (ValueError, AttributeError, UnicodeError):
+        return False
+
+
+def _verify_user_password(password: str, user: Dict[str, Any]) -> bool:
+    """Check a password against an account row.
+
+    Rows written since the 72-byte limit carry ``password_policy``; for those
+    a longer password never matches. Unmarked rows are older and may have been
+    cut at 72 bytes when they were hashed, so their owner can still sign in.
+    """
+    matched = _verify_password(password, user.get("password_hash") or "")
+    if user.get("password_policy") and password_too_long(password):
+        return False
+    return matched
 
 
 class AuthManager:
@@ -122,6 +157,11 @@ class AuthManager:
         # Guards the first-run setup check-and-write so concurrent requests
         # cannot both observe is_configured==False and both create admin accounts.
         self._setup_lock = threading.Lock()
+        # True while an existing auth.json could not be read. The store then
+        # counts as configured (so nobody can claim first-run setup) and is
+        # never written, until a later read works.
+        self._load_error = False
+        self._last_load_attempt = 0.0
         self._load()
         self._load_sessions()
         self._migrate_single_user()
@@ -129,10 +169,14 @@ class AuthManager:
         self._migrate_legacy_admin_role()
 
     def _load(self):
+        self._last_load_attempt = time.monotonic()
         try:
             if os.path.exists(self.auth_path):
                 with open(self.auth_path, "r", encoding="utf-8") as f:
-                    self._config = json.load(f)
+                    config = json.load(f)
+                if not isinstance(config, dict) or not isinstance(config.get("users", {}), dict):
+                    raise ValueError("auth config is not a JSON object")
+                self._config = config
                 # Normalize all stored usernames to lowercase so they match
                 # the .strip().lower() applied at login/verify time. Fixes
                 # "Invalid credentials" when auth.json was written with
@@ -146,9 +190,27 @@ class AuthManager:
             else:
                 self._config = {}
                 logger.info("No auth config found — first-run setup required")
+            self._load_error = False
         except Exception as e:
-            logger.error(f"Failed to load auth config: {e}")
+            logger.error(
+                "Failed to load auth config %s: %s. Sign-in stays closed until the "
+                "file can be read; restore it from a backup, or move it away to run "
+                "first-time setup again.", self.auth_path, e,
+            )
             self._config = {}
+            self._load_error = True
+
+    def _retry_failed_load(self):
+        """Pick up a repaired auth.json without a restart (at most every 2s)."""
+        if not self._load_error or time.monotonic() - self._last_load_attempt < 2:
+            return
+        with self._config_lock:
+            if self._load_error:
+                self._load()
+                if not self._load_error:
+                    self._migrate_single_user()
+                    self._drop_reserved_loaded_users()
+                    self._migrate_legacy_admin_role()
 
     def _load_sessions(self):
         """Load persisted session tokens from disk, pruning expired ones."""
@@ -234,6 +296,8 @@ class AuthManager:
             self._save()
 
     def _save(self):
+        if self._load_error:
+            raise RuntimeError("auth config could not be read; refusing to overwrite it")
         _atomic_write_json(self.auth_path, self._config, indent=2)
 
     @property
@@ -252,7 +316,8 @@ class AuthManager:
 
     @property
     def is_configured(self) -> bool:
-        return len(self.users) > 0
+        self._retry_failed_load()
+        return self._load_error or len(self.users) > 0
 
     # ------------------------------------------------------------------
     # Account management
@@ -268,7 +333,7 @@ class AuthManager:
     def create_user(self, username: str, password: str, is_admin: bool = False) -> bool:
         """Create a new user account."""
         username = username.strip().lower()
-        if username_error(username):
+        if username_error(username) or password_too_long(password):
             return False
         if username in RESERVED_USERNAMES:
             logger.warning("Refused to create reserved username '%s'", username)
@@ -280,6 +345,7 @@ class AuthManager:
                 self._config["users"] = {}
             self._config["users"][username] = {
                 "password_hash": _hash_password(password),
+                "password_policy": _PASSWORD_POLICY,
                 "created": time.time(),
                 "is_admin": is_admin,
                 "privileges": dict(ADMIN_PRIVILEGES if is_admin else DEFAULT_PRIVILEGES),
@@ -297,6 +363,7 @@ class AuthManager:
         their cookie expired naturally (default ~30 days).
         """
         username = username.strip().lower()
+        requesting_user = (requesting_user or "").strip().lower()
         with self._config_lock:
             if username not in self.users:
                 return False
@@ -375,7 +442,7 @@ class AuthManager:
         return True
 
     def is_admin(self, username: str) -> bool:
-        return self.users.get(username, {}).get("is_admin", False)
+        return bool(self.users.get((username or "").strip().lower(), {}).get("is_admin", False))
 
     def list_users(self) -> List[Dict[str, Any]]:
         return [
@@ -385,7 +452,7 @@ class AuthManager:
 
     def get_privileges(self, username: str) -> Dict[str, Any]:
         """Get privileges for a user. Admins get all privileges."""
-        user = self.users.get(username, {})
+        user = self.users.get((username or "").strip().lower(), {})
         if user.get("is_admin"):
             return dict(ADMIN_PRIVILEGES)
         # Merge stored privileges with defaults (in case new privileges were added)
@@ -421,12 +488,13 @@ class AuthManager:
 
     def change_password(self, username: str, current_password: str, new_password: str) -> bool:
         username = username.strip().lower()
-        if username not in self.users:
+        if username not in self.users or password_too_long(new_password):
             return False
-        if not _verify_password(current_password, self.users[username]["password_hash"]):
+        if not _verify_user_password(current_password, self.users[username]):
             return False
         with self._config_lock:
             self._config["users"][username]["password_hash"] = _hash_password(new_password)
+            self._config["users"][username]["password_policy"] = _PASSWORD_POLICY
             self._save()
         return True
 
@@ -520,10 +588,12 @@ class AuthManager:
     # ------------------------------------------------------------------
 
     def verify_password(self, username: str, password: str) -> bool:
-        username = username.strip().lower()
-        if username not in self.users:
+        self._retry_failed_load()
+        user = self.users.get(username.strip().lower())
+        if not user:
+            _verify_password(password, _DUMMY_BCRYPT_HASH)
             return False
-        return _verify_password(password, self.users[username]["password_hash"])
+        return _verify_user_password(password, user)
 
     def create_session(self, username: str, password: str) -> Optional[str]:
         """Verify credentials and return a session token, or None."""
@@ -562,6 +632,8 @@ class AuthManager:
                 # deleted them while their cookie was still valid), drop the
                 # session so the next request kicks them out instead of
                 # silently authenticating against a non-existent account.
+                if self._load_error:
+                    return False
                 if session.get("username") not in self.users:
                     self._sessions.pop(token, None)
                     deleted_user = True
@@ -586,6 +658,8 @@ class AuthManager:
             else:
                 _u = session["username"]
                 # SECURITY: orphan check — same rationale as validate_token.
+                if self._load_error:
+                    return None
                 if _u not in self.users:
                     self._sessions.pop(token, None)
                     deleted_user = True
