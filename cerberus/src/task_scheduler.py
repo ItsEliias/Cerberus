@@ -1633,7 +1633,13 @@ class TaskScheduler:
         except Exception:
             _task_fallbacks = []
         from src import agent_journal
-        async for event_str in agent_journal.record(stream_agent_loop(
+
+        def _logged_agent_loop(**kw):
+            return agent_journal.record(
+                stream_agent_loop(**kw), source="task", owner=task.owner, session_id=session_id,
+                request=task.name or task.prompt or "", model=model)
+
+        async for event_str in _logged_agent_loop(
             endpoint_url=endpoint_url,
             model=model,
             messages=messages,
@@ -1645,8 +1651,7 @@ class TaskScheduler:
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
             approval_origin="task",
-        ), source="task", owner=task.owner, session_id=session_id,
-                request=task.name or task.prompt or "", model=model):
+        ):
             if event_str.startswith("data: ") and not event_str.startswith("data: [DONE]"):
                 try:
                     data = json.loads(event_str[6:])
