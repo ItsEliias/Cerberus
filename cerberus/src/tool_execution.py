@@ -22,15 +22,20 @@ from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
 from src.tool_security import is_public_blocked_tool, owner_is_admin_or_single_user, tool_in
 from src.tool_policy import ToolPolicy
-from src.constants import MAX_OUTPUT_CHARS, MAX_READ_CHARS, MAX_DIFF_LINES, DATA_DIR
+from src.constants import AGENT_WORKSPACE_DIR, MAX_OUTPUT_CHARS, MAX_READ_CHARS, MAX_DIFF_LINES, DATA_DIR
 from src.tool_utils import _truncate, get_mcp_manager
 
-# Persistent working directory for agent subprocesses.
-# Resolves to <repo_root>/data, which is the bind-mounted volume in Docker
-# (/app/data) and the local data directory for manual installs.
-# Using this as cwd and HOME prevents the agent from silently creating files
-# in ephemeral container layers that are lost on the next rebuild.
-_AGENT_WORKDIR = DATA_DIR
+# Persistent working directory (cwd and HOME) for agent subprocesses on the
+# host backend. It lives inside the data directory, which is the bind-mounted
+# volume in Docker, so files survive a rebuild. It is not the data directory
+# itself: that holds sign-ins, keys and settings the file tools must not touch,
+# and the shell and the file tools have to agree on where scratch files go.
+_AGENT_WORKDIR = AGENT_WORKSPACE_DIR
+
+
+def _ensure_agent_workdir() -> str:
+    os.makedirs(_AGENT_WORKDIR, exist_ok=True)
+    return _AGENT_WORKDIR
 
 
 
@@ -43,11 +48,12 @@ _AGENT_WORKDIR = DATA_DIR
 # the admin noticing.
 #
 # Policy:
-#   1. Sensitive-subpath deny list — checked FIRST. Blocks .ssh,
-#      .gnupg, shell rc files, token/env files even if the root above
-#      them is on the allowlist.
+#   1. Deny rules — checked FIRST, whatever root the path came through:
+#      sensitive names (.ssh, .gnupg, shell rc files, token/env files) and
+#      Cerberus's own state (everything in the data directory except the
+#      few folders listed in _agent_readable_data_dirs).
 #   2. Allowlist — only the directories the agent legitimately needs
-#      (project data/, system tmp). $HOME is NOT on the default list.
+#      (those folders, system tmp). $HOME is NOT on the default list.
 #   3. Opt-in extra roots — admin can add broader roots via the
 #      "tool_path_extra_roots" setting (list of path strings).
 # ---------------------------------------------------------------------------
@@ -57,45 +63,108 @@ _SENSITIVE_BASENAMES: set[str] = {
     ".bashrc", ".bash_profile", ".bash_logout",
     ".zshrc", ".zprofile", ".zshenv",
     ".profile", ".tcshrc", ".cshrc",
-    ".env", ".netrc",
+    ".env", ".netrc", ".app_key", "mcp_oauth",
 }
 
 _SENSITIVE_FILE_PATTERNS: tuple[str, ...] = (
-    "authorized_keys", "id_rsa", "id_ed25519", "id_ecdsa",
+    "authorized_keys", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa",
+    "id_ed25519_sk", "id_ecdsa_sk",
     "known_hosts",
 )
+
+_SAFE_ENV_TEMPLATES = frozenset({".env.example", ".env.sample", ".env.template"})
+
+_SENSITIVE_BASENAMES_CF = frozenset(b.casefold() for b in _SENSITIVE_BASENAMES)
+_SENSITIVE_FILE_PATTERNS_CF = frozenset(p.casefold() for p in _SENSITIVE_FILE_PATTERNS)
 
 
 def _is_sensitive_path(resolved: str) -> bool:
     """Return True if *resolved* falls under a sensitive directory or
     matches a sensitive filename — regardless of what root it sits under.
+
+    Names are compared the way Windows and default macOS volumes do, on every
+    host: case-folded, split on both separators, without trailing dots or
+    spaces. ``.SSH/ID_RSA`` opens the same key there as ``.ssh/id_rsa``.
     """
-    parts = resolved.split(os.sep)
-    filenames: set[str] = {parts[-1]} if parts else set()
+    parts = [p.rstrip(". ").casefold() for p in re.split(r"[/\\]+", str(resolved or "")) if p]
+    if not parts:
+        return False
+    if any(part in _SENSITIVE_BASENAMES_CF for part in parts):
+        return True
+    name = parts[-1]
+    return name in _SENSITIVE_FILE_PATTERNS_CF or (
+        name.startswith(".env.") and name not in _SAFE_ENV_TEMPLATES
+    )
 
-    # Check if any path component is a sensitive directory.
-    for part in parts:
-        if part in _SENSITIVE_BASENAMES:
-            return True
 
-    # Check filename against known sensitive files.
-    for pat in _SENSITIVE_FILE_PATTERNS:
-        if pat in filenames:
-            return True
+def _path_within(path: str, root: str, *, fold: bool = False) -> bool:
+    norm = (lambda p: os.path.normcase(p).casefold()) if fold else os.path.normcase
+    try:
+        return os.path.commonpath([norm(path), norm(root)]) == norm(root)
+    except ValueError:
+        return False
 
-    return False
+
+def _agent_readable_data_dirs() -> list[str]:
+    """The folders of DATA_DIR the file tools may enter: the agent's own space
+    and the user content the app hands to the model by path."""
+    from src.constants import (
+        AGENT_WORKSPACE_DIR, GENERATED_IMAGES_DIR, MAIL_ATTACHMENTS_DIR,
+        PERSONAL_DIR, PERSONAL_UPLOADS_DIR, UPLOAD_DIR,
+    )
+    data_dir = os.path.realpath(DATA_DIR)
+    out = []
+    for raw in (AGENT_WORKSPACE_DIR, UPLOAD_DIR, MAIL_ATTACHMENTS_DIR,
+                PERSONAL_DIR, PERSONAL_UPLOADS_DIR, GENERATED_IMAGES_DIR):
+        real = os.path.realpath(raw)
+        # A folder pointed at the data directory itself, or above it, would
+        # bring back everything this list is meant to keep out.
+        if not _path_within(data_dir, real, fold=True):
+            out.append(real)
+    return out
+
+
+def _is_app_state_path(resolved: str) -> bool:
+    """True for anything under DATA_DIR that the file tools may not touch.
+
+    DATA_DIR holds the user database, sessions, encryption key, settings, saved
+    credentials and, in Docker, the server's SSH and Python folders. Reading
+    them leaks every secret; writing them makes an admin or runs code. This is
+    a rule about where a path is, not a list of file names, so state files
+    added later are covered, and it applies to every root and extra root.
+    """
+    if not _path_within(resolved, os.path.realpath(DATA_DIR), fold=True):
+        return False
+    return not any(_path_within(resolved, d) for d in _agent_readable_data_dirs())
+
+
+def _is_denied_tool_path(resolved: str) -> bool:
+    return _is_sensitive_path(resolved) or _is_app_state_path(resolved)
+
+
+def _check_tool_path_denied(raw_path: str, resolved: str) -> None:
+    if _is_sensitive_path(resolved):
+        raise ValueError(
+            f"path '{raw_path}' is inside a sensitive directory "
+            f"(e.g. .ssh, .gnupg) or matches a sensitive filename"
+        )
+    if _is_app_state_path(resolved):
+        raise ValueError(
+            f"path '{raw_path}' is inside Cerberus's own data (accounts, keys, settings). "
+            f"Use {AGENT_WORKSPACE_DIR} for files you create"
+        )
 
 
 def _tool_path_roots() -> list[str]:
     """Return the list of directory roots that read_file / write_file
-    may touch. Default: project data/ + system temp dirs. Extra roots
-    are loaded from the ``tool_path_extra_roots`` setting.
+    may touch. Default: the agent workspace and user-content folders in data/
+    + system temp dirs. Extra roots are loaded from the
+    ``tool_path_extra_roots`` setting. The first entry is the default search
+    root for grep/glob/ls.
     """
     roots: list[str] = []
 
-    # Project data directory — the agent's primary workspace.
-    from src.constants import DATA_DIR
-    roots.append(DATA_DIR)
+    roots.extend(_agent_readable_data_dirs())
 
     # /tmp (and its macOS realpath /private/tmp).
     roots.append("/tmp")
@@ -140,8 +209,8 @@ def _resolve_tool_path(raw_path: str) -> str:
 
     Order of checks:
       1. Non-empty path.
-      2. Sensitive-subpath deny list (blocks .ssh, .gnupg, etc.
-         even when the root is on the allowlist).
+      2. Deny rules (.ssh, .gnupg, Cerberus's own state, etc., even when
+         the root is on the allowlist).
       3. Allowlist containment (must land under one of the roots).
 
     Returns the realpath on success. Raises ValueError on rejection.
@@ -152,11 +221,7 @@ def _resolve_tool_path(raw_path: str) -> str:
     expanded = os.path.expanduser(str(raw_path).strip())
     resolved = os.path.realpath(expanded)
 
-    if _is_sensitive_path(resolved):
-        raise ValueError(
-            f"path '{raw_path}' is inside a sensitive directory "
-            f"(e.g. .ssh, .gnupg) or matches a sensitive filename"
-        )
+    _check_tool_path_denied(raw_path, resolved)
 
     for root in _tool_path_roots():
         if resolved == root:
@@ -187,11 +252,7 @@ def _resolve_tool_path_in_workspace(workspace: str, raw_path: str) -> str:
     expanded = os.path.expanduser(str(raw_path).strip())
     candidate = expanded if os.path.isabs(expanded) else os.path.join(base, expanded)
     resolved = os.path.realpath(candidate)
-    if _is_sensitive_path(resolved):
-        raise ValueError(
-            f"path '{raw_path}' is inside a sensitive directory "
-            f"(e.g. .ssh, .gnupg) or matches a sensitive filename"
-        )
+    _check_tool_path_denied(raw_path, resolved)
     if resolved != base:
         # normcase so containment holds on case-insensitive filesystems
         # (Windows, default macOS): it lowercases on Windows and is a no-op on
@@ -217,13 +278,12 @@ def get_mcp_manager():
 def _resolve_search_root(raw_path: str) -> str:
     """Resolve + confine a code-nav path (grep/glob/ls).
 
-    An empty path defaults to the agent's primary root (project data dir) and a
+    An empty path defaults to the agent's workspace and a
     supplied path is confined by the global allowlist + sensitive-file policy.
     """
     raw = (raw_path or "").strip()
     if not raw:
-        roots = _tool_path_roots()
-        return roots[0] if roots else os.path.realpath(".")
+        return os.path.realpath(_ensure_agent_workdir())
     return _resolve_tool_path(raw)
 
 logger = logging.getLogger(__name__)
@@ -669,7 +729,7 @@ async def execute_tool_block(
         elif _is_bg and _bg_cmd:
             from src import bg_jobs
             rec = bg_jobs.launch(
-                _bg_cmd, session_id=session_id, cwd=_AGENT_WORKDIR,
+                _bg_cmd, session_id=session_id, cwd=_ensure_agent_workdir(),
                 env=_agent_subprocess_env(),
             )
             short = _bg_cmd.strip().split(chr(10))[0][:80]

@@ -112,11 +112,11 @@ async def _run_subprocess_streaming(
 
 class BashTool:
     async def execute(self, content: str, ctx: dict) -> dict:
-        from src.tool_execution import _AGENT_WORKDIR, _truncate
+        from src.tool_execution import _ensure_agent_workdir, _truncate
 
         if _SANDBOX_ENABLED:
             return await self._execute_sandboxed(content, ctx, _truncate)
-        return await self._execute_host(content, ctx, _AGENT_WORKDIR, _truncate)
+        return await self._execute_host(content, ctx, _ensure_agent_workdir(), _truncate)
 
     async def _execute_sandboxed(self, content: str, ctx: dict, _truncate) -> dict:
         from src.agent_tools.sandbox_backend import (
@@ -174,11 +174,11 @@ class BashTool:
 
 class PythonTool:
     async def execute(self, content: str, ctx: dict) -> dict:
-        from src.tool_execution import _AGENT_WORKDIR, _truncate
+        from src.tool_execution import _ensure_agent_workdir, _truncate
 
         if _SANDBOX_ENABLED:
             return await self._execute_sandboxed(content, ctx, _truncate)
-        return await self._execute_host(content, ctx, _AGENT_WORKDIR, _truncate)
+        return await self._execute_host(content, ctx, _ensure_agent_workdir(), _truncate)
 
     async def _execute_sandboxed(self, content: str, ctx: dict, _truncate) -> dict:
         from src.agent_tools.sandbox_backend import (

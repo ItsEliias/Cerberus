@@ -38,6 +38,9 @@ SCHEDULED_EMAILS_DB = os.path.join(DATA_DIR, "scheduled_emails.db")
 EMAIL_CACHE_DB = os.path.join(DATA_DIR, "email_cache.db")
 
 # Data subdirectories
+# The agent's own scratch space: the one part of DATA_DIR its shell starts in
+# and its file tools may write freely.
+AGENT_WORKSPACE_DIR = os.path.join(DATA_DIR, "agent_workspace")
 PERSONAL_UPLOADS_DIR = os.path.join(DATA_DIR, "personal_uploads")
 EMOJI_CACHE_DIR = os.path.join(DATA_DIR, "emoji_cache")
 RAG_DIR = os.path.join(DATA_DIR, "rag")
