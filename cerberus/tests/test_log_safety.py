@@ -143,6 +143,7 @@ def test_endpoint_key_label_is_not_a_plain_hash(tmp_path, monkeypatch):
     from src import secret_storage as ss
     monkeypatch.setattr(ss, "_KEY_PATH", tmp_path / ".app_key")
     monkeypatch.setattr(ss, "_fernet", None)
+    monkeypatch.setattr(ss, "_stored_ciphertexts", lambda: ())  # other tests may have saved some
     label = _api_key_fingerprint("short")
     assert label == _api_key_fingerprint(" short ") and len(label) == 8
     assert label != hashlib.sha256(b"short").hexdigest()[:8]
