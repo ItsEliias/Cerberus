@@ -1706,6 +1706,7 @@ class TaskScheduler:
             disabled_tools=disabled_tools,
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
+            approval_origin="task",
         ):
             failure = parse_error_event(event_str)
             if failure:

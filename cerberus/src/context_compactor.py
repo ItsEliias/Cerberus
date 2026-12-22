@@ -431,10 +431,17 @@ def _update_session_history(session, split_point: int, summary: str,
     # messages so the system prompt survives compaction.
     system_prefix = list(session.history[:system_msg_count])
     recent_history = session.history[effective_split:]
+    metadata = {"compacted": True, "summarized_count": split_point}
+    # The dropped messages may have held outside content. Keep that fact, or
+    # compacting a chat would quietly lift its approval rules.
+    from src.injection_guard import history_marks_for_summary
+    marks = history_marks_for_summary(session.history[:effective_split])
+    if marks:
+        metadata["untrusted_marks"] = marks
     summary_msg = ChatMessage(
         role="system",
         content=f"[Conversation summary]\n{summary}",
-        metadata={"compacted": True, "summarized_count": split_point},
+        metadata=metadata,
     )
     new_history = system_prefix + [summary_msg] + recent_history
     try:
