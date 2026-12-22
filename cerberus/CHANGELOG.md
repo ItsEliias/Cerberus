@@ -96,6 +96,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 ### Fixed
 
 - Sandboxed Python containing quotes no longer breaks before it runs
+- The sandbox works when Cerberus runs outside Docker (`start-macos.sh`), where creating one used to time out
 - A sandbox without a network policy is refused instead of started with open egress
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
