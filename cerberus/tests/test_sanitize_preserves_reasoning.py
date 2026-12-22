@@ -6,17 +6,7 @@ tool calling when thinking mode is enabled.
 
 See: https://github.com/pewdiepie-archdaemon/cerberus/issues/3118
 """
-import sys
-from unittest.mock import MagicMock
 
-# Mock heavy dependencies before importing.
-for mod in [
-    'sqlalchemy', 'sqlalchemy.orm', 'sqlalchemy.ext', 'sqlalchemy.ext.declarative',
-    'sqlalchemy.ext.hybrid', 'sqlalchemy.sql', 'sqlalchemy.sql.expression',
-    'src.database', 'src.agent_tools', 'core.models', 'core.database',
-]:
-    if mod not in sys.modules:
-        sys.modules[mod] = MagicMock()
 
 from src.llm_core import _sanitize_llm_messages  # noqa: E402
 

@@ -3,18 +3,9 @@
 Uses in-memory SQLite so no real DB is touched.
 """
 
-import sys
 import uuid
 from unittest.mock import MagicMock, patch, AsyncMock
 
-# Stub heavy deps before any import
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 # ---------------------------------------------------------------------------
 # Tests: DB models

@@ -1,6 +1,7 @@
 """In-process approval store for Phase 3 agent write-file gates.
 
-When the agent loop intercepts an approval-gated tool call (write_file, edit_file),
+When the agent loop intercepts a tool call that needs approval (src/tool_policy.py,
+src/injection_guard.py),
 it stores a pending approval here and emits a `tool_approval_request` SSE event.
 The user approves or rejects via the thread/approve endpoint.  On approval the
 tool is executed immediately and the result stored; on the next send_message the
@@ -30,7 +31,17 @@ def store_pending(
     tool_name: str,
     tool_args: dict,
     preview: str,
+    owner: Optional[str] = None,
+    origin: str = "",
+    reason: str = "",
+    ttl: Optional[float] = None,
 ) -> str:
+    """Queue a tool call for the user's decision and return its request id.
+
+    ``origin`` says where the call came from (``chat``, ``task``, ``skill``,
+    ``agent`` or ``gateway``) so the UI and the endpoints can tell them apart.
+    ``ttl`` overrides the default lifetime for runs nobody is watching.
+    """
     request_id = str(uuid.uuid4())
     with _lock:
         _store[request_id] = {
@@ -40,6 +51,10 @@ def store_pending(
             "tool_name": tool_name,
             "tool_args": tool_args,
             "preview": preview,
+            "owner": owner or "",
+            "origin": origin or ("agent" if agent_id else "gateway"),
+            "reason": reason,
+            "ttl": ttl,
             "status": "pending",
             "result": None,
             "created_at": time.time(),
@@ -48,32 +63,32 @@ def store_pending(
     # approval when they're away from the desktop. Resolution + dispatch
     # are wrapped — every failure path is swallowed so the approval store
     # write (the only thing the caller actually needs) never breaks.
-    _notify_owner_of_pending_approval(agent_id, tool_name, preview)
+    _notify_owner_of_pending_approval(agent_id, tool_name, preview, owner)
     return request_id
 
 
 def _notify_owner_of_pending_approval(
-    agent_id: str, tool_name: str, preview: str,
+    agent_id: str, tool_name: str, preview: str, owner: Optional[str] = None,
 ) -> None:
     try:
         from core.database import CerberusAgent, SessionLocal
         from src.push_notifications import send_push_notification
 
-        owner = None
-        db = SessionLocal()
-        try:
-            agent = (
-                db.query(CerberusAgent)
-                .filter(CerberusAgent.id == agent_id)
-                .first()
-            )
-            if agent is not None:
-                owner = agent.owner
-        finally:
+        if not owner:
+            db = SessionLocal()
             try:
-                db.close()
-            except Exception:
-                pass
+                agent = (
+                    db.query(CerberusAgent)
+                    .filter(CerberusAgent.id == agent_id)
+                    .first()
+                )
+                if agent is not None:
+                    owner = agent.owner
+            finally:
+                try:
+                    db.close()
+                except Exception:
+                    pass
         if not owner:
             return
         body_preview = (preview or "").strip()
@@ -92,12 +107,17 @@ def _notify_owner_of_pending_approval(
         pass
 
 
+def _expired(entry: dict, now: float) -> bool:
+    ttl = entry.get("ttl") or _TTL_SECONDS
+    return now - entry["created_at"] > ttl
+
+
 def get_pending(request_id: str) -> Optional[dict]:
     with _lock:
         entry = _store.get(request_id)
         if entry is None:
             return None
-        if time.time() - entry["created_at"] > _TTL_SECONDS:
+        if _expired(entry, time.time()):
             del _store[request_id]
             return None
         return dict(entry)
@@ -131,6 +151,24 @@ def set_result(request_id: str, result: dict) -> None:
             _store[request_id]["status"] = "executed"
 
 
+def take_chat_results(session_id: str) -> list:
+    """Executed chat approvals whose result the model hasn't seen yet.
+
+    Entries stay in the store (recent activity reads them) but are handed
+    out only once."""
+    with _lock:
+        fresh = [
+            e for e in _store.values()
+            if e["thread_id"] == session_id
+            and e["status"] == "executed"
+            and e.get("origin") not in ("agent", "gateway")
+            and not e.get("delivered")
+        ]
+        for entry in fresh:
+            entry["delivered"] = True
+        return [dict(e) for e in fresh]
+
+
 def pop_executed(agent_id: str, thread_id: str) -> Optional[dict]:
     """Return and remove the first executed approval for this agent thread."""
     with _lock:
@@ -153,8 +191,20 @@ def list_pending_for_agent(agent_id: str) -> list:
             dict(e) for e in _store.values()
             if e["agent_id"] == agent_id
             and e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
         ]
+
+
+def list_pending_for_owner(owner: str, session_id: str = "") -> list:
+    """Pending approvals this user may decide on, newest first.
+
+    An entry with no recorded owner predates owner tracking or comes from
+    single-user mode, so only a caller without a username sees it."""
+    return [
+        e for e in list_all_pending()
+        if (e.get("owner") or "") == (owner or "")
+        and (not session_id or e["thread_id"] == session_id)
+    ]
 
 
 def list_all_pending() -> list:
@@ -170,7 +220,7 @@ def list_all_pending() -> list:
         pending = [
             dict(e) for e in _store.values()
             if e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
         ]
     pending.sort(key=lambda e: e["created_at"], reverse=True)
     return pending
@@ -181,7 +231,7 @@ def _cleanup_expired() -> None:
     with _lock:
         expired = [
             rid for rid, e in _store.items()
-            if now - e["created_at"] > _TTL_SECONDS
+            if _expired(e, now)
         ]
         for rid in expired:
             del _store[rid]
@@ -222,7 +272,7 @@ def count_pending() -> int:
             1
             for e in _store.values()
             if e["status"] == "pending"
-            and now - e["created_at"] <= _TTL_SECONDS
+            and not _expired(e, now)
         )
 
 

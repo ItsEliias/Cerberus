@@ -258,14 +258,15 @@ def _patch_changelog_auth(monkeypatch):
     monkeypatch.setattr(changelog_routes, "require_user", lambda req: "alice")
 
 
-def test_changelog_returns_content_and_generated_flag():
+def test_changelog_returns_content_and_generated_flag(monkeypatch):
+    # No CHANGELOG file → git-log fallback → generated=True
+    monkeypatch.setattr(changelog_routes, "_find_changelog_file", lambda: None)
     fn = _changelog_endpoint("GET", "/api/changelog")
     body = fn(_req("alice"))
     assert isinstance(body, dict)
     assert set(body.keys()) == {"content", "generated"}
     assert isinstance(body["content"], str)
     assert isinstance(body["generated"], bool)
-    # No CHANGELOG.md in this repo → git-log fallback → generated=True
     assert body["generated"] is True
     assert len(body["content"]) > 0
 

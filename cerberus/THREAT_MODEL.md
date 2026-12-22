@@ -60,6 +60,21 @@ External content that reaches the LLM is treated as untrusted via `src/prompt_se
 
 **Untrusted surfaces that must go through this wrapper:** web search results, fetched URLs, emails (read), saved memories, skill text, notes, and any tool output sourced from outside the server. Injecting untrusted content directly into the system role is a security bug.
 
+### Actions held for approval
+
+Wrapping asks the model to behave. `src/injection_guard.py` doesn't rely on it: before a tool runs, code decides whether the call must wait for the user.
+
+- **Always, in a chat:** sending or replying to email, deleting email or marking it as junk, and background shell commands, which run on the host.
+- **After the chat has read outside content** (web, email, calendar, connected tools, downloads): changes to settings, tokens, webhooks, endpoints, MCP servers, skills, contacts, tasks and sessions; vault reads; non-GET API calls; MCP tools that aren't read-only; and shell or Python when the sandbox is off.
+- **After the detector flags something:** also file writes, shell, Python, page fetches, browser actions, memory and calendar changes.
+- **Scheduled tasks** still send mail you set up, until the run reads outside content. From then on, only mail to your own configured addresses goes out without approval.
+
+The state survives restarts and context compaction. Held calls go to `/api/approvals`, which only the owner's browser session can decide on: requests from the agent's own loopback are refused.
+
+`src/injection_scan.py` is the detector. It runs locally, misses some attacks, and only ever makes these rules stricter. A clean scan proves nothing.
+
+**Not covered:** a chat that has read outside content can still fetch a page, write a file or save a memory without approval unless the detector flagged something. A saved memory reaches later chats wrapped as untrusted, but doesn't make them stricter.
+
 ## Security Headers
 
 `core/middleware.py:SecurityHeadersMiddleware` sets headers on every response:

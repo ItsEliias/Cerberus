@@ -290,14 +290,13 @@ def test_provision_endpoint_creates_row(monkeypatch):
         assert ep.supports_tools is False
         assert ep.model_refresh_mode == "manual"
         models = json.loads(ep.cached_models)
-        assert len(models) > 0
-        assert all(m.startswith("claude-") for m in models)
+        assert models == csr._MODELS
     finally:
         db.close()
 
 
 def test_models_list_contains_claude_models():
-    """_MODELS must only contain claude-* model IDs."""
+    """_MODELS must only contain names the `claude` CLI accepts: aliases or claude-* ids."""
     assert len(csr._MODELS) > 0
     for m in csr._MODELS:
-        assert m.startswith("claude-"), f"Non-claude model in _MODELS: {m}"
+        assert m in {"opus", "sonnet", "haiku", "fable"} or m.startswith("claude-"), f"Non-claude model in _MODELS: {m}"

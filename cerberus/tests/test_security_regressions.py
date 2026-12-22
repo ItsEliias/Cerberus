@@ -19,6 +19,23 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.import_state import preserve_import_state
+
+
+# Modules that tests below evict and re-import against stubs.
+_REIMPORTED = (
+    "core.auth", "src.secret_storage", "src.integrations", "src.auth_helpers",
+    "src.chat_handler", "routes.chat_helpers", "routes.document_helpers",
+    "routes.email_helpers", "routes.email_pollers", "routes.mcp_routes",
+)
+
+
+@pytest.fixture(autouse=True)
+def _restore_reimported_modules():
+    """Put the originals back so later test files don't get the re-imported copies."""
+    with preserve_import_state(*_REIMPORTED):
+        yield
+
 
 # ── prompt-injection context wrapper ────────────────────────────
 
@@ -123,7 +140,7 @@ def test_docker_compose_binds_web_ui_to_loopback_by_default():
 def test_readme_native_quickstart_uses_loopback():
     readme = Path("README.md").read_text(encoding="utf-8")
     assert "python -m uvicorn app:app --host 127.0.0.1 --port 7000" in readme
-    assert "0.0.0.0` only when you intentionally want" in readme
+    assert "Use `0.0.0.0` only behind a reverse proxy + TLS" in readme
 
 
 def test_ollama_cookbook_runner_does_not_force_public_bind():

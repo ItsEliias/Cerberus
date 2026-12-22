@@ -21,7 +21,7 @@ import time
 import types
 import tempfile
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from unittest.mock import patch
 
 import pytest
 
@@ -90,14 +90,58 @@ def test_enabled_platforms_dict(monkeypatch):
 # CerberusClient tests
 # ---------------------------------------------------------------------------
 
-@pytest.mark.asyncio
-async def test_cerberus_client_creates_session_and_sends():
-    from gateway.config import CerberusConfig
+@pytest.fixture
+def fake_cerberus(monkeypatch):
+    """A fake Cerberus API behind a real httpx client.
+
+    Serves login, endpoint discovery, session creation and the SSE chat stream.
+    Returns the list of requested paths; set ``reply`` on it to change the answer.
+    """
+    import httpx
     import gateway.cerberus_client as cc
 
-    # Clear session cache
     cc._SESSION_CACHE.clear()
     cc._SESSION_LOCKS.clear()
+    monkeypatch.setattr(cc, "_AUTH_COOKIE", None)
+    monkeypatch.setattr(cc, "_DEFAULT_ENDPOINT", None)
+
+    class _Calls(list):
+        reply = "ok"
+
+    calls = _Calls()
+
+    def handler(request):
+        path = request.url.path
+        calls.append(path)
+        if path == "/api/auth/login":
+            return httpx.Response(200, headers={"set-cookie": "cerberus_session=c1; Path=/"})
+        assert request.headers["cookie"] == "cerberus_session=c1"
+        if path == "/api/models":
+            return httpx.Response(200, json={"items": [{"endpoint_id": "ep-1", "models": ["m-1"]}]})
+        if path == "/api/session":
+            assert b"endpoint_id=ep-1" in request.content
+            assert b"is_gateway=true" in request.content
+            return httpx.Response(200, json={"id": "sess-abc-123"})
+        if path == "/api/chat_stream":
+            assert b"session=sess-abc-123" in request.content
+            half = len(calls.reply) // 2
+            deltas = [calls.reply[:half], calls.reply[half:]]
+            body = "".join(f"data: {json.dumps({'delta': d})}\n\n" for d in deltas)
+            return httpx.Response(200, text=body + "data: [DONE]\n\n")
+        return httpx.Response(404)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient",
+        lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
+    )
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_cerberus_client_creates_session_and_sends(fake_cerberus):
+    from gateway.config import CerberusConfig
+    import gateway.cerberus_client as cc
 
     cfg = CerberusConfig(
         api_url="http://localhost:7000",
@@ -105,85 +149,46 @@ async def test_cerberus_client_creates_session_and_sends():
         username="gateway",
         session_model="",
     )
+    fake_cerberus.reply = "Hello from Cerberus"
 
-    session_resp = MagicMock()
-    session_resp.status_code = 200
-    session_resp.json.return_value = {"id": "sess-abc-123"}
-    session_resp.raise_for_status = MagicMock()
-
-    chat_resp = MagicMock()
-    chat_resp.status_code = 200
-    chat_resp.json.return_value = {"response": "Hello from Cerberus"}
-    chat_resp.raise_for_status = MagicMock()
-
-    post_calls = []
-
-    async def fake_post(url, **kwargs):
-        post_calls.append(url)
-        if "/session" in url:
-            return session_resp
-        return chat_resp
-
-    mock_client = MagicMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=False)
-    mock_client.post = fake_post
-
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        result = await cc.send_message(
-            cfg,
-            platform="telegram",
-            chat_id=99,
-            message="hello cerberus",
-        )
+    result = await cc.send_message(
+        cfg,
+        platform="telegram",
+        chat_id=99,
+        message="hello cerberus",
+    )
 
     assert result == "Hello from Cerberus"
-    assert any("/session" in u for u in post_calls)
-    assert any("/api/chat" in u for u in post_calls)
+    assert "/api/session" in fake_cerberus
+    assert "/api/chat_stream" in fake_cerberus
 
 
 @pytest.mark.asyncio
-async def test_cerberus_client_caches_session():
+async def test_cerberus_client_caches_session(fake_cerberus):
     from gateway.config import CerberusConfig
     import gateway.cerberus_client as cc
-
-    cc._SESSION_CACHE.clear()
-    cc._SESSION_LOCKS.clear()
 
     cfg = CerberusConfig(
         api_url="http://localhost:7000",
         token="", username="gw", session_model="",
     )
 
-    session_resp = MagicMock()
-    session_resp.status_code = 200
-    session_resp.json.return_value = {"id": "sess-cached"}
-    session_resp.raise_for_status = MagicMock()
-
-    chat_resp = MagicMock()
-    chat_resp.status_code = 200
-    chat_resp.json.return_value = {"response": "ok"}
-    chat_resp.raise_for_status = MagicMock()
-
-    session_call_count = [0]
-
-    async def fake_post(url, **kwargs):
-        if "/session" in url:
-            session_call_count[0] += 1
-            return session_resp
-        return chat_resp
-
-    mock_client = MagicMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=False)
-    mock_client.post = fake_post
-
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        await cc.send_message(cfg, platform="tg", chat_id=1, message="msg1")
-        await cc.send_message(cfg, platform="tg", chat_id=1, message="msg2")
+    await cc.send_message(cfg, platform="tg", chat_id=1, message="msg1")
+    await cc.send_message(cfg, platform="tg", chat_id=1, message="msg2")
 
     # Session should only be created once
-    assert session_call_count[0] == 1
+    assert fake_cerberus.count("/api/session") == 1
+    assert fake_cerberus.count("/api/chat_stream") == 2
+
+
+def test_gateway_endpoint_env_reaches_the_container(monkeypatch):
+    """The compose file must pass the variable that CerberusConfig reads."""
+    from gateway.config import CerberusConfig
+
+    monkeypatch.setenv("CERBERUS_GATEWAY_ENDPOINT_ID", "ep-9")
+    assert CerberusConfig.from_env().endpoint_id == "ep-9"
+    compose = Path(__file__).resolve().parents[1] / "docker-compose.yml"
+    assert "- CERBERUS_GATEWAY_ENDPOINT_ID=" in compose.read_text(encoding="utf-8")
 
 
 def test_invalidate_session_clears_cache():
@@ -459,16 +464,14 @@ def test_platform_adapter_interface_is_abstract():
 
 
 @pytest.mark.asyncio
-async def test_mock_round_trip_message():
+async def test_mock_round_trip_message(fake_cerberus):
     """Full round-trip: inbound message → Cerberus → reply."""
     from gateway.platforms.base import (
         BasePlatformAdapter, IncomingMessage, OutgoingMessage
     )
     from gateway.config import CerberusConfig
-    import gateway.cerberus_client as cc
 
-    cc._SESSION_CACHE.clear()
-    cc._SESSION_LOCKS.clear()
+    fake_cerberus.reply = "round-trip response"
 
     cerberus = CerberusConfig(
         api_url="http://cerberus:7000",
@@ -492,36 +495,15 @@ async def test_mock_round_trip_message():
 
     adapter = MockAdapter(config=None, cerberus_config=cerberus)
 
-    session_resp = MagicMock()
-    session_resp.status_code = 200
-    session_resp.json.return_value = {"id": "rt-sess"}
-    session_resp.raise_for_status = MagicMock()
-
-    chat_resp = MagicMock()
-    chat_resp.status_code = 200
-    chat_resp.json.return_value = {"response": "round-trip response"}
-    chat_resp.raise_for_status = MagicMock()
-
-    async def fake_post(url, **kwargs):
-        if "/session" in url:
-            return session_resp
-        return chat_resp
-
-    mock_client = MagicMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=False)
-    mock_client.post = fake_post
-
-    with patch("httpx.AsyncClient", return_value=mock_client):
-        msg = IncomingMessage(
-            platform="mock",
-            chat_id=777,
-            user_id=1,
-            username="testuser",
-            text="hello cerberus",
-            message_id=42,
-        )
-        await adapter.on_message(msg)
+    msg = IncomingMessage(
+        platform="mock",
+        chat_id=777,
+        user_id=1,
+        username="testuser",
+        text="hello cerberus",
+        message_id=42,
+    )
+    await adapter.on_message(msg)
 
     assert adapter.sent == ["round-trip response"]
 

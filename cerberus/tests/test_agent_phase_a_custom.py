@@ -1,6 +1,5 @@
 """Phase A tests: custom/editable agents — create, edit, delete, no-resurrect rule."""
 
-import sys
 import uuid
 from unittest.mock import MagicMock, patch
 
@@ -8,16 +7,6 @@ from unittest.mock import MagicMock, patch
 # Stub heavy deps before any imports
 # ---------------------------------------------------------------------------
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext",
-    "sqlalchemy.ext.declarative", "sqlalchemy.ext.hybrid",
-    "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "fastapi", "fastapi.responses",
-    "pydantic",
-    "core.database", "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 import routes.cerberus_agent_routes as agent_mod
 from routes.cerberus_agent_defaults import _DEFAULT_AGENTS

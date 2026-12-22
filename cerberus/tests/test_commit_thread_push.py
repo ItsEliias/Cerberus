@@ -15,13 +15,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
 
 # The git module pulls services.search → would otherwise require the real
 # index. Stub only what we need.
@@ -347,7 +340,7 @@ def test_agent_approval_triggers_push(monkeypatch):
     import src.agent_approval as aa
 
     seen = []
-    def _spy(agent_id, tool_name, preview):
+    def _spy(agent_id, tool_name, preview, owner=None):
         seen.append({"agent_id": agent_id, "tool_name": tool_name, "preview": preview})
     monkeypatch.setattr(aa, "_notify_owner_of_pending_approval", _spy)
 
