@@ -67,6 +67,7 @@ from core.exceptions import (
     LLMServiceError, WebSearchError,
 )
 
+from sqlalchemy.exc import StatementError
 from src.secret_storage import SecretStorageError
 
 import bcrypt as _bcrypt
@@ -560,6 +561,13 @@ async def secret_storage_error_handler(request: Request, exc: SecretStorageError
     # says what to restore; it holds no secret.
     logger.error("Secret not saved: %s", exc)
     return JSONResponse(status_code=503, content={"error": "SECRET_STORAGE_ERROR", "message": str(exc), "detail": str(exc)})
+
+@app.exception_handler(StatementError)
+async def wrapped_secret_storage_error_handler(request: Request, exc: StatementError):
+    # SQLAlchemy wraps what an encrypted column raises.
+    if isinstance(exc.orig, SecretStorageError):
+        return await secret_storage_error_handler(request, exc.orig)
+    raise exc
 
 @app.exception_handler(LLMServiceError)
 async def llm_service_error_handler(request: Request, exc: LLMServiceError):
