@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from core.database import Note, SessionLocal
+from core.middleware import require_admin
 from src.auth_helpers import require_user
 
 logger = logging.getLogger(__name__)
@@ -192,6 +193,10 @@ def setup_git_routes() -> APIRouter:
         request: Request, body: GitSummariseBody,
     ) -> Dict[str, Any]:
         owner = require_user(request)
+        # The default is this app's own checkout. Any other path would let an
+        # account read the history of every repository on the machine.
+        if (body.repo_path or "").strip():
+            require_admin(request)
         repo_path = _validate_repo_path(body.repo_path)
         branch = _validate_branch(body.branch)
 
