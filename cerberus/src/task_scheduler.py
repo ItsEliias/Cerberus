@@ -570,7 +570,8 @@ class TaskScheduler:
             for r in note_q.all():
                 if r[0]:
                     owners.add(r[0])
-            return sorted(owners)
+            from src.auth_helpers import owner_account_gone
+            return sorted(o for o in owners if not owner_account_gone(o))
         except Exception:
             return []
         finally:
@@ -609,6 +610,7 @@ class TaskScheduler:
         db = SessionLocal()
         try:
             now = _utcnow()
+            from src.auth_helpers import owner_account_gone
             async with self._executing_lock:
                 # Snapshot under the lock so we don't race with mid-iteration adds.
                 executing_snapshot = set(self._executing)
@@ -619,8 +621,9 @@ class TaskScheduler:
                     ScheduledTask.id.notin_(executing_snapshot) if executing_snapshot else True,
                 ).all()
                 to_dispatch = []
+                gone = {o for o in {t.owner for t in due} if owner_account_gone(o)}
                 for task in due:
-                    if task.id in self._executing:
+                    if task.id in self._executing or task.owner in gone:
                         continue
                     self._executing.add(task.id)
                     to_dispatch.append(task.id)
@@ -680,7 +683,16 @@ class TaskScheduler:
 
         db = SessionLocal()
         try:
+            from src.auth_helpers import owner_account_gone
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
+            if task and owner_account_gone(task.owner):
+                stale = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if stale and stale.status == "queued":
+                    stale.status = "skipped"
+                    stale.finished_at = _utcnow()
+                    stale.error = "The task's owner no longer has an account"
+                    db.commit()
+                return
             if not task or task.status != "active":
                 # Task was paused/deleted while queued — record that outcome
                 # so the run row doesn't sit as "queued" forever.

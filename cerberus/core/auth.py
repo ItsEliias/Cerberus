@@ -350,9 +350,40 @@ class AuthManager:
                 "is_admin": is_admin,
                 "privileges": dict(ADMIN_PRIVILEGES if is_admin else DEFAULT_PRIVILEGES),
             }
+            self._former_names().pop(username, None)
             self._save()
         logger.info(f"Created user '{username}' (admin={is_admin})")
         return True
+
+    def _former_names(self) -> Dict[str, str]:
+        names = self._config.get("former_usernames")
+        if not isinstance(names, dict):
+            names = self._config["former_usernames"] = {}
+        return names
+
+    def former_name(self, username: str) -> Optional[str]:
+        """"deleted" or "renamed" when an earlier account had this name.
+
+        Data is filed under the username and outlives the account, so a name
+        that was in use is not free for a stranger. An admin can still create
+        the account again, which is also how a forgotten password is replaced
+        without losing anything.
+        """
+        names = self._config.get("former_usernames")
+        return names.get((username or "").strip().lower()) if isinstance(names, dict) else None
+
+    def account_gone(self, username: Optional[str]) -> bool:
+        """True when this owner is a person whose account no longer exists.
+
+        False while the store can't be read or isn't set up, and for built-in
+        owners such as "internal-tool".
+        """
+        name = str(username or "").strip().lower()
+        if not name or name in RESERVED_USERNAMES:
+            return False
+        if not self.is_configured or self._load_error:
+            return False
+        return name not in self.users
 
     def delete_user(self, username: str, requesting_user: str) -> bool:
         """Delete a user. Only admins can delete, and can't delete themselves.
@@ -388,6 +419,7 @@ class AuthManager:
                 logger.warning(f"Failed to revoke API tokens for deleted user '{username}'")
                 return False
             del self._config["users"][username]
+            self._former_names()[username] = "deleted"
             self._save()
         # Purge all sessions belonging to this user. validate_token doesn't
         # cross-check `self.users`, so without this step a deleted user's
@@ -423,7 +455,12 @@ class AuthManager:
                 return False
             if not self.users.get(requesting_user, {}).get("is_admin"):
                 return False
+            if self.former_name(new_username) == "deleted":
+                logger.warning("Refused to rename '%s' to the name of a deleted account", old_username)
+                return False
             self._config.setdefault("users", {})[new_username] = self._config["users"].pop(old_username)
+            self._former_names().pop(new_username, None)
+            self._former_names()[old_username] = "renamed"
             self._save()
 
         renamed_sessions = 0

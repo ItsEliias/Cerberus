@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core.atomic_io import atomic_write_json, atomic_write_text
 from core.auth import AuthManager, PASSWORD_MAX_BYTES, password_too_long, username_error
-from src.constants import DEEP_RESEARCH_DIR, MEMORY_FILE, SKILLS_DIR
+from src.constants import DATA_DIR, DEEP_RESEARCH_DIR, MEMORY_FILE, SKILLS_DIR
 from src.rate_limiter import RateLimiter
 from src.auth_helpers import _auth_disabled
 from src.settings_scrub import project_user_settings, scrub_settings
@@ -103,6 +103,85 @@ def _check_new_password(password: str) -> None:
         raise HTTPException(400, f"Password must be at most {PASSWORD_MAX_BYTES} bytes")
 
 
+def _name_has_leftover_data(username: str) -> bool:
+    """True when rows are still filed under a name that has no account, for
+    example one deleted before former names were recorded."""
+    from sqlalchemy import func
+    from core.database import Base, SessionLocal
+    from routes.prefs_routes import _load as load_prefs
+
+    name = (username or "").strip().lower()
+    prefs = (load_prefs() or {}).get("_users")
+    if isinstance(prefs, dict) and any(str(k).strip().lower() == name for k in prefs):
+        return True
+    with SessionLocal() as db:
+        return any(
+            db.query(m.class_.owner).filter(func.lower(m.class_.owner) == name).first() is not None
+            for m in Base.registry.mappers if hasattr(m.class_, "owner")
+        )
+
+
+def _rename_mail_rows(old: str, new: str) -> None:
+    """Scheduled mail and mail caches live in their own SQLite file."""
+    import sqlite3
+    from contextlib import closing
+    from routes.email_helpers import SCHEDULED_DB
+
+    if not os.path.isfile(SCHEDULED_DB):
+        return
+    with closing(sqlite3.connect(SCHEDULED_DB)) as conn, conn:
+        tables = [t for (t,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        for table in tables:
+            if any(col[1] == "owner" for col in conn.execute(f'PRAGMA table_info("{table}")')):
+                conn.execute(f'UPDATE OR REPLACE "{table}" SET owner=? WHERE lower(owner)=?', (new, old))
+
+
+async def _stop_account_work(request: Request, username: str) -> None:
+    """Stop what is running for a deleted account and forget its devices.
+
+    Work that would start later checks the account itself, see
+    owner_account_gone().
+    """
+    from src import agent_runs
+    from core.database import PushToken, ScheduledTask, SessionLocal
+
+    state = request.app.state
+
+    def is_theirs(owner) -> bool:
+        return str(owner or "").strip().lower() == username
+
+    async def stop_tasks():
+        scheduler = getattr(state, "task_scheduler", None)
+        if scheduler is None:
+            return
+        with SessionLocal() as db:
+            ids = [i for i, owner in db.query(ScheduledTask.id, ScheduledTask.owner) if is_theirs(owner)]
+        for task_id in ids:
+            await scheduler.stop_task(task_id)
+
+    async def stop_research():
+        handler = getattr(state, "research_handler", None)
+        if handler is not None:
+            handler.cancel_owner(username)
+
+    async def stop_chats():
+        sessions = getattr(getattr(state, "session_manager", None), "sessions", None) or {}
+        for session_id, sess in list(sessions.items()):
+            if is_theirs(getattr(sess, "owner", None)):
+                agent_runs.stop(session_id)
+
+    async def forget_devices():
+        with SessionLocal() as db:
+            db.query(PushToken).filter(PushToken.owner == username).delete()
+            db.commit()
+
+    for step in (stop_tasks, stop_research, stop_chats, forget_devices):
+        try:
+            await step()
+        except Exception as e:
+            logger.warning("After deleting '%s', %s failed: %s", username, step.__name__, e)
+
+
 def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
     router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -143,6 +222,10 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         name_error = username_error(body.username)
         if name_error:
             raise HTTPException(400, name_error)
+        # Data outlives the account it was filed under, so a stranger must not
+        # sign up under a name that was in use. An admin can still create it.
+        if auth_manager.former_name(body.username) or await asyncio.to_thread(_name_has_leftover_data, body.username):
+            raise HTTPException(409, "Username already taken")
         ok = await asyncio.to_thread(auth_manager.create_user, body.username, body.password, is_admin=False)
         if not ok:
             raise HTTPException(409, "Username already taken")
@@ -334,6 +417,10 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
             raise HTTPException(404, "User not found")
         if new_username in auth_manager.users:
             raise HTTPException(409, "Username already taken")
+        if auth_manager.former_name(new_username) == "deleted":
+            raise HTTPException(
+                409, "That name belonged to a deleted account whose data is still stored. Choose another name."
+            )
 
         # Gate on auth first. Every mutation below is contingent on this
         # succeeding — doing it last meant a rejected rename (e.g. reserved
@@ -493,6 +580,40 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         except Exception as e:
             logger.warning("Failed to rename skills owner references %s -> %s: %s", old_username, new_username, e)
 
+        # Uploads, indexed personal documents, scheduled mail and per-user
+        # state files are also filed under the username.
+        def _rename_state_files():
+            def slug(name):
+                return "".join(c if (c.isalnum() or c in "-_.@") else "_" for c in name)
+            for prefix in ("note_pings", "email_urgency_state"):
+                old_path = Path(DATA_DIR) / f"{prefix}_{slug(old_username)}.json"
+                new_path = Path(DATA_DIR) / f"{prefix}_{slug(new_username)}.json"
+                if old_path.is_file() and not new_path.exists():
+                    old_path.rename(new_path)
+
+        def _rename_rag_rows():
+            from src import rag_singleton
+            docs = getattr(request.app.state, "personal_docs_manager", None)
+            rag = getattr(docs, "rag_manager", None) or rag_singleton.rag_instance
+            if rag is not None:
+                rag.rename_owner(old_username, new_username)
+
+        def _rename_uploads():
+            handler = getattr(request.app.state, "upload_handler", None)
+            if handler is not None:
+                handler.rename_owner(old_username, new_username)
+
+        for step in (
+            _rename_uploads,
+            lambda: _rename_mail_rows(old_username, new_username),
+            _rename_state_files,
+            _rename_rag_rows,
+        ):
+            try:
+                await asyncio.to_thread(step)
+            except Exception as e:
+                logger.warning("Failed to move stored data %s -> %s: %s", old_username, new_username, e)
+
         # The in-memory session cache (session_manager.sessions) stores each
         # session's owner at load time. Without this patch the renamed user's
         # sessions are invisible on the next /api/sessions call because
@@ -569,6 +690,7 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         # cached token keeps authenticating until some other token op or a
         # restart clears the cache. Mirror what the token routes do.
         _invalidate_api_token_cache()
+        await _stop_account_work(request, body.username.strip().lower())
         return {"ok": True}
 
     # ---- Feature visibility (admin-managed) ----
