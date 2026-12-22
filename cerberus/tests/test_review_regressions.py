@@ -10,6 +10,16 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.preset_manager import PresetManager
+from tests.helpers.import_state import preserve_import_state
+
+
+@pytest.fixture(autouse=True)
+def _restore_reimported_modules():
+    """Tests below re-import these against stubs; put the originals back after."""
+    with preserve_import_state(
+        "routes.model_routes", "routes.chat_routes", "routes.session_routes",
+    ):
+        yield
 
 
 class _FakeColumn:
