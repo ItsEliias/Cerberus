@@ -478,6 +478,10 @@ function _pickDefaultVoice(voices) {
   return maleish?.name || en[0]?.name || voices[0]?.name || '';
 }
 
+function _escVoice(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+}
+
 function _populateVoices() {
   const sels = [_el('cerberus-voice-tts-voice'), _el('cerberus-home-tts-voice')].filter(Boolean);
   if (!sels.length || !window.speechSynthesis) return;
@@ -487,7 +491,7 @@ function _populateVoices() {
     _savePrefs();
   }
   const html = '<option value="">System default</option>' + voices.map(v => `
-    <option value="${v.name.replace(/"/g, '&quot;')}"${_selectedVoice === v.name ? ' selected' : ''}>${v.name} (${v.lang})</option>
+    <option value="${_escVoice(v.name)}"${_selectedVoice === v.name ? ' selected' : ''}>${_escVoice(v.name)} (${_escVoice(v.lang)})</option>
   `).join('');
   sels.forEach(sel => { sel.innerHTML = html; });
 
@@ -1757,7 +1761,7 @@ export function closeVoiceMode() {
 function _renderWakePhrases() {
   const el = _el('cerberus-voice-wake-phrases');
   if (!el) return;
-  el.innerHTML = _wakePhrases.map(p => `<span class="cerberus-voice-wake-chip">${p}</span>`).join('');
+  el.innerHTML = _wakePhrases.map(p => `<span class="cerberus-voice-wake-chip">${_escVoice(p)}</span>`).join('');
 }
 
 function _bindEvents() {

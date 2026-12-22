@@ -1230,7 +1230,8 @@ async function _composeNew() {
 function _esc(text) {
   const div = document.createElement('div');
   div.textContent = text || '';
-  return div.innerHTML;
+  // innerHTML leaves quotes alone; this is also used inside attributes.
+  return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _senderColor(name) {

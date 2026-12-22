@@ -326,7 +326,7 @@ export function buildTraderTab() {
     <div id="cc-trader-briefs-body">
       <div class="cc-trader-loading">LOADING…</div>
     </div>
-    <button class="cc-trader-btn" id="cc-trader-gen-btn" onclick="window._traderGenerateBriefs()">
+    <button class="cc-trader-btn" id="cc-trader-gen-btn">
       GENERATE BRIEFS
     </button>
   </div>
@@ -433,13 +433,13 @@ function _renderMarketCards(markets) {
 function _renderBriefCards(briefs) {
   const rows = briefs.slice(0, 8).map(b => {
     const dir      = _esc(b.direction || 'PASS');
-    const conf     = b.confidence != null ? `${b.confidence}%` : '—';
+    const conf     = b.confidence != null ? `${_esc(b.confidence)}%` : '—';
     const rationale = _esc(b.rationale || '');
     const ticker   = _esc(b.contract_ticker || '');
     const ts       = b.created_at ? new Date(b.created_at).toLocaleString() : '';
     const briefId  = _esc(b.id || '');
     const canOrder = dir !== 'PASS' && briefId;
-    return `<div class="cc-trader-brief-row" onclick="window._traderToggleCandidate('${briefId}', this)">
+    return `<div class="cc-trader-brief-row" data-brief-id="${briefId}">
       <div class="cc-trader-brief-header">
         <span class="cc-trader-brief-ticker">${ticker}</span>
         <span class="cc-trader-brief-dir cc-trader-brief-dir--${dir}">${dir}</span>
@@ -533,8 +533,8 @@ function _applyStatus(root, s) {
     posEl.innerHTML = open.length === 0
       ? '<div class="cc-trader-empty">NO POSITIONS</div>'
       : open.map(t => `<div class="cc-trader-stat-row">
-          <span class="cc-trader-stat-label">${_esc(t.contract)} · ${t.side.toUpperCase()} x${t.size}</span>
-          <span class="cc-trader-stat-value">¢${t.fill_price_cents} entry</span>
+          <span class="cc-trader-stat-label">${_esc(t.contract)} · ${_esc(t.side.toUpperCase())} x${_esc(t.size)}</span>
+          <span class="cc-trader-stat-value">¢${_esc(t.fill_price_cents)} entry</span>
         </div>`).join('');
   }
 }
@@ -587,21 +587,21 @@ window._traderToggleCandidate = async function(briefId, rowEl) {
 function _renderCandidate(c, briefId) {
   const ticker    = _esc(c.ticker || '');
   const side      = _esc(c.side || 'buy');
-  const priceStr  = c.live_price_cents != null ? `¢${c.live_price_cents} live` : 'PRICE UNAVAILABLE';
+  const priceStr  = c.live_price_cents != null ? `¢${_esc(c.live_price_cents)} live` : 'PRICE UNAVAILABLE';
   const priceCents = c.live_price_cents != null ? c.live_price_cents : 0;
   const disabled  = _killArmed || priceCents === 0 ? 'disabled' : '';
   const killMsg   = _killArmed ? '<span class="cc-trader-order-btn--kill-msg">KILL SWITCH ARMED</span>' : '';
   const formId    = `order-form-${briefId}`;
 
   return `<div class="cc-trader-candidate">
-    <div class="cc-trader-candidate-price">${ticker} · ${side.toUpperCase()} · ${priceStr}</div>
+    <div class="cc-trader-candidate-price">${ticker} · ${_esc(String(c.side || 'buy').toUpperCase())} · ${priceStr}</div>
     <div class="cc-trader-order-row">
       <span style="font-size:9px;opacity:0.5;letter-spacing:0.08em">SIZE</span>
       <input type="number" class="cc-trader-size-input" id="${formId}-size"
         value="1" min="1" max="100" step="1">
       <button class="cc-trader-order-btn" ${disabled}
-        onclick="window._traderPlaceOrder('${briefId}', '${_esc(c.ticker || '')}', '${side}', ${priceCents}, '${formId}')">
-        PLACE PAPER ${side.toUpperCase()}
+        data-ticker="${ticker}" data-side="${side}" data-price="${_esc(priceCents)}">
+        PLACE PAPER ${_esc(String(c.side || 'buy').toUpperCase())}
       </button>
       ${killMsg}
     </div>
@@ -652,7 +652,7 @@ window._traderPlaceOrder = async function(briefId, ticker, side, priceCents, for
       if (statsEl) await _loadStats(statsEl);
     }
   } catch (e) {
-    resultEl.textContent = `ERROR — ${_esc(e.message)}`;
+    resultEl.textContent = `ERROR — ${e.message}`;
   }
 };
 
@@ -684,6 +684,30 @@ window._traderGenerateBriefs = async function() {
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
+// One delegated listener instead of onclick="..." strings: tickers and sides
+// come from market data and model output, and HTML-escaping does not protect a
+// value that is pasted into inline script.
+function _wireClicks(root) {
+  if (root._traderClicksWired) return;
+  root._traderClicksWired = true;
+  root.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    if (target.closest('#cc-trader-gen-btn')) { window._traderGenerateBriefs(); return; }
+    const row = target.closest('.cc-trader-brief-row');
+    if (!row) return;
+    const briefId = row.dataset.briefId;
+    const order = target.closest('.cc-trader-order-btn');
+    if (order) {
+      window._traderPlaceOrder(briefId, order.dataset.ticker, order.dataset.side,
+        Number(order.dataset.price) || 0, `order-form-${briefId}`);
+      return;
+    }
+    if (target.closest('.cc-trader-candidate')) return; // size field etc.
+    window._traderToggleCandidate(briefId, row);
+  });
+}
+
 export function loadTrader(root) {
   if (!root) return;
   _ensureStyles();
@@ -694,6 +718,8 @@ export function loadTrader(root) {
       '<div class="cc-trader-access-denied">ADMIN ACCESS REQUIRED</div>';
     return;
   }
+
+  _wireClicks(root);
 
   // Phase 1: market data + research briefs
   const marketsEl = root.querySelector('#cc-trader-markets-body');
@@ -712,7 +738,7 @@ export function loadTrader(root) {
 function _esc(str) {
   return String(str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _fmtVol(n) {

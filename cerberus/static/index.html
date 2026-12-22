@@ -3280,7 +3280,7 @@
   });
   // Rail badge — CC iframe postMessages vitals alerts here
   window.addEventListener('message', function(e) {
-    if (!e.data || e.data.type !== 'cc-badge') return;
+    if (e.origin !== window.location.origin || !e.data || e.data.type !== 'cc-badge') return;
     if (panel.style.display === 'block') { btn.classList.remove('cc-alert'); return; }
     e.data.level === 'warn' ? btn.classList.add('cc-alert') : btn.classList.remove('cc-alert');
   });

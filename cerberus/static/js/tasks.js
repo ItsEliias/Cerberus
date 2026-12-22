@@ -864,7 +864,8 @@ function _btn(label, onClick) {
 function _esc(s) {
   const d = document.createElement('div');
   d.textContent = s;
-  return d.innerHTML;
+  // innerHTML leaves quotes alone; this is also used inside attributes.
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // Long-press a task card (mobile) to open its ⋮ actions menu. Hold 500ms;
@@ -1079,7 +1080,7 @@ function _showForm(existing, initTaskType, initTriggerType) {
       const placeholder = taskType === 'research' ? 'What should be researched?' : 'What should the AI do?';
       typeOpts.innerHTML = `
         <label class="task-form-label">${taskType === 'research' ? 'Research question' : 'Prompt'}</label>
-        <textarea id="task-form-prompt" class="task-form-input task-form-textarea" rows="4" placeholder="${placeholder}">${existing?.prompt || ''}</textarea>
+        <textarea id="task-form-prompt" class="task-form-input task-form-textarea" rows="4" placeholder="${placeholder}">${_esc(existing?.prompt || '')}</textarea>
       `;
     } else {
       typeOpts.innerHTML = `
@@ -1246,7 +1247,7 @@ function _showForm(existing, initTaskType, initTriggerType) {
           <option value="">Loading…</option>
         </select>
         <label class="task-form-label">Every N occurrences</label>
-        <input type="number" id="task-form-trigger-count" class="task-form-input" min="1" max="1000" value="${existing?.trigger_count || 5}" />
+        <input type="number" id="task-form-trigger-count" class="task-form-input" min="1" max="1000" value="${_esc(String(existing?.trigger_count || 5))}" />
       `;
       _fetchEvents().then(events => {
         const sel = document.getElementById('task-form-event');
@@ -1266,7 +1267,7 @@ function _showForm(existing, initTaskType, initTriggerType) {
         triggerOpts.innerHTML = `
           <label class="task-form-label">Webhook URL</label>
           <div style="display:flex;gap:4px;align-items:center;">
-            <input type="text" class="task-form-input" value="${url}" readonly style="flex:1;font-size:11px;opacity:0.8;" id="task-form-webhook-url" />
+            <input type="text" class="task-form-input" value="${_esc(url)}" readonly style="flex:1;font-size:11px;opacity:0.8;" id="task-form-webhook-url" />
             <button class="task-btn" id="task-form-webhook-copy" style="white-space:nowrap;">Copy</button>
           </div>
           <div style="font-size:10px;opacity:0.4;margin-top:4px;">POST this URL from any external service to trigger the task. No auth needed.</div>
@@ -1539,7 +1540,7 @@ async function _showRunHistory(taskId, taskName) {
       html += `<div class="task-run-item ${statusClass}">
         <div class="task-run-item-header">
           ${_statusDot(run.status === 'success' ? 'active' : run.status)}
-          <span>${run.status}</span>
+          <span>${_esc(run.status)}</span>
           ${run.model ? `<span class="task-run-model" style="font-size:10px;opacity:0.5;">${_esc(run.model.split('/').pop())}</span>` : ''}
           <span class="task-run-time" title="${run.started_at ? _esc(_relativeTime(run.started_at)) : ''}">${run.started_at ? _absoluteTime(run.started_at) : ''}</span>
         </div>

@@ -170,7 +170,7 @@ function _renderBriefing() {
           <button type="button" class="cerberus-briefing-project-btn" data-briefing-project="${_esc(p.project_id || '')}" title="Open Project HQ">
             <strong>${_esc(p.name || 'Project')}</strong>
           </button>
-          <span class="cerberus-briefing-score">${p.potential_score ?? p.score ?? '—'}</span>
+          <span class="cerberus-briefing-score">${_esc(p.potential_score ?? p.score ?? '—')}</span>
           ${p.stage ? `<span class="cerberus-briefing-stage">${_esc(p.stage)}</span>` : ''}
         </li>`).join('')
       : '<li class="cerberus-mc-empty">No indexed projects yet.</li>';
@@ -241,7 +241,7 @@ function _renderAgents() {
   list.innerHTML = _agents.map(a => `
     <div class="cerberus-home-agent cerberus-home-agent--compact" data-agent-id="${_esc(a.id)}">
       <span class="cerberus-home-agent-name">${_esc(a.name)}</span>
-      <span class="cerberus-home-agent-status cerberus-home-agent-status--${_esc(a.status)}">${_statusLabel(a.status)}</span>
+      <span class="cerberus-home-agent-status cerberus-home-agent-status--${_esc(a.status)}">${_esc(_statusLabel(a.status))}</span>
     </div>
   `).join('');
 }

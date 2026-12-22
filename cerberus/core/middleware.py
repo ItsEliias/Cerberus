@@ -1,6 +1,8 @@
 # src/middleware.py
 # Shared middleware, decorators, and request helpers
 
+import base64
+import hashlib
 import os
 import re
 import secrets
@@ -36,6 +38,50 @@ def reject_internal_tool_request(request: Request) -> None:
     """Refuse a route to the agent's loopback: its effect is a person's to decide."""
     if is_internal_tool_request(request):
         raise HTTPException(403, "This can't be done from chat. Use the app.")
+
+
+# The only CDN files the app loads (static/index.html, static/js/codeRunner.js).
+# Naming the whole host would let any injected markup pull in any npm package,
+# because jsDelivr serves all of them.
+_CDN_SCRIPTS = (
+    "https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js "
+    "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js "
+    "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/"
+)
+
+_CC_APP_INDEX = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "static", "cc-app", "index.html",
+)
+_INLINE_SCRIPT_RE = re.compile(
+    r"<script(?![^>]*\ssrc\s*=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL
+)
+_cc_app_hash_cache: dict = {}
+
+
+def _inline_script_hashes(html_path: str) -> str:
+    """CSP hash sources for a static page's own inline scripts.
+
+    The page is served as a plain file, so it cannot carry a nonce. Re-read only
+    when the file changes. Returns "" when the page cannot be read.
+    """
+    try:
+        stat = os.stat(html_path)
+        key = (stat.st_mtime_ns, stat.st_size)
+        cached = _cc_app_hash_cache.get(html_path)
+        if cached and cached[0] == key:
+            return cached[1]
+        # Universal newlines: browsers hash the script after CRLF -> LF.
+        with open(html_path, encoding="utf-8") as fh:
+            page = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    hashes = " ".join(
+        "'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode()
+        for s in _INLINE_SCRIPT_RE.findall(page)
+    )
+    _cc_app_hash_cache[html_path] = (key, hashes)
+    return hashes
 
 
 def is_cors_preflight(method: str, headers) -> bool:
@@ -177,12 +223,31 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             # sandbox="allow-scripts" attribute provides isolation.
             # Don't overwrite the route's own restrictive CSP either.
             pass
-        elif is_command_center or is_cc_app:
+        elif is_command_center:
             # Command Center is embedded in the Cerberus sidebar overlay.
             # Skip X-Frame-Options / frame-ancestors so the browser will
-            # actually render it. Applies to both the proxy route and the
-            # vendored React build at /static/cc-app/.
+            # actually render it.
             pass
+        elif is_cc_app:
+            # Same-origin iframe in the sidebar, showing chat, research and
+            # contact text. Framing by the app itself stays allowed; scripts are
+            # limited to our own files plus the page's own inline script.
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
+            inline = _inline_script_hashes(_CC_APP_INDEX)
+            # Without the hashes the policy would block the page's own bootstrap.
+            if inline:
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; "
+                    f"script-src 'self' {inline}; "
+                    "style-src 'self' 'unsafe-inline'; "
+                    "font-src 'self' data:; "
+                    "img-src 'self' data: blob: https:; "
+                    "media-src 'self' data: blob:; "
+                    "connect-src 'self'; "
+                    "object-src 'none'; "
+                    "base-uri 'self'; "
+                    "frame-ancestors 'self'"
+                )
         elif is_document_pdf_preview:
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
             response.headers["Content-Security-Policy"] = (
@@ -199,7 +264,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             # don't execute script, the residual risk is visual-only.
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; "
-                f"script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net; "
+                f"script-src 'self' 'nonce-{nonce}' {_CDN_SCRIPTS}; "
                 "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                 "font-src 'self' https://cdn.jsdelivr.net; "
                 "img-src 'self' data: blob:; "
@@ -210,6 +275,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 # terminallink :8002). They run as separate same-host services
                 # and are loaded cross-origin in iframes from the Cerberus rail.
                 "frame-src 'self' http://127.0.0.1:8001 http://127.0.0.1:8002; "
+                "object-src 'none'; "
+                "base-uri 'self'; "
                 "frame-ancestors 'none'"
             )
         return response

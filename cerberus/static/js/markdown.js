@@ -75,6 +75,22 @@ const _ALLOWED_HTML_URL_ATTRS = new Set([
   'href', 'src', 'srcset', 'xlink:href', 'action', 'formaction', 'background', 'poster',
 ]);
 
+// Everything else is dropped. The page wires its buttons through document-level
+// click delegation (`.run-code[data-code]` runs a command on the server,
+// `.model-endpoint-add-btn[data-*]` registers an endpoint), so a preserved
+// class, id or data-* attribute lets untrusted markup dress up an innocent link
+// as one of those controls. `name`/`form`/`popovertarget`/`command` reach
+// outside the fragment in similar ways.
+const _ALLOWED_HTML_ATTRS = new Set([
+  'href', 'src', 'srcset', 'sizes', 'alt', 'title', 'target', 'rel', 'class', 'style',
+  'width', 'height', 'align', 'valign', 'dir', 'lang', 'open', 'cite', 'datetime',
+  'colspan', 'rowspan', 'span', 'scope', 'headers', 'border', 'cellpadding', 'cellspacing',
+  'start', 'reversed', 'value', 'type', 'checked', 'disabled', 'color', 'size', 'face', 'bgcolor',
+  'controls', 'loop', 'muted', 'poster', 'role', 'aria-label', 'aria-hidden',
+]);
+// Presentational classes this renderer itself emits; none has a click handler.
+const _ALLOWED_HTML_CLASS_RE = /^(?:chat-link|emoji|language-[\w+-]+|task-(?:item|done|check|text))$/;
+
 function _compactUrlSchemeValue(value) {
   return String(value || '').replace(/[\u0000-\u0020\u007f-\u009f]+/g, '').toLowerCase();
 }
@@ -87,9 +103,20 @@ function _isDangerousSrcset(value) {
   return String(value || '').split(',').some(candidate => _isDangerousUrl(candidate));
 }
 
+function _trimLeadingNewlines(el) {
+  const first = el.firstChild;
+  if (first && first.nodeType === 3) first.data = first.data.replace(/^[\r\n]+/, '');
+}
+
 function _cleanAllowedHtmlOnce(htmlString) {
   const tpl = document.createElement('template');
   tpl.innerHTML = htmlString;
+  // Forms go first and through the prototype: `<input name="tagName">` inside
+  // one would otherwise shadow the very properties this walk relies on.
+  tpl.content.querySelectorAll('form').forEach(form => Element.prototype.remove.call(form));
+  // The parser drops one leading newline of a <pre> per round, which would keep
+  // the fixpoint loop below from settling.
+  tpl.content.querySelectorAll('pre, textarea').forEach(_trimLeadingNewlines);
   for (const el of Array.from(tpl.content.querySelectorAll('*'))) {
     // Upper-case the tag for comparison: HTML tagNames are upper-case, but
     // SVG/MathML elements preserve their original (lower/camel) case, so a
@@ -106,12 +133,33 @@ function _cleanAllowedHtmlOnce(htmlString) {
         el.removeAttribute(attr.name);
         continue;
       }
+      if (!_ALLOWED_HTML_ATTRS.has(name)) {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (name === 'class') {
+        const kept = attr.value.split(/\s+/).filter(c => _ALLOWED_HTML_CLASS_RE.test(c));
+        if (!kept.length) el.removeAttribute(attr.name);
+        else if (kept.join(' ') !== attr.value) el.setAttribute(attr.name, kept.join(' '));
+        continue;
+      }
       if (name === 'style') {
         const value = _compactUrlSchemeValue(attr.value);
-        if (/javascript:|vbscript:|data:|expression\(/.test(value)) {
+        // Escapes and comments can spell any property or function name, and
+        // fixed/absolute/sticky boxes can cover the app's own controls.
+        if (/javascript:|vbscript:|data:|expression\(/.test(value)
+            || /[\\<>]|\/\*|(?:^|;)position:(?!static|relative)/.test(value)) {
           el.removeAttribute(attr.name);
         }
         continue;
+      }
+      // Later passes work on the serialized string and split it on `<...>`.
+      // Browsers used to leave < and > unescaped inside attribute values, so
+      // one here could end the tag early for those passes.
+      if (/[<>]/.test(attr.value)) {
+        el.setAttribute(attr.name, _ALLOWED_HTML_URL_ATTRS.has(name)
+          ? attr.value.replace(/</g, '%3C').replace(/>/g, '%3E')
+          : attr.value.replace(/</g, '\u2039').replace(/>/g, '\u203a'));
       }
       // Neutralize javascript:/vbscript:/data: in URL-bearing attributes.
       // Strip control/space chars first so e.g. "java\tscript:" can't slip by.
@@ -121,11 +169,15 @@ function _cleanAllowedHtmlOnce(htmlString) {
         }
       }
     }
+    // A link that opens a new tab must not hand it a reference back to the app.
+    if (el.hasAttribute('target') && el.getAttribute('rel') !== 'noopener noreferrer') {
+      el.setAttribute('rel', 'noopener noreferrer');
+    }
   }
   return tpl.innerHTML;
 }
 
-function sanitizeAllowedHtml(html) {
+export function sanitizeAllowedHtml(html) {
   const raw = String(html == null ? '' : html);
   // Non-browser context (e.g. a future SSR/Node import): fail closed by
   // escaping rather than trusting the markup.
@@ -136,10 +188,11 @@ function sanitizeAllowedHtml(html) {
   let out = raw;
   for (let i = 0; i < 4; i++) {
     const next = _cleanAllowedHtmlOnce(out);
-    if (next === out) break;
+    if (next === out) return out;
     out = next;
   }
-  return out;
+  // Still changing shape after four rounds: treat it as hostile, show the text.
+  return escapeHtml(raw);
 }
 
 /**
@@ -473,6 +526,10 @@ export function mdToHtml(src, opts) {
   const codeBlocks = [];
   const mermaidBlocks = [];
   let s = (src ?? '');
+  // Placeholder tag for this render. Without it, source text that spells
+  // `___CODE_BLOCK_0___` itself (e.g. in a link URL) gets a rendered block
+  // pasted into the middle of an attribute.
+  const phId = Math.random().toString(36).slice(2, 12);
 
   // Extract fenced code blocks before any markdown/HTML preservation passes.
   // Otherwise placeholders from the allowed-HTML sanitizer (e.g.
@@ -490,13 +547,13 @@ export function mdToHtml(src, opts) {
     if (lang && lang.toLowerCase() === 'mermaid') {
       const mermaidId = 'mermaid-' + Date.now() + '-' + mermaidBlocks.length;
       const raw = cleaned.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-      const placeholder = `___MERMAID_BLOCK_${mermaidBlocks.length}___`;
+      const placeholder = `___MERMAID_BLOCK_${phId}_${mermaidBlocks.length}___`;
       mermaidBlocks.push(`<div class="mermaid-container"><pre class="mermaid" id="${mermaidId}">${escapeHtml(raw)}</pre></div>`);
       return placeholder;
     }
 
     const escaped = cleaned.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    const placeholder = `___CODE_BLOCK_${codeBlocks.length}___`;
+    const placeholder = `___CODE_BLOCK_${phId}_${codeBlocks.length}___`;
 
     const langClass = lang ? ` class="language-${lang}"` : '';
     const runnableLangs = ['python','py','javascript','js','html','bash','sh','shell','zsh'];
@@ -568,14 +625,14 @@ export function mdToHtml(src, opts) {
   // Extract <details>...</details> blocks and replace with placeholders
   // Default to open so agent output is visible
   s = s.replace(/<details>([\s\S]*?)<\/details>/gi, (match) => {
-    const placeholder = `___ALLOWED_HTML_${allowedHtmlBlocks.length}___`;
+    const placeholder = `___ALLOWED_HTML_${phId}_${allowedHtmlBlocks.length}___`;
     allowedHtmlBlocks.push(sanitizeAllowedHtml(match.replace(/<details>/i, '<details open>')));
     return placeholder;
   });
 
   // ALSO preserve <a> tags the same way (they're now in the HTML from markdown conversion)
   s = s.replace(/<a\s+[^>]*>.*?<\/a>/gi, (match) => {
-    const placeholder = `___ALLOWED_HTML_${allowedHtmlBlocks.length}___`;
+    const placeholder = `___ALLOWED_HTML_${phId}_${allowedHtmlBlocks.length}___`;
     allowedHtmlBlocks.push(sanitizeAllowedHtml(match));
     return placeholder;
   });
@@ -593,7 +650,7 @@ export function mdToHtml(src, opts) {
     s = s.replace(/\\\[([\s\S]*?)\\\]/g, (match, math) => {
       try {
         const raw = math.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-        const placeholder = `___MATH_BLOCK_${mathBlocks.length}___`;
+        const placeholder = `___MATH_BLOCK_${phId}_${mathBlocks.length}___`;
         mathBlocks.push(katex.renderToString(raw.trim(), { displayMode: true, throwOnError: false }));
         return placeholder;
       } catch (e) { return match; }
@@ -603,7 +660,7 @@ export function mdToHtml(src, opts) {
     s = s.replace(/\\\(([^\n]*?)\\\)/g, (match, math) => {
       try {
         const raw = math.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-        const placeholder = `___MATH_BLOCK_${mathBlocks.length}___`;
+        const placeholder = `___MATH_BLOCK_${phId}_${mathBlocks.length}___`;
         mathBlocks.push(katex.renderToString(raw.trim(), { displayMode: false, throwOnError: false }));
         return placeholder;
       } catch (e) { return match; }
@@ -612,7 +669,7 @@ export function mdToHtml(src, opts) {
     s = s.replace(/\$\$([\s\S]*?)\$\$/g, (match, math) => {
       try {
         const raw = math.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-        const placeholder = `___MATH_BLOCK_${mathBlocks.length}___`;
+        const placeholder = `___MATH_BLOCK_${phId}_${mathBlocks.length}___`;
         mathBlocks.push(katex.renderToString(raw.trim(), { displayMode: true, throwOnError: false }));
         return placeholder;
       } catch (e) { return match; }
@@ -621,7 +678,7 @@ export function mdToHtml(src, opts) {
     s = s.replace(/(?<!\$)\$(?!\$)([^\$\n]+?)\$(?!\$)/g, (match, math) => {
       try {
         const raw = math.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-        const placeholder = `___MATH_BLOCK_${mathBlocks.length}___`;
+        const placeholder = `___MATH_BLOCK_${phId}_${mathBlocks.length}___`;
         mathBlocks.push(katex.renderToString(raw.trim(), { displayMode: false, throwOnError: false }));
         return placeholder;
       } catch (e) { return match; }
@@ -719,22 +776,22 @@ export function mdToHtml(src, opts) {
 
   // CRITICAL: Restore allowed HTML blocks first
   allowedHtmlBlocks.forEach((block, index) => {
-    s = s.replace(`___ALLOWED_HTML_${index}___`, block);
+    s = s.replace(`___ALLOWED_HTML_${phId}_${index}___`, () => block);
   });
 
   // Restore math blocks
   mathBlocks.forEach((block, index) => {
-    s = s.replace(`___MATH_BLOCK_${index}___`, block);
+    s = s.replace(`___MATH_BLOCK_${phId}_${index}___`, () => block);
   });
 
   // Restore mermaid diagram blocks
   mermaidBlocks.forEach((block, index) => {
-    s = s.replace(`___MERMAID_BLOCK_${index}___`, block);
+    s = s.replace(`___MERMAID_BLOCK_${phId}_${index}___`, () => block);
   });
 
   // CRITICAL: Restore code blocks at the end
   codeBlocks.forEach((block, index) => {
-    s = s.replace(`___CODE_BLOCK_${index}___`, block);
+    s = s.replace(`___CODE_BLOCK_${phId}_${index}___`, () => block);
   });
 
   return _useSvgEmoji() ? svgifyEmoji(s, opts) : s;
@@ -789,6 +846,7 @@ export function renderMermaid(container) {
 const markdownModule = {
   escapeHtml,
   mdToHtml,
+  sanitizeAllowedHtml,
   squashOutsideCode,
   renderContent,
   processWithThinking,
@@ -805,7 +863,7 @@ export default markdownModule;
 // Mermaid is loaded async so it cannot delay the app shell.
 function initMermaid() {
   if (!window.mermaid || window.__cerberusMermaidReady) return;
-  window.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  window.mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
   window.__cerberusMermaidReady = true;
 }
 window.cerberusInitMermaid = initMermaid;

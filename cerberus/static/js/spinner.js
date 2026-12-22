@@ -276,7 +276,8 @@ class Spinner {
       display = this.message;
     }
 
-    this.element.innerHTML = display;
+    // Messages can carry page titles and queries, so never as markup.
+    this.element.textContent = display;
   }
 
   /**
