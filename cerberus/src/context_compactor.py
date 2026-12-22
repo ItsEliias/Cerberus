@@ -212,6 +212,11 @@ def _truncate_message_to_token_budget(msg: Dict[str, Any], token_budget: int) ->
     return _truncate_tool_call_args(out, token_budget)
 
 
+# Four exchanges. Larger keeps the start of the chat still for longer, smaller
+# forgets less.
+_TRIM_STEP = 8
+
+
 def trim_for_context(messages: List[Dict], context_length: int, reserve_tokens: int = 512) -> List[Dict]:
     """Trim system messages to fit within context_length.
 
@@ -281,8 +286,14 @@ def trim_for_context(messages: List[Dict], context_length: int, reserve_tokens: 
     if len(prior_convo) >= PROTECT_RECENT:
         old_msgs = prior_convo[:-(PROTECT_RECENT - 1)]
         recent_msgs = prior_convo[-(PROTECT_RECENT - 1):] + current_msg
-        while old_msgs and estimate_tokens(essential_system + old_msgs + recent_msgs) > budget:
-            old_msgs.pop(0)
+        drop = 0
+        while drop < len(old_msgs) and estimate_tokens(essential_system + old_msgs[drop:] + recent_msgs) > budget:
+            drop += 1
+        # Drop in steps. Dropping one more message on every turn would change the
+        # start of the conversation each time, and no provider could reuse it.
+        if drop:
+            drop = min(len(old_msgs), -(-drop // _TRIM_STEP) * _TRIM_STEP)
+        old_msgs = old_msgs[drop:]
         convo_msgs = old_msgs + recent_msgs
     else:
         convo_msgs = prior_convo + current_msg
