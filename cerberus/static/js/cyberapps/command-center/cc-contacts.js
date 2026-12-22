@@ -404,57 +404,57 @@ function _ensureContactsStyles() {
 .cc-contacts-panel {
   margin: 8px 12px 4px;
   padding: 10px 12px;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 3%, transparent);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  border: 1px solid var(--cc-border, var(--border));
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 3%, transparent);
+  font-family: var(--font-mono);
 }
 .cc-contacts-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cc-contacts-header .cc-agents-tab-title { flex: 1; }
 .cc-contacts-new-btn, .cc-contacts-export-btn, .cc-contacts-btn, .cc-contacts-close {
   -webkit-appearance: none; appearance: none;
   background: transparent;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 70%, transparent);
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--fg-secondary);
   font-family: inherit;
-  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
   padding: 4px 9px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 .cc-contacts-new-btn:hover, .cc-contacts-export-btn:hover,
 .cc-contacts-btn:hover, .cc-contacts-close:hover {
-  color: var(--cc-crimson, var(--red, #c0392b));
-  border-color: var(--cc-crimson, var(--red, #c0392b));
+  color: var(--accent-text);
+  border-color: var(--cc-crimson, var(--red));
 }
 .cc-contacts-btn:disabled, .cc-contacts-export-btn:disabled { opacity: 0.5; cursor: wait; }
 .cc-contacts-primary {
-  color: var(--cc-crimson, var(--red, #c0392b));
-  border-color: var(--cc-crimson, var(--red, #c0392b));
-  background: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 10%, transparent);
+  color: var(--accent-text);
+  border-color: var(--cc-crimson, var(--red));
+  background: color-mix(in srgb, var(--cc-crimson, var(--red)) 10%, transparent);
 }
 .cc-contacts-danger {
-  color: var(--cc-crimson, var(--red, #c0392b));
-  border-color: var(--cc-crimson, var(--red, #c0392b));
+  color: var(--accent-text);
+  border-color: var(--cc-crimson, var(--red));
 }
 .cc-contacts-armed {
-  background: color-mix(in srgb, var(--cc-crimson, var(--red, #c0392b)) 18%, transparent);
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  background: color-mix(in srgb, var(--cc-crimson, var(--red)) 18%, transparent);
+  color: var(--cc-fg, var(--fg));
 }
 
 .cc-contacts-search {
   -webkit-appearance: none; appearance: none;
   width: 100%; box-sizing: border-box;
-  background: var(--cc-void-mid, var(--bg, #1a1d23));
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  background: var(--cc-void-mid, var(--bg));
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--cc-fg, var(--fg));
   font-family: inherit;
   font-size: 11px; letter-spacing: 0.04em;
   padding: 6px 9px;
   outline: none;
   margin-bottom: 6px;
 }
-.cc-contacts-search:focus { border-color: var(--cc-crimson, var(--red, #c0392b)); }
-.cc-contacts-search::placeholder { color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 40%, transparent); }
+.cc-contacts-search:focus { border-color: var(--cc-crimson, var(--red)); }
+.cc-contacts-search::placeholder { color: var(--fg-muted); }
 
 .cc-contacts-list { display: flex; flex-direction: column; }
 .cc-contacts-row {
@@ -463,23 +463,23 @@ function _ensureContactsStyles() {
   align-items: baseline;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  border-bottom: 1px solid var(--cc-border, var(--border));
   cursor: pointer;
   transition: background 0.15s;
 }
 .cc-contacts-row:hover {
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 6%, transparent);
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 6%, transparent);
 }
 .cc-contacts-row:last-child { border-bottom: none; }
 .cc-contacts-name {
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
+  font-family: var(--font-display);
   font-size: 12px; letter-spacing: 0.06em;
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  color: var(--cc-fg, var(--fg));
 }
 .cc-contacts-meta {
   font-family: inherit;
   font-size: 10px; letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 50%, transparent);
+  color: var(--fg-muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   min-width: 0;
 }
@@ -487,8 +487,8 @@ function _ensureContactsStyles() {
 .cc-contacts-detail {
   margin-top: 8px;
   padding: 12px;
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 4%, transparent);
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 4%, transparent);
+  border: 1px solid var(--cc-border, var(--border));
 }
 .cc-contacts-detail-head {
   display: flex; justify-content: space-between; align-items: center;
@@ -499,8 +499,8 @@ function _ensureContactsStyles() {
   font-size: 10px; padding: 4px 0;
 }
 .cc-contacts-lbl {
-  font-size: 8.5px; letter-spacing: 0.14em;
-  color: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 45%, transparent);
+  font-size: 10px; letter-spacing: 0.14em;
+  color: var(--fg-muted);
 }
 .cc-contacts-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 
@@ -508,28 +508,28 @@ function _ensureContactsStyles() {
 .cc-contacts-edit-row { display: flex; flex-direction: column; gap: 3px; }
 .cc-contacts-input {
   -webkit-appearance: none; appearance: none;
-  background: var(--cc-void-mid, var(--bg, #1a1d23));
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  background: var(--cc-void-mid, var(--bg));
+  border: 1px solid var(--cc-border, var(--border));
+  color: var(--cc-fg, var(--fg));
   font-family: inherit;
   font-size: 11px; letter-spacing: 0.02em;
   padding: 5px 8px;
   outline: none;
 }
-.cc-contacts-input:focus { border-color: var(--cc-crimson, var(--red, #c0392b)); }
-.cc-contacts-req { color: var(--cc-crimson, var(--red, #c0392b)); }
+.cc-contacts-input:focus { border-color: var(--cc-crimson, var(--red)); }
+.cc-contacts-req { color: var(--accent-text); }
 
 .cc-contacts-msg {
   margin-top: 6px;
   padding: 4px 8px;
   font-size: 10px; letter-spacing: 0.04em;
-  border: 1px solid var(--cc-border, var(--border, #3a2a2a));
-  background: color-mix(in srgb, var(--cc-fg, var(--fg, #c5c9d0)) 4%, transparent);
-  color: var(--cc-fg, var(--fg, #c5c9d0));
+  border: 1px solid var(--cc-border, var(--border));
+  background: color-mix(in srgb, var(--cc-fg, var(--fg)) 4%, transparent);
+  color: var(--cc-fg, var(--fg));
 }
 .cc-contacts-msg--err {
-  border-color: var(--cc-crimson, var(--red, #c0392b));
-  color: var(--cc-crimson, var(--red, #c0392b));
+  border-color: var(--cc-crimson, var(--red));
+  color: var(--accent-text);
 }
   `.trim();
   document.head.appendChild(style);

@@ -86,10 +86,10 @@ export function buildHierarchySVG(agents) {
         fill="rgba(15,18,21,.96)" stroke="${_stroke(st)}" stroke-width="${st==='processing'?1.5:.9}"/>
       <rect class="ccg-nacct" x="${-hw}" y="${-hh}" width="3" height="${hh*2}" rx="1" fill="${_accent(st)}"/>
       <text y="${tier===0?-6:-4}" text-anchor="middle" dominant-baseline="middle"
-        style="fill:rgba(197,201,208,${fg});font-family:'JetBrains Mono','Courier New',monospace;font-size:${fz}px;font-weight:600;letter-spacing:.09em">
+        style="fill:rgba(197,201,208,${fg});font-family:var(--font-mono);font-size:${fz}px;font-weight:600;letter-spacing:.09em">
         ${_esc(name)}</text>
       ${(tier===0&&act)?`<text y="8" text-anchor="middle" dominant-baseline="middle"
-        style="fill:rgba(255,255,255,.26);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;letter-spacing:.06em">
+        style="fill:var(--fg-muted);font-family:var(--font-mono);font-size:10px;letter-spacing:.06em">
         ${act}</text>`:''}
       <circle class="ccg-sdot" cx="${hw-10}" cy="${-hh+6}" r="${tier===0?3:2.5}" fill="${_dot(st)}"/>
     </g>`;
@@ -110,25 +110,25 @@ export function buildHierarchySVG(agents) {
   <polygon points="480,34 513,53 513,91 480,110 447,91 447,53"
     fill="rgba(192,57,43,.07)" stroke="var(--cc-crimson,#c0392b)" stroke-width="1.4"/>
   <text x="480" y="68" text-anchor="middle" dominant-baseline="middle"
-    style="fill:var(--cc-crimson,#c0392b);font-family:'JetBrains Mono','Courier New',monospace;font-size:7.5px;font-weight:700;letter-spacing:.15em">ORCHESTRATOR</text>
+    style="fill:var(--cc-crimson,#c0392b);font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:0.12em">ORCHESTRATOR</text>
   <text x="480" y="82" text-anchor="middle" dominant-baseline="middle"
-    style="fill:rgba(192,57,43,.48);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;letter-spacing:.12em">CONDUCTOR</text>
+    style="fill:rgba(192,57,43,.48);font-family:var(--font-mono);font-size:10px;letter-spacing:.12em">CONDUCTOR</text>
   <circle cx="510" cy="45" r="3.5" fill="var(--cc-crimson,#c0392b)" filter="url(#ccg-fr)"/>
   ${nodes}
   <g transform="translate(836,16)">
     <rect width="110" height="64" rx="2" fill="rgba(8,10,12,.92)" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
     <rect width="110" height="13" rx="2" fill="rgba(192,57,43,.07)"/>
-    <text x="8" y="9.5" dominant-baseline="middle" style="fill:rgba(192,57,43,.55);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;font-weight:600;letter-spacing:.18em">// STATUS</text>
-    <text class="ccg-hud-a" x="8" y="28" dominant-baseline="middle" style="fill:rgba(197,201,208,.85);font-family:'JetBrains Mono','Courier New',monospace;font-size:12px;font-weight:700">${active}</text>
-    <text x="26" y="28" dominant-baseline="middle" style="fill:rgba(197,201,208,.32);font-family:'JetBrains Mono','Courier New',monospace;font-size:6px">ACTIVE</text>
-    <text class="ccg-hud-i" x="8" y="43" dominant-baseline="middle" style="fill:rgba(197,201,208,.85);font-family:'JetBrains Mono','Courier New',monospace;font-size:12px;font-weight:700">${idle}</text>
-    <text x="26" y="43" dominant-baseline="middle" style="fill:rgba(197,201,208,.32);font-family:'JetBrains Mono','Courier New',monospace;font-size:6px">IDLE</text>
-    <text class="ccg-hud-s" x="8" y="57" dominant-baseline="middle" style="fill:rgba(197,201,208,.85);font-family:'JetBrains Mono','Courier New',monospace;font-size:12px;font-weight:700">${standby}</text>
-    <text x="28" y="57" dominant-baseline="middle" style="fill:rgba(197,201,208,.32);font-family:'JetBrains Mono','Courier New',monospace;font-size:6px">STANDBY</text>
+    <text x="8" y="9.5" dominant-baseline="middle" style="fill:var(--accent-text);font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:0.12em">// STATUS</text>
+    <text class="ccg-hud-a" x="8" y="28" dominant-baseline="middle" style="fill:var(--fg);font-family:var(--font-mono);font-size:12px;font-weight:700">${active}</text>
+    <text x="26" y="28" dominant-baseline="middle" style="fill:var(--fg-muted);font-family:var(--font-mono);font-size:10px">ACTIVE</text>
+    <text class="ccg-hud-i" x="8" y="43" dominant-baseline="middle" style="fill:var(--fg);font-family:var(--font-mono);font-size:12px;font-weight:700">${idle}</text>
+    <text x="26" y="43" dominant-baseline="middle" style="fill:var(--fg-muted);font-family:var(--font-mono);font-size:10px">IDLE</text>
+    <text class="ccg-hud-s" x="8" y="57" dominant-baseline="middle" style="fill:var(--fg);font-family:var(--font-mono);font-size:12px;font-weight:700">${standby}</text>
+    <text x="28" y="57" dominant-baseline="middle" style="fill:var(--fg-muted);font-family:var(--font-mono);font-size:10px">STANDBY</text>
   </g>
-  <text x="14" y="228" dominant-baseline="middle" style="fill:rgba(255,255,255,.09);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;letter-spacing:.14em">TIER-1</text>
-  <text x="14" y="368" dominant-baseline="middle" style="fill:rgba(255,255,255,.06);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;letter-spacing:.14em">TIER-2</text>
-  <text x="14" y="515" dominant-baseline="middle" style="fill:rgba(255,255,255,.04);font-family:'JetBrains Mono','Courier New',monospace;font-size:5.5px;letter-spacing:.14em">TIER-3</text>
+  <text x="14" y="228" dominant-baseline="middle" style="fill:rgba(255,255,255,.09);font-family:var(--font-mono);font-size:10px;letter-spacing:.14em">TIER-1</text>
+  <text x="14" y="368" dominant-baseline="middle" style="fill:rgba(255,255,255,.06);font-family:var(--font-mono);font-size:10px;letter-spacing:.14em">TIER-2</text>
+  <text x="14" y="515" dominant-baseline="middle" style="fill:rgba(255,255,255,.04);font-family:var(--font-mono);font-size:10px;letter-spacing:.14em">TIER-3</text>
 </svg>`;
 }
 
@@ -188,7 +188,7 @@ export function buildReplaySVG() {
       <polygon class="ccg-rhex" points="0,-18 15.6,-9 15.6,9 0,18 -15.6,9 -15.6,-9"
         fill="rgba(15,18,21,.95)" stroke="rgba(61,72,87,.28)" stroke-width=".9"/>
       <text text-anchor="middle" y="1" dominant-baseline="middle"
-        style="fill:rgba(197,201,208,.36);font-family:'JetBrains Mono','Courier New',monospace;font-size:5px;font-weight:600;letter-spacing:.07em">
+        style="fill:var(--fg-muted);font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.07em">
         ${_esc(name.length>10?name.slice(0,9)+'…':name)}</text>
       <circle class="ccg-rdot" cx="13" cy="-12" r="2" fill="#3d4857"/>
     </g>`;
@@ -215,9 +215,9 @@ export function buildReplaySVG() {
   <polygon points="${RCX},${RCY-34} ${RCX+29},${RCY-17} ${RCX+29},${RCY+17} ${RCX},${RCY+34} ${RCX-29},${RCY+17} ${RCX-29},${RCY-17}"
     fill="rgba(192,57,43,.07)" stroke="var(--cc-crimson,#c0392b)" stroke-width="1.4"/>
   <text x="${RCX}" y="${RCY-4}" text-anchor="middle" dominant-baseline="middle"
-    style="fill:var(--cc-crimson,#c0392b);font-family:'JetBrains Mono','Courier New',monospace;font-size:6.5px;font-weight:700;letter-spacing:.13em">ORCHESTRATOR</text>
+    style="fill:var(--cc-crimson,#c0392b);font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.13em">ORCHESTRATOR</text>
   <text id="ccg-rstatus" x="${RCX}" y="${RCY+10}" text-anchor="middle" dominant-baseline="middle"
-    style="fill:rgba(192,57,43,.45);font-family:'JetBrains Mono','Courier New',monospace;font-size:5px;letter-spacing:.10em">idle</text>
+    style="fill:rgba(192,57,43,.45);font-family:var(--font-mono);font-size:10px;letter-spacing:.10em">idle</text>
 </svg>`;
 }
 

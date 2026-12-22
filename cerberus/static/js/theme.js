@@ -9,7 +9,8 @@ import { makeWindowDraggable } from './windowDrag.js';
 import { snapModalToZone } from './tileManager.js';
 
 export const THEMES = {
-  dark:       { bg:'#1a1d23', fg:'#c5c9d0', panel:'#111111', border:'#3a2a2a', red:'#c0392b' },
+  // The default. Same five values as the palette in jarvis-v2/tokens.css.
+  dark:       { bg:'#0b0b0d', fg:'#e4e4e9', panel:'#121215', border:'#33262a', red:'#c0392b' },
   light:      { bg:'#f0ebe3', fg:'#5a5248', panel:'#faf6f0', border:'#d4cdc2', red:'#c47d5a' },
   midnight:   { bg:'#0d1117', fg:'#c9d1d9', panel:'#161b22', border:'#30363d', red:'#f85149' },
   paper:      { bg:'#faf8f5', fg:'#3b3836', panel:'#ffffff', border:'#d5d0c8', red:'#c5ac4a' },
@@ -43,11 +44,11 @@ const LS_KEY = 'cerberus-theme';
 const CUSTOM_THEMES_KEY = 'cerberus-custom-themes';
 
 const FONT_MAP = {
-  mono: "'Fira Code', monospace",
-  sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+  mono: "'JetBrains Mono', ui-monospace, monospace",
+  sans: "'IBM Plex Sans', system-ui, sans-serif",
   serif: "Georgia, 'Times New Roman', serif",
 };
-const DEFAULT_FONT = 'mono';
+const DEFAULT_FONT = 'sans';
 const DEFAULT_DENSITY = 'comfortable';
 const MAX_CUSTOM_THEMES = 8;
 
@@ -520,13 +521,22 @@ export function applyBgPattern(pattern) {
   if (sg) sg.style.display = hide ? 'none' : '';
 }
 
+// Before the crimson default, 'dark' was slate (#1a1d23). A theme saved then
+// carries those colours with it, so swap in today's. Edited copies are kept.
+export function _refreshOldDefault(obj) {
+  if (obj && obj.name === 'dark' && obj.colors && obj.colors.bg === '#1a1d23') {
+    obj.colors = { ...THEMES.dark };
+  }
+  return obj;
+}
+
 export function getSaved() {
   const obj = Storage.getJSON(LS_KEY, null);
   // Migration: 'chatgpt' preset was renamed to 'gpt'
   if (obj && obj.name === 'chatgpt') obj.name = 'gpt';
   // Migration: 'sakura' preset was renamed to 'ume'
   if (obj && obj.name === 'sakura') obj.name = 'ume';
-  return obj;
+  return _refreshOldDefault(obj);
 }
 
 export function save(name, colors, opts) {
@@ -1871,7 +1881,7 @@ function _initPerlinFlow() {
   const _onResize = () => resize();
   window.addEventListener('resize', _onResize);
   function getColor() { const s = getComputedStyle(document.documentElement); return s.getPropertyValue('--bg-effect-color').trim() || s.getPropertyValue('--fg').trim() || '#c5c9d0'; }
-  function getBg() { return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#1a1d23'; }
+  function getBg() { return getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0b0d'; }
   let _cachedBg = '', _fadeStyle = '';
   function getFade() {
     const bg = getBg();
@@ -2427,6 +2437,7 @@ async function _initWithSync() {
     const serverTheme = await _loadFromServer();
     if (serverTheme && serverTheme.colors) {
       if (serverTheme.name === 'sakura') serverTheme.name = 'ume';
+      _refreshOldDefault(serverTheme);
       Storage.setJSON(LS_KEY, serverTheme);
       applyColors(serverTheme.colors);
     }
