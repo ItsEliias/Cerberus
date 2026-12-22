@@ -40,6 +40,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -105,6 +106,10 @@ def tool_definitions() -> List[Dict[str, Any]]:
     """The browser tools, in the shape McpManager stores."""
     return json.loads(_TOOLS_FILE.read_text(encoding="utf-8"))
 
+
+# "### Snapshot" or "### Snapshot r2", then either a file link or the page.
+_SNAPSHOT = re.compile(r"^### Snapshot(?: r\d+)?$", re.MULTILINE)
+_PAGE_LINK = re.compile(r"^### Snapshot(?: r\d+)?\n- \[Snapshot\]\([^\n]*\)", re.MULTILINE)
 
 _TOOL_NAMES = frozenset(t["name"] for t in tool_definitions())
 
@@ -208,13 +213,34 @@ class SandboxBrowser:
 
     async def call(self, tool: str, args: Optional[Dict[str, Any]] = None,
                    *, timeout: float = _CALL_TIMEOUT_S) -> Dict[str, Any]:
-        """Run one browser tool. Returns stdout, stderr, exit_code and images."""
+        """Run one browser tool. Returns stdout, stderr, exit_code and images.
+
+        The text comes from the open page, so treat it as untrusted: chats and
+        agents must wrap it with ``untrusted_context_message``."""
         if tool not in _TOOL_NAMES:
             return {"error": f"Unknown browser tool: {tool}", "exit_code": 1}
         async with self._lock:
             if self._session is None:
                 await self._start()
-            out = await self._post("tools/call", {"name": tool, "arguments": args or {}}, timeout)
+            result = await self._call(tool, args, timeout)
+            if _PAGE_LINK.search(result.get("stdout") or ""):
+                result["stdout"] = await self._with_page(result["stdout"], timeout)
+            return result
+
+    async def _with_page(self, text: str, timeout: float) -> str:
+        """Put the page where Playwright only links to a file inside the sandbox."""
+        try:
+            page = (await self._call("browser_snapshot", None, timeout)).get("stdout") or ""
+        except SandboxUnavailableError as exc:
+            logger.warning("sandbox browser: no snapshot after the action: %s", exc)
+            return text  # The action itself worked.
+        found = _SNAPSHOT.search(page)
+        if not found:
+            return text
+        return _PAGE_LINK.split(text, maxsplit=1)[0] + page[found.start():]
+
+    async def _call(self, tool: str, args: Optional[Dict[str, Any]], timeout: float) -> Dict[str, Any]:
+        out = await self._post("tools/call", {"name": tool, "arguments": args or {}}, timeout)
         reply = out.get("reply") or {}
         if "result" in reply:
             return _format_result(reply["result"])

@@ -231,6 +231,42 @@ async def test_call_starts_the_server_once_and_formats_results():
     assert list(fake.stored) == [sb._BRIDGE_PATH]
 
 
+LINKED = ("### Ran Playwright code\nawait page.goto('https://example.com');\n### Page\n"
+          "- Page Title: Example\n### Snapshot r2\n- [Snapshot](page-2026.yml)\n"
+          "### Snapshot changes since r1\n- old")
+PAGE = "### Page\n- Page Title: Example\n### Snapshot r3\n```yaml\n- heading \"Hi\" [ref=e1]\n```"
+
+
+def _playwright(snapshot):
+    def reply(message):
+        if message["params"]["name"] == "browser_snapshot":
+            return snapshot
+        return {"content": [{"type": "text", "text": LINKED}]}
+    return FakeSandbox(reply)
+
+
+async def test_actions_return_the_page_instead_of_a_link_to_it():
+    fake = _playwright({"content": [{"type": "text", "text": PAGE}]})
+    result = await sb.SandboxBrowser(fake).call("browser_navigate", {"url": "https://example.com"})
+    assert result["exit_code"] == 0
+    assert "page.goto" in result["stdout"]
+    assert result["stdout"].endswith('### Snapshot r3\n```yaml\n- heading "Hi" [ref=e1]\n```')
+    assert "page-2026.yml" not in result["stdout"]
+    assert result["stdout"].count("Page Title") == 1
+
+
+async def test_an_action_still_succeeds_when_the_page_cannot_be_read():
+    fake = _playwright({"isError": True, "content": [{"type": "text", "text": "a dialog is open"}]})
+    result = await sb.SandboxBrowser(fake).call("browser_click", {"ref": "e1"})
+    assert (result["exit_code"], result["stdout"]) == (0, LINKED)
+
+
+def test_page_text_is_marked_as_untrusted_in_chats():
+    from src.injection_guard import is_outside_source
+    for tool in sb.tool_definitions():
+        assert is_outside_source(sb.TOOL_PREFIX + tool["name"]), tool["name"]
+
+
 async def test_tool_errors_and_unknown_tools():
     browser = sb.SandboxBrowser(FakeSandbox(
         lambda m: {"isError": True, "content": [{"type": "text", "text": "no such button"}]}))
