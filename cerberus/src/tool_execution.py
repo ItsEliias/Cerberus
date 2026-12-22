@@ -892,6 +892,12 @@ async def execute_tool_block(
             else:
                 args = with_email_owner(tool, args if args_ok else {}, owner)
                 result = await mcp.call_tool(tool, args)
+            panel = result.pop("panel", None)
+            if panel:
+                from src import mcp_panels
+                panel_id = mcp_panels.save(panel, owner=owner, server_id=tool.split("__", 2)[1])
+                if panel_id:
+                    result["panel_id"] = panel_id
         else:
             desc = f"mcp: {tool}"
             result = {"error": "MCP manager not available", "exit_code": 1}
@@ -912,7 +918,7 @@ _FORMATTER_HANDLED_KEYS = {
     "stdout", "stderr", "exit_code", "content", "size",
     "response", "results", "session_id", "name", "model", "session_name",
     "success", "path", "action", "title", "doc_id", "version", "applied",
-    "error", "output",
+    "error", "output", "panel", "panel_id",
 }
 
 

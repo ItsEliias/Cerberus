@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   conversation_mode_enabled: false,
   speak_replies: false,
   passive_wake_enabled: true,
+  private_wake_enabled: false,
   auto_submit: true,
   selected_voice: _preferredVoice(),
   rate: 0.8,
@@ -485,12 +486,21 @@ function _togglePassiveWake() {
   cerberusVoiceMode.applySettings?.(getVoiceSettings());
   if (turnOn && !_settings.conversation_mode_enabled && !_paused) {
     cerberusVoiceMode.startPassiveWakeListening?.();
-    setVoiceStatus('wake-listening', 'Wake Listening');
+    if (!_settings.private_wake_enabled) setVoiceStatus('wake-listening', 'Wake Listening');
   } else if (!turnOn) {
     cerberusVoiceMode.exitConversationMode?.();
     setVoiceStatus('idle', 'Standby');
   }
   _syncModePills();
+}
+
+function _togglePrivateWake() {
+  const turnOn = _settings.private_wake_enabled !== true;
+  saveVoiceSettings({ private_wake_enabled: turnOn });
+  window.dispatchEvent(new CustomEvent('cerberus:private-wake-changed'));
+  if (_settings.passive_wake_enabled !== false && !_settings.conversation_mode_enabled && !_paused) {
+    cerberusVoiceMode.startPassiveWakeListening?.();
+  }
 }
 
 function _syncSettingsUI() {
@@ -533,6 +543,7 @@ function _bindEvents() {
   _el('cerberus-status-conversation')?.addEventListener('click', () => _toggleConversationMode());
   _el('cerberus-status-speak')?.addEventListener('click', () => _toggleSpeakReplies());
   _el('cerberus-status-passive')?.addEventListener('click', () => _togglePassiveWake());
+  _el('cerberus-status-private-wake')?.addEventListener('click', () => _togglePrivateWake());
 }
 
 export function onGlobalVoiceStart() {
@@ -546,7 +557,7 @@ export function onGlobalVoiceStart() {
     cerberusVoiceMode.enterConversationMode?.();
     cerberusVoiceMode.enterCommandListening?.();
     setVoiceStatus('command-listening', 'Listening');
-  } else {
+  } else if (!_settings.private_wake_enabled) {
     setVoiceStatus('wake-listening', 'Passive wake');
   }
   _syncModePills();
