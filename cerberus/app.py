@@ -398,8 +398,16 @@ if AUTH_ENABLED:
                     return JSONResponse(status_code=401, content={"error": "Not authenticated"})
                 return RedirectResponse(url="/login", status_code=302)
 
-            # Attach current username to request state for downstream routes
-            request.state.current_user = auth_manager.get_username_for_token(token)
+            # Attach current username to request state for downstream routes.
+            # The session can expire or be revoked between the check above and
+            # this lookup. No name means no access: many routes read a missing
+            # user as "auth is off" and would return every account's data.
+            username = auth_manager.get_username_for_token(token)
+            if not username:
+                if path.startswith("/api/"):
+                    return JSONResponse(status_code=401, content={"error": "Not authenticated"})
+                return RedirectResponse(url="/login", status_code=302)
+            request.state.current_user = username
             request.state.api_token = False
             return await call_next(request)
 
