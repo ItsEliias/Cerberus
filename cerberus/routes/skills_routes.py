@@ -16,9 +16,15 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from services.memory.skill_format import slugify
 from services.memory.skills import SkillsManager
 from src.auth_helpers import get_current_user
+from src.text_helpers import strip_closed_think
+from src.text_scanning import iter_delimited
 from core.middleware import require_admin
+
+_BRACE_OPEN_RE = re.compile(r"\{")
+_BRACE_CLOSE_RE = re.compile(r"\}")
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +164,7 @@ async def _eval_skill_run(skill_md: str, task: str, transcript: str,
         # Strip closed think blocks. If a <think> was opened but never closed
         # (the model ran out of budget mid-reasoning), drop everything from it
         # onward so its stray braces don't poison JSON extraction.
-        text = _re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', text, flags=_re.I)
+        text = strip_closed_think(text)
         text = _re.sub(r'<think(?:ing)?>[\s\S]*$', '', text, flags=_re.I).strip()
 
         def _coerce(d):
@@ -168,8 +174,8 @@ async def _eval_skill_run(skill_md: str, task: str, transcript: str,
         # Scan every balanced {...} candidate and keep the LAST one that parses
         # and carries a "verdict" — the transcript is full of JSON API bodies,
         # so a naive first-brace/last-brace span almost never parses.
-        for m in _re.finditer(r'\{[\s\S]*?\}', text):
-            frag = m.group(0)
+        for om, cm in iter_delimited(text, _BRACE_OPEN_RE, _BRACE_CLOSE_RE):
+            frag = text[om.start():cm.end()]
             for cand in (frag, _re.sub(r',(\s*[}\]])', r'\1', frag)):
                 try:
                     d = _coerce(_json.loads(cand))
@@ -196,7 +202,7 @@ async def _eval_skill_run(skill_md: str, task: str, transcript: str,
         # Last resort: pull the verdict keyword straight out of the prose so a
         # clearly-decided run isn't thrown away as "unparseable".
         if v not in _VERDICTS:
-            km = _re.search(r'verdict["\'\s:]*\s*["\']?(pass|needs_work|fail|inconclusive)', text, _re.I)
+            km = _re.search(r'verdict["\'\s:]*(pass|needs_work|fail|inconclusive)', text, _re.I)
             if km:
                 v = km.group(1).lower()
                 if data is None:
@@ -286,7 +292,7 @@ async def _eval_skill_necessity(skill_md: str, others: list, url: str, model: st
     except Exception as e:
         logger.warning(f"Necessity check failed: {e}")
         return None
-    text = _re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', (raw or ''), flags=_re.I)
+    text = strip_closed_think(raw or '')
     text = _re.sub(r'<think(?:ing)?>[\s\S]*$', '', text, flags=_re.I).strip()
     data = None
     a, b = text.find('{'), text.rfind('}')
@@ -374,7 +380,7 @@ async def _eval_skill_retrieval_precision(skill_md: str, others: list,
     except Exception as e:
         logger.warning(f"Retrieval precision check failed: {e}")
         return None
-    text = _re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', (raw or ''), flags=_re.I)
+    text = strip_closed_think(raw or '')
     text = _re.sub(r'<think(?:ing)?>[\s\S]*$', '', text, flags=_re.I).strip()
     data = None
     a, b = text.find('{'), text.rfind('}')
@@ -749,7 +755,7 @@ async def _improve_skill_md(skill_md: str, verdict: dict, transcript: str, url, 
     except Exception as e:
         logger.warning(f"Audit: improve call failed: {e}")
         return None
-    text = _re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', (raw or ''), flags=_re.I)
+    text = strip_closed_think(raw or '')
     text = _re.sub(r'<think(?:ing)?>[\s\S]*$', '', text, flags=_re.I)
     text = _re.sub(r'</think(?:ing)?>', '', text, flags=_re.I).strip()
     if text.startswith("```"):
@@ -757,9 +763,11 @@ async def _improve_skill_md(skill_md: str, verdict: dict, transcript: str, url, 
     # Some reasoning models still prepend analysis or echo the old skill before
     # the final corrected document. Keep only the last complete-looking
     # frontmatter document so reviewer prose never gets persisted into SKILL.md.
-    starts = list(_re.finditer(r'(?m)^---\s*\n(?=[\s\S]*?^name\s*:)', text))
+    names = [m.start() for m in _re.finditer(r'(?m)^name\s*:', text)]
+    starts = [m.start() for m in _re.finditer(r'(?m)^---\s*\n', text)
+              if names and m.end() <= names[-1]]
     if starts:
-        text = text[starts[-1].start():].strip()
+        text = text[starts[-1]:].strip()
     return text or None
 
 
@@ -1630,6 +1638,10 @@ def setup_skills_routes(skills_manager: SkillsManager) -> APIRouter:
         updates = body.dict(exclude_none=True)
         if not updates:
             return {"ok": True}
+        if "name" in updates:
+            new_name = slugify(updates["name"] or match.get("name"))
+            if new_name != match.get("name") and skills_manager.has_skill(new_name, owner=user):
+                raise HTTPException(409, f"A skill named '{new_name}' already exists")
         ok = skills_manager.update_skill(match.get("name"), updates, owner=user)
         if not ok:
             raise HTTPException(404, "Skill not found")

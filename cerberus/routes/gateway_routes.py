@@ -17,10 +17,16 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 
-router = APIRouter(prefix="/api/gateway", tags=["gateway"])
+from core.middleware import require_admin
+
+# The gateway runs these prompts as its own user and posts the answers to any
+# chat id in the job, so only an admin may read or change them.
+router = APIRouter(
+    prefix="/api/gateway", tags=["gateway"], dependencies=[Depends(require_admin)]
+)
 
 _JOBS_PATH = Path(os.environ.get(
     "GATEWAY_CRON_JOBS_PATH",

@@ -217,6 +217,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         _apply_mcp_oauth_env(parsed_env, parsed_oauth_config)
 
         # Write OAuth credentials file if provided (for Google MCP servers)
+        logger.info("MCP add_server: oauth_file provided=%s", bool(oauth_file))
         if oauth_file:
             try:
                 oauth_data = json.loads(oauth_file)

@@ -1739,10 +1739,10 @@ async def do_manage_calendar(content: str, owner: Optional[str] = None) -> Dict:
         text = str(raw).strip().lower()
         if text in {"none", "no", "off", "false"}:
             return None
-        m = re.search(r"(\d+)\s*(?:m|min|minute|minutes)\b", text)
+        m = re.search(r"(?<!\d)(\d+)\s*(?:m|min|minute|minutes)\b", text)
         if m:
             return max(0, int(m.group(1)))
-        m = re.search(r"(\d+)\s*(?:h|hr|hour|hours)\b", text)
+        m = re.search(r"(?<!\d)(\d+)\s*(?:h|hr|hour|hours)\b", text)
         if m:
             return max(0, int(m.group(1)) * 60)
         if text.isdigit():
@@ -1754,7 +1754,7 @@ async def do_manage_calendar(content: str, owner: Optional[str] = None) -> Dict:
         if minutes_before is None:
             return desc
         reminder_only = re.compile(
-            r"^\s*(?:remind(?:er)?|alarm)\s*:?\s*\d+\s*"
+            r"^\s*(?:remind(?:er)?|alarm)\s*(?::\s*)?\d+\s*"
             r"(?:m|min|minute|minutes|h|hr|hour|hours)\b.*$",
             re.I,
         )
@@ -3936,24 +3936,36 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
     if rid and not re.fullmatch(r"[A-Za-z0-9_-]+", rid):
         return {"error": "Invalid research id."}
 
+    from src.auth_helpers import _auth_disabled
+    from src.tool_security import owner_is_admin_or_single_user
+
+    everything = _auth_disabled()
+    root = data_dir.resolve()
+
     def _load(p):
+        """The report as a dict, or None if it can't be read or isn't the
+        caller's. Reports from before owners were recorded belong to nobody;
+        only an admin may still open those."""
         try:
-            return _json.loads(p.read_text(encoding="utf-8"))
+            if p.resolve().parent != root:
+                return None
+            d = _json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             return None
-
-    def _owned(d):
-        # Same rule as /api/research: a signed-in user sees only their own.
-        return not owner or (isinstance(d, dict) and d.get("owner") == owner)
+        if not isinstance(d, dict):
+            return None
+        d_owner = d.get("owner")
+        if everything or (owner and d_owner == owner):
+            return d
+        if not d_owner and owner_is_admin_or_single_user(owner):
+            return d
+        return None
 
     if action in ("read", "open", "view", "get"):
         if not rid:
             return {"error": "Provide the research id (from action='list')."}
-        p = data_dir / f"{rid}.json"
-        if not p.exists():
-            return {"error": f"Research '{rid}' not found."}
-        d = _load(p) or {}
-        if not _owned(d):
+        d = _load(data_dir / f"{rid}.json")
+        if d is None:
             return {"error": f"Research '{rid}' not found."}
         summary = d.get("result") or d.get("raw_report") or d.get("summary") or d.get("report") or "(no report body)"
         srcs = d.get("sources", []) or []
@@ -3968,7 +3980,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         if not rid:
             return {"error": "Provide the research id to delete (from action='list')."}
         p = data_dir / f"{rid}.json"
-        if p.exists() and _owned(_load(p)):
+        if _load(p) is not None:
             try:
                 p.unlink()
             except Exception as e:
@@ -3982,7 +3994,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
     if data_dir.exists():
         for p in data_dir.glob("*.json"):
             d = _load(p)
-            if not d or not _owned(d):
+            if not d:
                 continue
             q = d.get("query", "")
             if search and search not in q.lower():

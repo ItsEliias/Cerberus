@@ -21,6 +21,7 @@ from src.task_action_policy import (
     is_admin_only_task_action,
     owner_has_admin_task_privileges,
 )
+from src.text_scanning import outer_span
 from src.task_scheduler import compute_next_run, HOUSEKEEPING_DEFAULTS
 from routes.prefs_routes import _load_for_user, _save_for_user
 
@@ -1178,8 +1179,7 @@ def setup_task_routes(task_scheduler) -> APIRouter:
                 if text.lower().startswith("json"):
                     text = text[4:].lstrip()
             # Pull the first {...} block in case the model added stray text.
-            m = _re.search(r"\{.*\}", text, _re.S)
-            draft = _json.loads(m.group(0) if m else text)
+            draft = _json.loads(outer_span(text, "{", "}") or text)
             if not isinstance(draft, dict):
                 raise ValueError("not an object")
             # Whitelist + light validation so the frontend gets clean fields.

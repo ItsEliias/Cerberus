@@ -304,15 +304,13 @@ export function prefetchAtlasData() {
   return _prefetchPromise;
 }
 
-async function _wipeCePersonalDataOnce() {
-  // v4: also clears leftover project_summaries from pre-CE builds.
+function _clearPreCeBrowserStateOnce() {
+  // This browser's leftovers only. Never delete server data from here: the flag
+  // is per browser, so every new browser would wipe the whole install again.
   const flag = 'cerberus_ce_personal_wiped_v4';
   if (localStorage.getItem(flag) === '1') return;
   try {
-    await fetch('/api/cerberus/ce/wipe-personal-data', { method: 'POST', credentials: 'same-origin' });
     localStorage.setItem(flag, '1');
-  } catch (_) {}
-  try {
     localStorage.removeItem('odysseus-calendar-cache');
     localStorage.removeItem('cal-filters-collapsed');
     localStorage.removeItem('cal-wk-hour-px');
@@ -337,7 +335,7 @@ export async function onSetupComplete() {
 }
 
 export function bootAtlasHome() {
-  void _wipeCePersonalDataOnce();
+  _clearPreCeBrowserStateOnce();
   import('./windowResize.js').then((m) => m.clearWindowResizeLock?.()).catch(() => {});
   startCerberusBackdrop();
   prefetchAtlasData();
