@@ -475,8 +475,12 @@ def setup_task_routes(task_scheduler) -> APIRouter:
             raise HTTPException(404, "Chained task not found")
         return target.id
 
-    def _check_model_choice(user: Optional[str], endpoint_url: Optional[str]) -> None:
+    def _check_model_choice(request: Request, user: Optional[str], endpoint_url: Optional[str],
+                            model: Optional[str]) -> None:
         from src.endpoint_resolver import endpoint_url_denial
+        from src.model_policy import require_model_allowed
+        if model:
+            require_model_allowed(user, model, getattr(request.app.state, "auth_manager", None))
         if endpoint_url:
             db = SessionLocal()
             try:
@@ -489,7 +493,7 @@ def setup_task_routes(task_scheduler) -> APIRouter:
     @router.post("")
     async def create_task(request: Request, req: TaskCreate):
         user = _owner(request)
-        _check_model_choice(user, req.endpoint_url)
+        _check_model_choice(request, user, req.endpoint_url, req.model)
 
         # Validate
         if req.task_type in ("llm", "research") and not req.prompt:
@@ -704,7 +708,7 @@ def setup_task_routes(task_scheduler) -> APIRouter:
     @router.put("/{task_id}")
     async def update_task(request: Request, task_id: str, req: TaskUpdate):
         user = _owner(request)
-        _check_model_choice(user, req.endpoint_url)
+        _check_model_choice(request, user, req.endpoint_url, req.model)
         db = SessionLocal()
         try:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()

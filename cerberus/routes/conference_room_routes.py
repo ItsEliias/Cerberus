@@ -236,6 +236,8 @@ def setup_conference_room_routes() -> APIRouter:
         room_id: str, request: Request, body: RoomSend,
     ) -> StreamingResponse:
         owner = require_user(request)
+        from routes.chat_helpers import enforce_agent_privileges
+        enforce_agent_privileges(request)
         text = (body.message or "").strip()
         if not text:
             raise HTTPException(400, "Message is required")
@@ -300,6 +302,8 @@ def setup_conference_room_routes() -> APIRouter:
     async def continue_room(room_id: str, request: Request) -> StreamingResponse:
         """Resume open discussion for another cap turns, using transcript as context."""
         owner = require_user(request)
+        from routes.chat_helpers import enforce_agent_privileges
+        enforce_agent_privileges(request)
         db = SessionLocal()
         try:
             room = _get_room_or_404(db, room_id, owner)

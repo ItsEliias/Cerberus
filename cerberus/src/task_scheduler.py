@@ -236,10 +236,14 @@ def _digest_windows(now):
     ]
 
 
-def _check_task_model(db, owner, endpoint_url) -> None:
-    """Hold a scheduled run to its owner's limits, as a chat would be."""
+def _check_task_model(db, owner, endpoint_url, model) -> None:
+    """Hold a scheduled run to its owner's limits, as a chat would be.
+
+    Checked at run time because the task row, or the limits, may have changed
+    since the task was saved."""
     from src.endpoint_resolver import endpoint_url_denial
-    denial = endpoint_url_denial(db, endpoint_url, owner)
+    from src.model_policy import model_denial
+    denial = endpoint_url_denial(db, endpoint_url, owner) or model_denial(owner, model)
     if denial:
         raise RuntimeError(denial)
 
@@ -1308,7 +1312,7 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured")
-        _check_task_model(db, task.owner, endpoint_url)
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model so _execute_task_locked can persist it on
         # the run (tasks rarely pin a model, so this is the only record of
         # which model actually produced the output).
@@ -1729,7 +1733,7 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured for research")
-        _check_task_model(db, task.owner, endpoint_url)
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model for the run record (see _execute_task_locked).
         self._last_run_model = model
 

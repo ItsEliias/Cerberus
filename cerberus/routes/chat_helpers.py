@@ -6,6 +6,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from core.models import ChatMessage
@@ -15,6 +16,7 @@ from src.llm_core import normalize_model_id
 from src.endpoint_resolver import normalize_base
 from src.context_compactor import maybe_compact, trim_for_context
 from src.auth_helpers import get_current_user
+from src.model_policy import allowed_models_from_privileges, is_model_allowed
 from src.prompt_security import untrusted_context_message
 from routes.prefs_routes import _load_for_user as load_prefs_for_user
 
@@ -96,10 +98,7 @@ def _enforce_chat_privileges(request, sess) -> None:
     if privs.get("block_all_models"):
         raise HTTPException(403, f"Your account is not allowed to use model '{sess.model}'.")
 
-    allowed_raw = privs.get("allowed_models")
-    allowed = allowed_raw if isinstance(allowed_raw, list) else []
-    restricted = bool(privs.get("allowed_models_restricted")) or bool(allowed)
-    if restricted and sess.model and sess.model not in allowed:
+    if sess.model and not is_model_allowed(sess.model, allowed_models_from_privileges(privs)):
         raise HTTPException(403, f"Your account is not allowed to use model '{sess.model}'.")
 
     cap = int(privs.get("max_messages_per_day") or 0)
@@ -107,21 +106,63 @@ def _enforce_chat_privileges(request, sess) -> None:
         return
 
     from datetime import datetime as _dt, timedelta as _td
-    from core.database import Session as _DbSess, ChatMessage as _Cm
+    from core.database import (
+        AgentMessage as _Am, AgentThread as _At, ChatMessage as _Cm,
+        ConferenceRoom as _Cr, RoomMessage as _Rm, Session as _DbSess,
+    )
     db = SessionLocal()
     try:
-        count = (
-            db.query(_Cm)
-            .join(_DbSess, _Cm.session_id == _DbSess.id)
-            .filter(_DbSess.owner == user,
-                    _Cm.role == "user",
-                    _Cm.timestamp >= _dt.utcnow() - _td(days=1))
+        # Messages to agents and rooms count too, or they would be a way round
+        # the cap.
+        count = sum(
+            db.query(msg)
+            .join(parent, link == parent.id)
+            .filter(parent.owner == user,
+                    msg.role == "user",
+                    msg.timestamp >= _dt.utcnow() - _td(days=1))
             .count()
+            for msg, parent, link in (
+                (_Cm, _DbSess, _Cm.session_id),
+                (_Am, _At, _Am.thread_id),
+                (_Rm, _Cr, _Rm.room_id),
+            )
         )
     finally:
         db.close()
     if count >= cap:
         raise HTTPException(429, f"Daily message limit reached ({cap}). Try again in 24 hours.")
+
+
+def privilege_disabled_tools(privs: dict) -> set:
+    """Tools an account may not use, from its can_* privileges."""
+    disabled = set()
+    if not privs.get("can_use_bash", True):
+        disabled.update({"bash", "python", "read_file", "write_file"})
+    if not privs.get("can_use_browser", True):
+        disabled.add("builtin_browser")
+    if not privs.get("can_use_documents", True):
+        disabled.update({"create_document", "edit_document", "update_document", "suggest_document"})
+    if not privs.get("can_generate_images", True):
+        disabled.add("generate_image")
+    if not privs.get("can_manage_memory", True):
+        disabled.update({"manage_memory", "manage_skills"})
+    return disabled
+
+
+def enforce_agent_privileges(request) -> set:
+    """The gates for running a Cerberus agent outside a chat session: the
+    can_use_agent privilege, a full model block and the daily message cap.
+    The model itself is checked where the agent's endpoint is resolved.
+    Returns the tools the account may not use."""
+    user = get_current_user(request)
+    auth_manager = getattr(getattr(request.app, "state", None), "auth_manager", None)
+    if not user or not auth_manager:
+        return set()
+    privs = auth_manager.get_privileges(user) or {}
+    if not privs.get("can_use_agent", True):
+        raise HTTPException(403, "Your account is not allowed to use agents.")
+    _enforce_chat_privileges(request, SimpleNamespace(model=""))
+    return privilege_disabled_tools(privs)
 
 
 def needs_auto_name(name: str) -> bool:

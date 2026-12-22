@@ -278,6 +278,26 @@ def endpoint_url_denial(db, endpoint_url: Optional[str], owner: Optional[str]) -
     return "Choose a registered model endpoint"
 
 
+def _own_model_pick_denied(setting_prefix: str, owner: str, settings: Dict) -> bool:
+    """True when the user's own endpoint or model settings lead to a model
+    their account may not use. The admin's global picks are always fine."""
+    from src.model_policy import allowed_models_for_owner, is_model_allowed
+    from src.settings import get_user_setting
+
+    own_models = []
+    for prefix in {setting_prefix, "utility", "default"}:
+        pick, shared = (
+            tuple(str(get(f"{prefix}_{part}") or "").strip() for part in ("endpoint_id", "model"))
+            for get in (lambda key: get_user_setting(key, owner, settings.get(key)), settings.get)
+        )
+        if pick != shared:
+            own_models.append(pick[1])
+    if not own_models:
+        return False
+    allowed = allowed_models_for_owner(owner)
+    return not all(is_model_allowed(m, allowed) for m in own_models)
+
+
 def resolve_endpoint(
     setting_prefix: str,
     fallback_url: Optional[str] = None,
@@ -304,6 +324,8 @@ def resolve_endpoint(
         return fallback_url, fallback_model, fallback_headers
 
     owner_str = owner or ""
+    if owner_str and _own_model_pick_denied(setting_prefix, owner_str, settings):
+        owner_str = ""  # ignore the user's own picks, keep the admin's settings
     def _stg(key: str) -> str:
         return (get_user_setting(key, owner_str, settings.get(key, "")) or "").strip()
 
@@ -458,10 +480,15 @@ def _resolve_fallback_candidates(setting_key: str, owner: Optional[str] = None) 
         chain = get_user_setting(setting_key, owner or "", settings.get(setting_key) or []) or []
     except Exception:
         return out
+    # The chat chain runs in place of the model the user picked.
+    from src.model_policy import allowed_models_for_owner, is_model_allowed
+    allowed = None
+    if owner and setting_key == "default_model_fallbacks" and chain:
+        allowed = allowed_models_for_owner(owner)
     for entry in chain:
         if not isinstance(entry, dict):
             continue
         resolved = resolve_endpoint_by_id(entry.get("endpoint_id", ""), entry.get("model", ""), owner=owner)
-        if resolved:
+        if resolved and is_model_allowed(resolved[1], allowed):
             out.append(resolved)
     return out
