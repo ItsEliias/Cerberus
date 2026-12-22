@@ -45,6 +45,13 @@ jobs:
           done
           curl -fsS http://127.0.0.1:7860/api/health
           cat "$HOME"/cerberus-backups/*/data/keep.txt "$HOME/Cerberus/cerberus/data/keep.txt"
+      - name: The pinned packages are the ones in use
+        run: |
+          cd "$HOME/Cerberus/cerberus"
+          ./venv/bin/python -m pip check
+          for name in tokenizers onnxruntime fastembed; do
+            ./venv/bin/python -m pip freeze | grep -x "$(grep -o "^$name==[^ ;]*" requirements.txt)"
+          done
       - name: What it printed
         if: always()
         run: cat "$RUNNER_TEMP/update.log"

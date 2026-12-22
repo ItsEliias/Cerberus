@@ -152,8 +152,11 @@ fi
 # it to prevent ChromaDB from silently failing in HTTP-only mode.
 if "$VENV_PY" -m pip show chromadb-client >/dev/null 2>&1; then
     echo "▶ Cleaning up conflicting chromadb-client package…"
-    "$VENV_PY" -m pip uninstall -y chromadb-client
-    "$VENV_PY" -m pip install --force-reinstall chromadb
+    CHROMA_VERSION="$("$VENV_PY" -c 'from importlib.metadata import version; print(version("chromadb-client"))')"
+    # They share files, so both go. The pins matter: without them this replaces
+    # other packages with newer ones that document and memory search can't use.
+    "$VENV_PY" -m pip uninstall -y chromadb-client chromadb
+    "$VENV_PY" -m pip install -c requirements.txt "chromadb==$CHROMA_VERSION"
 fi
 
 # 4. First-run setup: creates data dirs and prints an initial admin password

@@ -215,6 +215,7 @@ done
 if [ -d "$DATA" ]; then
     say "Copying your data"
     folder="$HOME/cerberus-backups/$(date +%Y-%m-%d-%H%M%S)"
+    while [ -e "$folder" ]; do folder="$folder-again"; done
     (umask 077; mkdir -p "$folder") || stop "The backup folder couldn't be made. Nothing has changed."
     # A clone is instant and takes no space, where the disk supports it.
     if ! cp -cRp "$DATA" "$folder/data" 2>/dev/null; then

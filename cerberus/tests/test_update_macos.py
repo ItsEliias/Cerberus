@@ -140,6 +140,7 @@ def test_it_backs_up_updates_and_starts(mac):
     # Again, with nothing new: it still starts, and doesn't ask to sign in twice.
     code, out = mac.run()
     assert code == 0 and "signed in" in out, out
+    assert len(mac.backups) == 2
     assert mac.log.count("claude auth login") == 1
 
 

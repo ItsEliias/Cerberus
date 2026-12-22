@@ -575,11 +575,12 @@ class _PortBox:
 
 async def test_the_check_says_when_the_network_can_reach_a_sandbox(monkeypatch, listener):
     monkeypatch.setattr(sandbox_check.os.path, "exists", lambda path: False)
-    # A second loopback address stands in for the one other devices use.
-    monkeypatch.setattr(sandbox_check, "_own_network_addresses", lambda: ["127.0.0.2"])
+    # Loopback addresses stand in for the one other devices use.
+    monkeypatch.setattr(sandbox_check, "_own_network_addresses", lambda: ["127.0.0.1"])
     result = await sandbox_check._closed_to_other_devices(_PortBox(listener))
     assert result["ok"] is False
-    assert "127.0.0.2" in result["detail"] and "SANDBOX_PUBLISH_HOST" in result["detail"]
+    assert "127.0.0.1" in result["detail"] and "SANDBOX_PUBLISH_HOST" in result["detail"]
+    monkeypatch.setattr(sandbox_check, "_own_network_addresses", lambda: ["127.0.0.2"])
     with socket.create_server(("127.0.0.1", 0)) as local:
         result = await sandbox_check._closed_to_other_devices(_PortBox(local.getsockname()[1]))
     assert result["ok"] is True
