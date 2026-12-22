@@ -27,6 +27,7 @@ Audit date: 2026-06-11
 |-------|-------|
 | Source | `https://github.com/NousResearch/hermes-agent` |
 | Role | Connectivity — messaging gateway, cron, platform adapters |
+| Ideas used later: task inbox and retries | `cron/inbox.py`, `cron/unreachable_retry.py` at `fc64a5dfb5feefe6da4071de57aaad6597a76502` (2026-12-21) → `cerberus/routes/task_inbox_routes.py`, `cerberus/src/task_retry.py`, written for Cerberus |
 | License | MIT |
 | Pinned commit SHA | `d1383a6b1450c6c139720b1b01f8b99cc130453f` |
 | Tag | `v2026.6.5-572-gd1383a6b1` |
