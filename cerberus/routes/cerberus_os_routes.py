@@ -1162,16 +1162,6 @@ def setup_cerberus_routes() -> APIRouter:
             return {"ok": False, "message": f"{app.get('name') or app_id} is disabled."}
         return await queue_desktop_command("open_app", {"app": app_id})
 
-    @router.post("/ce/wipe-personal-data")
-    async def post_ce_wipe_personal_data(request: Request):
-        get_current_user(request)
-        try:
-            from src.cerberus_ce_wipe import wipe_all_personal_data
-            return wipe_all_personal_data()
-        except Exception as exc:
-            logger.exception("[atlas] ce wipe failed")
-            return JSONResponse({"ok": False, "message": str(exc)}, status_code=500)
-
     @router.get("/audit/reasoning")
     async def get_reasoning_audit(request: Request):
         get_current_user(request)

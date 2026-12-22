@@ -66,6 +66,7 @@ def _ago(seconds: float) -> str:
 
 def _serialize_recent(entries: List[dict]) -> List[Dict[str, Any]]:
     """Convert agent_approval entries into the dashboard activity-feed shape."""
+    from src.agent_approval import outcome_of
     now = time.time()
     items: List[Dict[str, Any]] = []
     for e in entries:
@@ -73,6 +74,7 @@ def _serialize_recent(entries: List[dict]) -> List[Dict[str, Any]]:
             items.append({
                 "tool": e.get("tool_name") or "",
                 "status": e.get("status") or "",
+                "failed": outcome_of(e.get("result") or {})[0],
                 "ago": _ago(now - float(e.get("created_at") or now)),
             })
         except Exception:
@@ -89,6 +91,8 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
     cap again here at 400 so even a runaway preview can't blow up the
     SSE/HTTP body. Malformed entries are silently skipped — never let a
     single bad row 500 the whole approvals fetch."""
+    from src import agent_approval as _aa
+    from src.approval_details import describe
     items: List[Dict[str, Any]] = []
     for e in entries:
         try:
@@ -97,6 +101,7 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
                 _dt.datetime.utcfromtimestamp(ts).isoformat() + "Z"
                 if ts else ""
             )
+            content = (e.get("tool_args") or {}).get("content") or ""
             preview = e.get("preview") or ""
             if isinstance(preview, str) and len(preview) > 400:
                 preview = preview[:400] + "…"
@@ -105,9 +110,15 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
                 "tool": e.get("tool_name") or "",
                 "preview": preview,
                 "origin": e.get("origin") or "",
-                "agent_id": e.get("agent_id") or "",
                 "reason": e.get("reason") or "",
                 "created_at": iso,
+                "expires_at": (
+                    _dt.datetime.utcfromtimestamp(ts + (e.get("ttl") or _aa._TTL_SECONDS)).isoformat() + "Z"
+                    if ts else ""
+                ),
+                # Together with `origin`, says which endpoint decides this one.
+                "agent_id": e.get("agent_id") or "",
+                "details": describe(e.get("tool_name") or "", content),
             })
         except Exception:
             continue
@@ -199,10 +210,13 @@ def setup_gateway_status_routes() -> APIRouter:
     def gateway_approvals(request: Request) -> Dict[str, Any]:
         """Full list of pending gateway approvals, newest first.
 
-        Returns request_id + tool + preview + created_at per pending entry —
-        the CC gateway tab uses this to render approve/reject cards. Use
-        the PATCH/DELETE `/api/gateway/approve/{request_id}` endpoints to
-        act on each card.
+        Returns request_id + tool + preview + created_at per pending entry,
+        plus `details` (what the action would do, in plain words) and
+        `expires_at`. Requests from other users are left out.
+
+        A card with no `agent_id` is decided with PATCH/DELETE
+        `/api/gateway/approve/{request_id}`, and one with an `agent_id` at
+        `/api/agents/{agent_id}/thread/approve/{request_id}`.
         """
         owner = require_user(request)
         try:

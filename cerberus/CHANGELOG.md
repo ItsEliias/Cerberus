@@ -6,6 +6,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Added
 
+#### Sandbox
+- Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
+
 #### Security
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
@@ -25,6 +28,9 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 - CC RESEARCH sub-panel — saved searches + history
 - COMPARE tab — fan one prompt to up to 4 agents in parallel, blind-score
 - OBSERVE tab — per-agent / per-model token breakdown, sparklines, session history
+- Action log — every tool call an agent makes, written down before it runs (Command Center → Observe, kept for 30 days)
+- Carry on after a restart — a turn that a restart cut off says what was finished and what is unclear, and continues only when you ask
+- Clearer approvals — cards say what the action would do, agent requests can be answered in the agent's own chat, and waiting requests survive a restart
 - System diagnostics strip in the OBSERVE tab (CPU, memory, uptime)
 - GATEWAY tab — approval cards for high-risk agent tool calls
 - Email composer panel in the CC GATEWAY tab
@@ -92,11 +98,18 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ### Fixed
 
+- Sandboxed Python containing quotes no longer breaks before it runs
+- The sandbox works when Cerberus runs outside Docker (`start-macos.sh`), where creating one used to time out
+- A sandbox without a network policy is refused instead of started with open egress
+- Opening Home in a new browser no longer erases calendar events, goals and personal finance entries
 - Renamed `docs/odysseus.jpg` → `docs/cerberus.jpg`; updated all README references
+- Calendar changes from the gateway can no longer skip approval by using a short action name, a wrapper or a batch
 - Revert/re-apply PlaybookStudio migration (clean consolidation)
 
 ### Changed
 
+- OpenSandbox 0.1.16 → 1.3.1, with client, server, execd and egress pinned to one release
+- Sandbox egress is enforced at packet level (`dns+nft`), so bare IPs are blocked too
 - Rebrand: odysseus → Cerberus; C3/H2/H3 hardening applied (Phase 1)
 - Security audit Phase 0: `AUTH_ENABLED` hardcoded, `LOCALHOST_BYPASS` removed, internal token unpredictable, `shlex.quote()` on tmux `cmd`
 - Vendor pins locked in `PROVENANCE.md`
