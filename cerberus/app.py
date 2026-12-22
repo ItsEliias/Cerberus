@@ -68,7 +68,11 @@ from core.exceptions import (
 import bcrypt as _bcrypt
 
 from src.app_helpers import abs_join
-from src.generated_images import GENERATED_IMAGE_HEADERS, resolve_generated_image_path
+from src.generated_images import (
+    GENERATED_IMAGE_HEADERS,
+    check_generated_image_access,
+    resolve_generated_image_path,
+)
 from starlette.responses import RedirectResponse
 
 # ========= LOGGING =========
@@ -437,28 +441,15 @@ app.mount("/static", _RevalidatingStatic(directory="static"), name="static")
 @app.get("/api/generated-image/{filename}")
 async def serve_generated_image(filename: str, request: Request):
     """Serve generated images from the data directory."""
-    img_path = resolve_generated_image_path(filename)
     # SECURITY: filename is the only key, so anyone who knows / guesses a
-    # 12-hex content hash could pull another user's image bytes. Require
-    # auth and verify ownership via the gallery row (when one exists).
-    try:
-        from src.auth_helpers import get_current_user
-        from core.database import SessionLocal as _SL, GalleryImage as _GI
-        _user = get_current_user(request)
-        if _user:
-            _db = _SL()
-            try:
-                _row = _db.query(_GI).filter(_GI.filename == filename).first()
-                # Generated-but-not-yet-imported images have no row → allow.
-                # Row exists with a different owner → 404 (don't confirm existence).
-                if _row is not None and _row.owner and _row.owner != _user:
-                    raise HTTPException(status_code=404, detail="Image not found")
-            finally:
-                _db.close()
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+    # 12-hex content hash could pull another user's image bytes. Ownership is
+    # settled before the disk is touched, and a check that can't run refuses.
+    from src.auth_helpers import _auth_disabled, effective_user
+    if not _auth_disabled():
+        await _asyncio.to_thread(
+            check_generated_image_access, filename, effective_user(request)
+        )
+    img_path = resolve_generated_image_path(filename)
     ext = filename.rsplit('.', 1)[-1].lower()
     mime = {
         "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
@@ -467,7 +458,7 @@ async def serve_generated_image(filename: str, request: Request):
         "mkv": "video/x-matroska", "m4v": "video/mp4",
     }.get(ext, "application/octet-stream")
     # Generated-image filenames are content hashes → the bytes for a given
-    # filename never change. Cache them hard so the gallery doesn't
+    # filename never change. Let the browser cache them hard so the gallery doesn't
     # re-download every full-size image each time it's opened. `immutable`
     # tells the browser it never needs to revalidate within the max-age.
     return FileResponse(
