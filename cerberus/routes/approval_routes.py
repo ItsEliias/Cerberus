@@ -53,6 +53,23 @@ def _details(content: str) -> Dict[str, Any]:
     }
 
 
+def _failure(result: Dict[str, Any]) -> str:
+    """The error text if the action failed, else "".
+
+    MCP servers often report a failure as ordinary text with exit code 0, so
+    the text is checked too. Saying "done" about an unsent email is worse
+    than an occasional false alarm.
+    """
+    text = str(result.get("output") or result.get("stdout") or "").strip()
+    if result.get("error"):
+        return str(result["error"])
+    if result.get("exit_code") not in (None, 0):
+        return text or f"exit code {result['exit_code']}"
+    if text.lower().startswith(("error", "failed", "failure")) or '"success": false' in text.lower():
+        return text
+    return ""
+
+
 def serialize(entry: Dict[str, Any]) -> Dict[str, Any]:
     content = (entry.get("tool_args") or {}).get("content", "")
     return {
@@ -132,14 +149,14 @@ def setup_approval_routes() -> APIRouter:
             desc, result = entry["tool_name"], {"error": str(exc), "exit_code": 1}
         agent_approval.set_result(request_id, {"desc": desc, "result": result})
 
-        failed = bool(result.get("error")) or result.get("exit_code") not in (None, 0)
-        _note_in_chat(entry, f"{'Approved, but it failed' if failed else 'Approved and done'}: {summary}")
+        error = _failure(result)
+        _note_in_chat(entry, f"{'Approved, but it failed' if error else 'Approved and done'}: {summary}")
         return {
             "approved": True,
-            "ok": not failed,
+            "ok": not error,
             "request_id": request_id,
             "summary": summary,
-            "error": str(result.get("error") or result.get("output") or "")[:500] if failed else "",
+            "error": error[:500],
         }
 
     @router.delete("/{request_id}")

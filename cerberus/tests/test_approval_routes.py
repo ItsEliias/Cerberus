@@ -81,6 +81,18 @@ def test_failure_is_reported(client):
     assert data["ok"] is False and "smtp said no" in data["error"]
 
 
+@pytest.mark.parametrize("result", [
+    {"stdout": "Error: No SMTP-capable email account configured", "stderr": "", "exit_code": 0},
+    {"output": 'Failed to send', "exit_code": 0},
+    {"output": '{"success": false}', "exit_code": 0},
+    {"output": "", "exit_code": 2},
+])
+def test_an_error_reported_as_plain_text_is_not_called_done(result):
+    from routes.approval_routes import _failure
+    assert _failure(result)
+    assert not _failure({"stdout": "Email sent to a@b.test", "exit_code": 0})
+
+
 @pytest.mark.parametrize("method", ["patch", "delete"])
 def test_another_user_cannot_decide(client, method):
     rid = hold()
