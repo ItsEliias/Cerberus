@@ -82,7 +82,7 @@ import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _no_leftover_secrets(monkeypatch):
+def _no_leftover_secrets():
     """Values another test encrypted don't count as this test's stored secrets.
 
     The app refuses to make a new key while encrypted values exist, and the
@@ -90,8 +90,12 @@ def _no_leftover_secrets(monkeypatch):
     """
     from src import secret_storage
 
-    monkeypatch.setattr(secret_storage, "_database_probe", None)
-    monkeypatch.setattr(secret_storage, "_STORE_FILES", ())
+    # Not the monkeypatch fixture: asking for it here would undo its changes
+    # after a test's own fixtures instead of before them.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(secret_storage, "_database_probe", None)
+        patch.setattr(secret_storage, "_STORE_FILES", ())
+        yield
 
 
 def pytest_configure(config):
