@@ -2440,6 +2440,7 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/export",         # full settings/credential backup
     "/api/import",         # bulk backup restore
     "/api/backup/restore", # destructive restore
+    "/api/sandbox",        # sandbox credentials: an agent must not rebind a secret
     "/api/approvals",      # only the user decides on held actions
     "/api/gateway/approve",
     "/api/companion/pair", # mints a device access token

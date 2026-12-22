@@ -154,13 +154,21 @@ GATEWAY_APPROVAL_GATED_TOOLS = frozenset({
     "manage_calendar_write",
 })
 
-# The calendar tool's write actions. agent_loop swaps `manage_calendar` for the
-# sentinel `manage_calendar_write` for these, and for any action that is not a
-# known read (see effective_approval_tool_name), so the approval gate fires.
+# Calendar action names that count as writes. `effective_approval_tool_name`
+# swaps `manage_calendar` for the sentinel `manage_calendar_write` for these and
+# for anything it doesn't recognise as a read, so the approval gate fires.
 GATEWAY_CALENDAR_WRITE_ACTIONS = frozenset({
     "create_event",
     "update_event",
     "delete_event",
+})
+
+# The only calendar actions a gateway session may run without a yes.
+GATEWAY_CALENDAR_READ_ACTIONS = frozenset({
+    "list",
+    "list_events",
+    "list_calendars",
+    "get_event",
 })
 
 
@@ -171,7 +179,7 @@ def effective_approval_tool_name(tool_type: str, content: str) -> str:
     `write_file`). `manage_calendar` is special: only the write actions
     (create_event/update_event/delete_event) need approval; list/get pass
     through as Tier A. agent_loop calls this with the raw block tool_type and
-    content; if the action parses as a write, this returns the sentinel
+    content; unless the action is a known read, this returns the sentinel
     `manage_calendar_write` (which the gateway allowlist + approval set use).
     Otherwise returns ``tool_type`` unchanged.
 
@@ -181,22 +189,23 @@ def effective_approval_tool_name(tool_type: str, content: str) -> str:
     """
     if tool_type != "manage_calendar":
         return tool_type
-    # Read the arguments the way the tool does. It accepts {"body": {...}}, a
-    # bare {"events": [...]} that creates them all, hyphens and short action
-    # names, so anything that isn't plainly a read counts as a write.
+    # Read the arguments exactly as the tool will. It accepts short names
+    # ("create"), hyphens ("create-event"), a {"body": {...}} wrapper and a bare
+    # {"events": [...]} batch, so matching only the full write names would let
+    # those spellings through without a yes. Name the reads instead, and treat
+    # everything else as a write.
     from src.tool_implementations import _parse_tool_args
     try:
         args = _parse_tool_args(content)
-    except (TypeError, ValueError):
-        return tool_type  # the tool refuses it too
-    if not isinstance(args, dict):
-        return tool_type
-    if isinstance(args.get("events"), list) and not args.get("action"):
+    except ValueError:
         return "manage_calendar_write"
-    action = str(args.get("action") or "list_events").replace("-", "_").strip().lower()
-    if action in ("list", "list_events", "list_calendars", "get_event"):
-        return tool_type
-    return "manage_calendar_write"
+    if not isinstance(args, dict):
+        return "manage_calendar_write"
+    action = args.get("action")
+    if not action:
+        return "manage_calendar_write" if "events" in args else tool_type
+    action = str(action).replace("-", "_").strip().lower()
+    return tool_type if action in GATEWAY_CALENDAR_READ_ACTIONS else "manage_calendar_write"
 
 
 def is_gateway_session(sess) -> bool:

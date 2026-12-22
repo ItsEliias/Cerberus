@@ -1594,6 +1594,43 @@
               </div>
             </div>
           </div>
+          <div class="admin-card">
+            <h2>Sandbox credentials</h2>
+            <p style="font-size:11px;opacity:0.6;margin:0 0 12px;line-height:1.5;">
+              Let agent code call an API without ever seeing the key. The sandbox only holds a placeholder, and the real value is added to HTTPS requests for the one host you choose. An enabled credential can be used by every agent that runs code, so start with a read-only key and GET. Needs the OpenSandbox 1.3 server from this repo's Docker files.
+            </p>
+            <div id="sandbox-cred-list" style="margin:0 0 12px;"></div>
+            <div class="settings-col">
+              <label for="sandbox-cred-name" style="font-size:11px;opacity:0.7;margin-top:6px;">Name</label>
+              <input id="sandbox-cred-name" type="text" placeholder="github" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-host" style="font-size:11px;opacity:0.7;margin-top:6px;">Host</label>
+              <input id="sandbox-cred-host" type="text" placeholder="api.github.com" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-auth" style="font-size:11px;opacity:0.7;margin-top:6px;">Sent as</label>
+              <select id="sandbox-cred-auth" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+                <option value="bearer">Bearer token</option>
+                <option value="api_key">API key header</option>
+                <option value="basic">Username:password</option>
+              </select>
+              <label for="sandbox-cred-header" style="font-size:11px;opacity:0.7;margin-top:6px;">Header name (API key only)</label>
+              <input id="sandbox-cred-header" type="text" placeholder="x-api-key" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-secret" style="font-size:11px;opacity:0.7;margin-top:6px;">Secret</label>
+              <input id="sandbox-cred-secret" type="password" placeholder="never shown again after saving" autocomplete="new-password" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-env" style="font-size:11px;opacity:0.7;margin-top:6px;">Environment variable for the placeholder &mdash; optional</label>
+              <input id="sandbox-cred-env" type="text" placeholder="GITHUB_TOKEN" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-methods" style="font-size:11px;opacity:0.7;margin-top:6px;">Methods, separated by commas</label>
+              <input id="sandbox-cred-methods" type="text" value="GET" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label for="sandbox-cred-paths" style="font-size:11px;opacity:0.7;margin-top:6px;">Paths, separated by commas</label>
+              <input id="sandbox-cred-paths" type="text" value="/*" spellcheck="false" autocapitalize="off" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <label class="settings-row" style="align-items:center;gap:8px;cursor:pointer;margin-top:8px;">
+                <input type="checkbox" id="sandbox-cred-enabled" style="width:auto;">
+                <span style="font-size:12px;">Enabled for agent code</span>
+              </label>
+              <div class="settings-row" style="margin-top:10px;justify-content:flex-end;gap:8px;align-items:center;">
+                <span id="sandbox-cred-msg" role="status" style="font-size:11px;margin-right:auto;opacity:0.75;"></span>
+                <button class="admin-btn-add" id="sandbox-cred-save" type="button">Save credential</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ═══ AI TAB ═══ -->
@@ -2635,6 +2672,7 @@
 <script type="module" src="/static/js/censor.js"></script>
 <script type="module" src="/static/js/settings.js"></script>
 <script type="module" src="/static/js/cerberusSandboxSettings.js"></script>
+<script type="module" src="/static/js/cerberusSandboxCredentials.js"></script>
 <script type="module" src="/static/js/admin.js"></script>
 <script type="module" src="/static/js/assistant.js"></script>
 <script type="module" src="/static/app.js"></script>  <!-- app.js must be LAST -->

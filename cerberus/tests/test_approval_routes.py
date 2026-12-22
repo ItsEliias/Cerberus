@@ -16,6 +16,7 @@ MAIL = {"to": "x@y.test", "bcc": "z@y.test", "subject": "Hi", "body": "Hello the
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(approvals, "_notify_owner_of_pending_approval", lambda *a: None)
+    monkeypatch.setattr(approvals, "_save_row", lambda entry: None)
     approvals._store.clear()
     app = FastAPI()
 
@@ -88,9 +89,16 @@ def test_failure_is_reported(client):
     {"output": "", "exit_code": 2},
 ])
 def test_an_error_reported_as_plain_text_is_not_called_done(result):
-    from routes.approval_routes import _failure
-    assert _failure(result)
-    assert not _failure({"stdout": "Email sent to a@b.test", "exit_code": 0})
+    assert approvals.failure_text(result)
+    assert not approvals.failure_text({"stdout": "Email sent to a@b.test", "exit_code": 0})
+
+
+def test_nothing_runs_when_the_decision_cannot_be_saved(client, monkeypatch):
+    rid = hold()
+    approvals._store[rid]["saved"] = True
+    monkeypatch.setattr(approvals, "_delete_rows", lambda ids: False)
+    assert client.patch(f"/api/approvals/{rid}").status_code == 503
+    assert client.ran == [] and approvals.get_pending(rid)["status"] == "pending"
 
 
 @pytest.mark.parametrize("method", ["patch", "delete"])
