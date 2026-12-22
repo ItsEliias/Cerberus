@@ -340,7 +340,7 @@ def test_agent_approval_triggers_push(monkeypatch):
     import src.agent_approval as aa
 
     seen = []
-    def _spy(agent_id, tool_name, preview):
+    def _spy(agent_id, tool_name, preview, owner=None):
         seen.append({"agent_id": agent_id, "tool_name": tool_name, "preview": preview})
     monkeypatch.setattr(aa, "_notify_owner_of_pending_approval", _spy)
 
