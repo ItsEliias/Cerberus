@@ -288,7 +288,7 @@ function _renderPods() {
             <span class="cerberus-agent-pod-dept">${_esc(_deptName(a))}</span>
             <span class="cerberus-agent-pod-code">${short}</span>
           </div>
-          <span class="cerberus-agent-pod-status cerberus-agent-pod-status--${_esc(st)}">${_workingAgents.has(id) ? 'Work' : _statusLabel(a.status)}</span>
+          <span class="cerberus-agent-pod-status cerberus-agent-pod-status--${_esc(st)}">${_workingAgents.has(id) ? 'Work' : _esc(_statusLabel(a.status))}</span>
         </header>
         <h3 class="cerberus-agent-pod-name">${_esc(a.name)}</h3>
         <ul class="cerberus-agent-pod-lines">

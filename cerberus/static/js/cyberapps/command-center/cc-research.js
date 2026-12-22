@@ -28,7 +28,8 @@ const PREVIEW_MAX = 60;
 function _esc(s) {
   const d = document.createElement('div');
   d.textContent = String(s ?? '');
-  return d.innerHTML;
+  // innerHTML leaves quotes alone; this is also used inside attributes.
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _truncate(s, n) {

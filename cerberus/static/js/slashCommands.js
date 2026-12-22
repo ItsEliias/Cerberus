@@ -854,7 +854,7 @@ async function handleSetupWizard(mode, input) {
       tm.applyTheme(name);
       await typewriterReply(`Theme switched to "${name}".`);
     } else {
-      slashReply(`Unknown theme "${name}". Try /theme to see available themes.`);
+      slashReply(`Unknown theme "${uiModule.esc(name)}". Try /theme to see available themes.`);
     }
     return;
   }
@@ -1439,7 +1439,7 @@ async function _cmdTheme(args, ctx) {
   const colors = tm.THEMES[name] || custom[name];
   if (!colors) {
     const customLabel = customNames.length ? ` | Custom: ${customNames.join(', ')}` : '';
-    slashReply(`Unknown theme "${name}". Available: ${presetNames.join(', ')}${customLabel}`);
+    slashReply(`Unknown theme "${uiModule.esc(name)}". Available: ${presetNames.join(', ')}${uiModule.esc(customLabel)}`);
     return true;
   }
   tm.applyColors(colors);
@@ -1512,7 +1512,7 @@ async function _cmdMemoryList(args, ctx) {
   const data = await res.json();
   const mems = data.memory || [];
   if (!mems.length) { slashReply('No memories stored'); return true; }
-  const lines = mems.slice(0, 40).map(m => `[${m.category||'fact'}] ${m.id.slice(0,8)} — ${ctx.esc(m.text)}`);
+  const lines = mems.slice(0, 40).map(m => `[${ctx.esc(m.category||'fact')}] ${ctx.esc(String(m.id).slice(0,8))} — ${ctx.esc(m.text)}`);
   if (mems.length > 40) lines.push(`... and ${mems.length - 40} more`);
   slashReply(`<pre>${lines.join('\n')}</pre>`);
   return true;
@@ -1578,7 +1578,7 @@ async function _cmdMemorySearch(args, ctx) {
   const data = await res.json();
   const mems = data.memories || [];
   if (!mems.length) { await typewriterReply(`No memories matching "${ctx.esc(query)}"`); return true; }
-  const lines = mems.map(m => `[${m.category||'fact'}] ${ctx.esc(m.text)}`);
+  const lines = mems.map(m => `[${ctx.esc(m.category||'fact')}] ${ctx.esc(m.text)}`);
   slashReply(`<pre>${lines.join('\n')}</pre>`);
   return true;
 }
@@ -1920,7 +1920,7 @@ async function _cmdSearch(args, ctx) {
       const name = ctx.esc(r.session_name || r.name || 'Untitled');
       const snippet = ctx.esc((r.content_snippet || r.content || r.snippet || '').slice(0, 100));
       const sid = r.session_id || '';
-      return `<a href="#${sid}" style="color:var(--red);text-decoration:none">${name}</a>  ${snippet}`;
+      return `<a href="#${ctx.esc(String(sid))}" style="color:var(--red);text-decoration:none">${name}</a>  ${snippet}`;
     });
     slashReply(`<pre>${lines.join('\n')}</pre>`);
   } else { slashReply('Search failed'); }
@@ -5097,7 +5097,7 @@ async function _cmdSetup(args, ctx) {
           await typewriterReply(`Theme: ${themeName}`);
         } else {
           const customLabel = customKeys.length ? ` | Custom: ${customKeys.join(', ')}` : '';
-          slashReply(`Unknown theme "${themeName}". Available: ${presets.join(', ')}${customLabel}`);
+          slashReply(`Unknown theme "${uiModule.esc(themeName)}". Available: ${presets.join(', ')}${uiModule.esc(customLabel)}`);
         }
         return true;
       }

@@ -10,6 +10,7 @@ import { attachColorPicker } from './colorPicker.js';
 import { makeWindowDraggable } from './windowDrag.js';
 import { snapModalToZone } from './tileManager.js';
 import { applyEdgeDock, clearDockSide } from './modalSnap.js';
+import { _cssUrlEscape } from './calendar/utils.js';
 
 const API_BASE = window.location.origin;
 let _open = false;
@@ -310,7 +311,7 @@ function _bgImageUrl(c) { return _isBgImage(c) ? c.slice(3) : ''; }
 function _dotBg(value, noteColor) {
   if (value === 'custom') {
     const url = _bgImageUrl(noteColor);
-    return url ? `center/cover no-repeat url('${url}')` : _CUSTOM_GRADIENT;
+    return url ? `center/cover no-repeat url('${_cssUrlEscape(url)}')` : _CUSTOM_GRADIENT;
   }
   return COLOR_HEX[value];
 }
@@ -324,7 +325,7 @@ function _dotIsActive(value, noteColor) {
 function _customColorStyle(c) {
   if (!_isBgImage(c)) return '';
   const url = _bgImageUrl(c);
-  return `background-image: linear-gradient(color-mix(in srgb, var(--panel) 60%, transparent), color-mix(in srgb, var(--panel) 60%, transparent)), url('${url}'); background-size: cover; background-position: center; border-color: color-mix(in srgb, var(--fg) 25%, var(--border));`;
+  return `background-image: linear-gradient(color-mix(in srgb, var(--panel) 60%, transparent), color-mix(in srgb, var(--panel) 60%, transparent)), url('${_cssUrlEscape(url)}'); background-size: cover; background-position: center; border-color: color-mix(in srgb, var(--fg) 25%, var(--border));`;
 }
 
 // Open a file picker, upload the chosen image, and resolve with the URL.
@@ -1813,8 +1814,8 @@ function _renderNotes() {
     }
 
     const isBg = _isBgImage(note.color);
-    const cc = (note.color && !isBg) ? ' note-color-' + note.color : '';
-    const cardStyle = isBg ? ` style="${_customColorStyle(note.color)}"` : '';
+    const cc = (note.color && !isBg) ? ' note-color-' + _attrEsc(note.color) : '';
+    const cardStyle = isBg ? ` style="${_esc(_customColorStyle(note.color))}"` : '';
     const sel = _selectedIds.has(note.id) ? ' note-card-selected' : '';
     const reminderTagHtml = note.due_date && _hasTimeComponent(note.due_date)
       ? `<div class="note-card-reminder${overdue ? ' overdue' : ''}">
@@ -1824,7 +1825,7 @@ function _renderNotes() {
       : '';
     const noteTags = _visibleNoteTags(note);
     const dueBadge = dueFmt && !_hasTimeComponent(note.due_date) ? `<span class="note-due-inline${overdue ? ' note-due-overdue' : ''}">${dueFmt}</span>` : '';
-    const colorDots = COLORS.map(c => `<span class="note-card-color-dot${_dotIsActive(c.value, note.color) ? ' active' : ''}" data-color="${c.value}" style="background:${_dotBg(c.value, note.color)}" title="${c.name || 'default'}"></span>`).join('');
+    const colorDots = COLORS.map(c => `<span class="note-card-color-dot${_dotIsActive(c.value, note.color) ? ' active' : ''}" data-color="${c.value}" style="background:${_esc(_dotBg(c.value, note.color))}" title="${c.name || 'default'}"></span>`).join('');
     const goalClass = note.note_type === 'goal' ? ' note-card-goal' : '';
     const reminderGlowClass = activeReminderHighlights.has(note.id) && _hasActiveReminder(note) ? ' note-card-reminder-fired-sticky' : '';
     const goalPill = note.note_type === 'goal'
@@ -2810,8 +2811,8 @@ function _buildForm(note = null) {
       <button type="button" class="note-form-icon-btn note-form-remind-btn${note?.due_date ? ' has-date' : ''}" title="Remind me">
         <svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       </button>
-      <input type="hidden" class="note-form-due" value="${note?.due_date || ''}" />
-      <input type="hidden" class="note-form-repeat" value="${note?.repeat || 'none'}" />
+      <input type="hidden" class="note-form-due" value="${_attrEsc(note?.due_date || '')}" />
+      <input type="hidden" class="note-form-repeat" value="${_attrEsc(note?.repeat || 'none')}" />
     </div>
     ${currentImageUrl && type !== 'draw' ? `<div class="note-form-image-wrap"><img class="note-form-image" src="${_esc(currentImageUrl)}" draggable="false" /><button class="note-form-image-rm" title="Remove">&times;</button></div>` : ''}
     <div class="note-form-body">
@@ -2844,7 +2845,7 @@ function _buildForm(note = null) {
       </button>
       <input type="file" class="note-form-photo-input" accept="image/*" capture="environment" style="display:none" />
       <div class="note-color-picker">
-        ${COLORS.map(c => `<span class="note-color-dot${_dotIsActive(c.value, color) ? ' active' : ''}" data-color="${c.value}" style="background:${_dotBg(c.value, color)}" title="${c.name || 'default'}"></span>`).join('')}
+        ${COLORS.map(c => `<span class="note-color-dot${_dotIsActive(c.value, color) ? ' active' : ''}" data-color="${c.value}" style="background:${_esc(_dotBg(c.value, color))}" title="${c.name || 'default'}"></span>`).join('')}
       </div>
       <input type="text" class="note-form-label" value="${_esc(note?.label || '')}" placeholder="#tag1 #tag2" title="Tag(s) — space-separated" />
       <div class="note-form-actions-group">

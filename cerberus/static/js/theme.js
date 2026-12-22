@@ -718,18 +718,19 @@ export function initThemeUI() {
   const userGrid = document.getElementById('themeUserGrid');
   const userCard = document.getElementById('themeUserCard');
   const customEntries = Object.entries(customThemes);
+  const _attr = (s) => String(s ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
   if (customEntries.length > 0 && userGrid && userCard) {
     userCard.style.display = '';
     userGrid.innerHTML = customEntries.map(([name, c]) => `
-      <div class="theme-swatch${name === activeName ? ' active' : ''}" data-theme="${name}" data-custom="1">
+      <div class="theme-swatch${name === activeName ? ' active' : ''}" data-theme="${_attr(name)}" data-custom="1">
         <div class="theme-swatch-colors">
-          <span style="background:${c.bg}"></span>
-          <span style="background:${c.panel}"></span>
-          <span style="background:${c.fg}"></span>
-          <span style="background:${c.red}"></span>
+          <span style="background:${_attr(c.bg)}"></span>
+          <span style="background:${_attr(c.panel)}"></span>
+          <span style="background:${_attr(c.fg)}"></span>
+          <span style="background:${_attr(c.red)}"></span>
         </div>
-        <span class="theme-swatch-name">${name}</span>
-        <button type="button" class="theme-delete-btn" data-delete="${name}" title="Delete theme"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <span class="theme-swatch-name">${_attr(name)}</span>
+        <button type="button" class="theme-delete-btn" data-delete="${_attr(name)}" title="Delete theme"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
     `).join('');
   } else if (userCard) {
@@ -1288,7 +1289,7 @@ export function initThemeUI() {
       _saveFull('custom', colors);
       grid.querySelectorAll('.theme-swatch').forEach(s => s.classList.remove('active'));
       const prev = document.getElementById('harmony-preview');
-      if (prev) prev.innerHTML = [colors.bg, colors.panel, colors.fg, colors.border, colors.red].map(c => `<span style="background:${c}"></span>`).join('');
+      if (prev) prev.innerHTML = [colors.bg, colors.panel, colors.fg, colors.border, colors.red].map(c => `<span style="background:${String(c).replace(/[<>"&]/g, '')}"></span>`).join('');
     });
   }
   if (harmonyAccentEl) {
@@ -1305,7 +1306,7 @@ export function initThemeUI() {
       const mode = document.getElementById('harmony-mode').value;
       const colors = generateHarmonyColors(newAcc.value, type, mode);
       const prev = document.getElementById('harmony-preview');
-      if (prev) prev.innerHTML = [colors.bg, colors.panel, colors.fg, colors.border, colors.red].map(c => `<span style="background:${c}"></span>`).join('');
+      if (prev) prev.innerHTML = [colors.bg, colors.panel, colors.fg, colors.border, colors.red].map(c => `<span style="background:${String(c).replace(/[<>"&]/g, '')}"></span>`).join('');
       // Sync the hex chip beside the picker.
       const hex = document.getElementById('harmony-accent-hex');
       if (hex) hex.textContent = newAcc.value;

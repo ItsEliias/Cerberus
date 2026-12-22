@@ -367,9 +367,16 @@ export function runHTML(code, panel) {
     return;
   }
   try { win.opener = null; } catch (_) {}
+  // The popup shares this app's origin, so the code itself runs one level down
+  // in a sandboxed frame that has no access to the app, its cookies or its API.
   win.document.open();
-  win.document.write(code);
+  win.document.write('<!DOCTYPE html><title>HTML preview</title><body style="margin:0"></body>');
   win.document.close();
+  const frame = win.document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms');
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff';
+  frame.srcdoc = code;
+  win.document.body.appendChild(frame);
 
   showOutput(panel, 'Opened in new window', false);
   addCloseBtn(panel);

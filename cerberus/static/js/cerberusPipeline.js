@@ -137,7 +137,7 @@ function _renderItems() {
       return `
         <div class="cerberus-pipe-stage ${_stageClass(st)}" data-stage="${s}">
           <span class="cerberus-pipe-stage-label">${STAGE_LABELS[s]}</span>
-          <span class="cerberus-pipe-stage-state">${st.replace(/_/g, ' ')}</span>
+          <span class="cerberus-pipe-stage-state">${_esc(st.replace(/_/g, ' '))}</span>
           ${rep ? `<button type="button" class="cerberus-pipe-stage-report" data-report-id="${_esc(rep.id)}">${_esc((rep.title || '').slice(0, 28))}</button>` : ''}
           ${i < STAGES.length - 1 ? '<span class="cerberus-pipe-stage-arrow" aria-hidden="true">→</span>' : ''}
         </div>
