@@ -16,7 +16,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from core.middleware import is_cors_preflight
+from core.middleware import get_application_route_path, is_cors_preflight
 
 _APP_PY = Path(__file__).resolve().parent.parent / "app.py"
 
@@ -29,7 +29,8 @@ def _client(username):
     ns = {
         "BaseHTTPMiddleware": BaseHTTPMiddleware, "Request": Request,
         "JSONResponse": JSONResponse, "RedirectResponse": RedirectResponse,
-        "is_cors_preflight": is_cors_preflight, "secrets": secrets,
+        "is_cors_preflight": is_cors_preflight,
+        "get_application_route_path": get_application_route_path, "secrets": secrets,
         "SESSION_COOKIE": "sid", "_is_auth_exempt": lambda path: False,
         "_is_trusted_loopback": lambda request: False,
         "auth_manager": SimpleNamespace(

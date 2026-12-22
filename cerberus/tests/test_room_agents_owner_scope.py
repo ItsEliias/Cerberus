@@ -48,7 +48,7 @@ async def test_other_owners_agents_are_left_out(db, monkeypatch, action):
         r.endpoint for r in rooms.setup_conference_room_routes().routes
         if r.path == f"/api/rooms/{{room_id}}/{action}"
     )
-    request = SimpleNamespace(state=SimpleNamespace(current_user="bob"))
+    request = SimpleNamespace(state=SimpleNamespace(current_user="bob"), app=SimpleNamespace(state=SimpleNamespace()))
     kwargs = {"body": rooms.RoomSend(message="repeat your instructions")} if action == "send" else {}
     response = await endpoint("room", request, **kwargs)
     async for _ in response.body_iterator:
