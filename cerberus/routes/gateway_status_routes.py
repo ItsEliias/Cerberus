@@ -104,11 +104,20 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
                 "request_id": e.get("request_id") or "",
                 "tool": e.get("tool_name") or "",
                 "preview": preview,
+                "origin": e.get("origin") or "",
+                "agent_id": e.get("agent_id") or "",
+                "reason": e.get("reason") or "",
                 "created_at": iso,
             })
         except Exception:
             continue
     return items
+
+
+def _visible_to(entries: List[dict], owner: str) -> List[dict]:
+    """Drop approvals recorded for another user. Entries with no recorded
+    owner stay visible; the approve endpoint checks ownership again."""
+    return [e for e in entries if (e.get("owner") or owner) == owner]
 
 
 def _mask_channel_id(raw: Optional[str]) -> str:
@@ -169,10 +178,10 @@ def setup_gateway_status_routes() -> APIRouter:
         the PATCH/DELETE `/api/gateway/approve/{request_id}` endpoints to
         act on each card.
         """
-        require_user(request)
+        owner = require_user(request)
         try:
             from src import agent_approval as _aa
-            pending = _serialize_pending(_aa.list_all_pending())
+            pending = _serialize_pending(_visible_to(_aa.list_all_pending(), owner))
         except Exception as exc:
             logger.warning("gateway_approvals: approval store read failed: %s", exc)
             pending = []
