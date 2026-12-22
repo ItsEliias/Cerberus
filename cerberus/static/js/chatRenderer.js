@@ -635,8 +635,8 @@ export function applyModelColor(roleEl, modelName) {
       popup.className = 'ctx-popup';
       let html = '<div style="font-weight:600;margin-bottom:6px;color:var(--fg);display:flex;align-items:center;gap:6px;">';
       if (logoHtml) html += '<span class="role-provider-logo" style="opacity:0.7">' + logoHtml + '</span>';
-      html += short + '</div>';
-      html += '<div><span class="ctx-label">Model</span> ' + modelName.split('/').pop() + '</div>';
+      html += uiModule.esc(short) + '</div>';
+      html += '<div><span class="ctx-label">Model</span> ' + uiModule.esc(modelName.split('/').pop()) + '</div>';
       // Provider = the serving endpoint, distinct from the model vendor/logo
       // (e.g. the same model via OpenRouter vs Copilot vs Anthropic direct).
       const _epUrl = (window.sessionModule && window.sessionModule.getCurrentEndpointUrl)
@@ -1091,6 +1091,9 @@ document.addEventListener('click', function(e) {
   e.preventDefault();
   e.stopPropagation();
   const [, kind, id] = m;
+  // Links come from model output. Ids end up in request paths, so refuse any
+  // that could climb out of the endpoint they belong to.
+  if (/[\\/?#]|^\.+$/.test(id)) return;
   if (kind === 'session') {
     import('./sessions.js').then(mod => {
       const fn = mod.selectSession || (mod.default && mod.default.selectSession);
@@ -1745,14 +1748,14 @@ export function displayMetrics(messageElement, metrics) {
 
     const costStr = cost !== null ? `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}` : '';
     const costRows = costStr ? `<div><span class="ctx-label">Cost</span> ${costStr}</div>` : '';
-    const speedStr = tps != null && tps !== 'undefined' ? `${tps} tok/s` : 'n/a';
+    const speedStr = tps != null && tps !== 'undefined' ? uiModule.esc(`${tps} tok/s`) : 'n/a';
     const totalTok = inputTokens + outputTokens;
     const ctxColor = ctxPct >= 85 ? 'var(--red, #e06c75)' : ctxPct >= 70 ? '#ff9900' : 'var(--color-muted-alt, #6b7280)';
     const prepTime = metrics.agent_prep_time;
     const modelWaitTime = metrics.agent_model_wait_time;
     const prepBreakdown = metrics.agent_prep_breakdown || null;
     const prepDetails = prepBreakdown
-      ? Object.entries(prepBreakdown).map(([k, v]) => `${k}: ${v}s`).join('<br>')
+      ? Object.entries(prepBreakdown).map(([k, v]) => uiModule.esc(`${k}: ${v}s`)).join('<br>')
       : '';
 
     // Session total cost
@@ -1766,14 +1769,14 @@ export function displayMetrics(messageElement, metrics) {
     popup.className = 'ctx-popup';
     popup.innerHTML = `
       <div style="font-weight:600;margin-bottom:6px;color:var(--fg);">Message Stats</div>
-      <div><span class="ctx-label">Model</span> ${model.split('/').pop()}</div>
+      <div><span class="ctx-label">Model</span> ${uiModule.esc(model.split('/').pop())}</div>
       <div><span class="ctx-label">Input</span> ${inputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
       <div><span class="ctx-label">Output</span> ${outputTokens.toLocaleString()} tokens${isReal ? '' : '~'}</div>
       <div><span class="ctx-label">Total</span> ${totalTok.toLocaleString()} tokens</div>
       <div><span class="ctx-label">Speed</span> ${speedStr}</div>
-      <div><span class="ctx-label">Time</span> ${responseTime}s</div>
-      ${prepTime != null ? `<div><span class="ctx-label">Prep</span> ${prepTime}s</div>` : ''}
-      ${modelWaitTime != null ? `<div><span class="ctx-label">Model wait</span> ${modelWaitTime}s</div>` : ''}
+      <div><span class="ctx-label">Time</span> ${uiModule.esc(String(responseTime))}s</div>
+      ${prepTime != null ? `<div><span class="ctx-label">Prep</span> ${uiModule.esc(String(prepTime))}s</div>` : ''}
+      ${modelWaitTime != null ? `<div><span class="ctx-label">Model wait</span> ${uiModule.esc(String(modelWaitTime))}s</div>` : ''}
       ${costRows}
       ${sessionCostStr}
       ${prepDetails ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:0.85em;opacity:0.8;">
@@ -1852,7 +1855,7 @@ export function displayMetrics(messageElement, metrics) {
           <span>${fmtNum(totalCtx)} total</span>
         </div>
         <div style="margin-top:8px;font-size:0.8rem;">
-          <div><span class="ctx-label">Model</span> ${modelShort}</div>
+          <div><span class="ctx-label">Model</span> ${uiModule.esc(modelShort)}</div>
           <div><span class="ctx-label">Usage</span> <span style="color:${ctxColor};font-weight:600;">${ctxPct}%</span></div>
           <div><span class="ctx-label">Window</span> ${fmtNum(totalCtx)} tokens</div>
         </div>
@@ -1924,7 +1927,7 @@ export function displayMetrics(messageElement, metrics) {
           } catch (err) {
             clearInterval(waveInterval);
             console.warn('compact failed:', err);
-            compactBody.innerHTML = '<span style="color:var(--red);">Compaction failed: ' + err.message + '</span>';
+            compactBody.innerHTML = '<span style="color:var(--red);">Compaction failed: ' + uiModule.esc(err.message) + '</span>';
           }
         });
       }
@@ -2335,7 +2338,7 @@ export function addMessage(role, content, modelName, metadata) {
       // would let an attacker-controlled session JSON inject markup.
       const _renderVariant = (v) => (v && v.raw)
         ? markdownModule.processWithThinking(markdownModule.squashOutsideCode(v.raw))
-        : (v && v.html) || '';
+        : markdownModule.sanitizeAllowedHtml((v && v.html) || '');
 
       // Show the selected variant's content
       const v = metadata.variants[idx];
