@@ -118,3 +118,10 @@ def test_opensandbox_images_match_the_pinned_sdk(compose_path):
 def test_egress_is_enforced_at_packet_level(compose_path):
     data = yaml.safe_load(compose_path.read_text())
     assert 'mode = "dns+nft"' in data["configs"]["opensandbox-config"]["content"]
+
+
+def test_sandboxes_are_reached_through_the_server():
+    """The server's own address for a sandbox only exists inside Docker."""
+    pytest.importorskip("opensandbox.config")
+    from src.agent_tools import sandbox_backend
+    assert sandbox_backend._build_connection_config().use_server_proxy is True
