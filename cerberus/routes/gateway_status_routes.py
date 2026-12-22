@@ -111,6 +111,28 @@ def _serialize_pending(entries: List[dict]) -> List[Dict[str, Any]]:
     return items
 
 
+def _own_approvals(entries: List[dict], owner: str) -> List[dict]:
+    """Keep approvals raised by this user's sessions or agents.
+
+    The store is process-wide and a preview holds the file or email the agent
+    wants to write, so one account must not see another's. An empty owner is
+    single-user mode, where everything belongs to the caller."""
+    if not owner:
+        return entries
+    from core.database import AgentThread, CerberusAgent, Session as DbSession, SessionLocal
+    thread_ids = {e.get("thread_id") for e in entries if e.get("thread_id")}
+    agent_ids = {e.get("agent_id") for e in entries if e.get("agent_id")}
+    mine = set()
+    db = SessionLocal()
+    try:
+        for model, ids in ((DbSession, thread_ids), (AgentThread, thread_ids), (CerberusAgent, agent_ids)):
+            if ids:
+                mine.update(r[0] for r in db.query(model.id).filter(model.id.in_(ids), model.owner == owner))
+    finally:
+        db.close()
+    return [e for e in entries if e.get("thread_id") in mine or e.get("agent_id") in mine]
+
+
 def _mask_channel_id(raw: Optional[str]) -> str:
     """Replace the middle portion of a channel/chat ID with asterisks.
 
@@ -134,7 +156,7 @@ def setup_gateway_status_routes() -> APIRouter:
     def gateway_status(request: Request) -> Dict[str, Any]:
         # Owner-only — the status snapshot includes config-state and pending
         # action counts; not for anonymous callers.
-        require_user(request)
+        owner = require_user(request)
 
         platforms = _platform_state()
         gateway_enabled = any(v == "configured" for v in platforms.values())
@@ -144,8 +166,8 @@ def setup_gateway_status_routes() -> APIRouter:
         # dashboard always renders something.
         try:
             from src import agent_approval as _aa
-            pending = _aa.count_pending()
-            recent = _serialize_recent(_aa.list_recent_executed(limit=5))
+            pending = len(_own_approvals(_aa.list_all_pending(), owner))
+            recent = _serialize_recent(_own_approvals(_aa.list_recent_executed(limit=50), owner)[:5])
         except Exception as exc:
             logger.warning("gateway_status: approval store read failed: %s", exc)
             pending = 0
@@ -169,10 +191,10 @@ def setup_gateway_status_routes() -> APIRouter:
         the PATCH/DELETE `/api/gateway/approve/{request_id}` endpoints to
         act on each card.
         """
-        require_user(request)
+        owner = require_user(request)
         try:
             from src import agent_approval as _aa
-            pending = _serialize_pending(_aa.list_all_pending())
+            pending = _serialize_pending(_own_approvals(_aa.list_all_pending(), owner))
         except Exception as exc:
             logger.warning("gateway_approvals: approval store read failed: %s", exc)
             pending = []
@@ -188,7 +210,6 @@ def setup_gateway_status_routes() -> APIRouter:
         channel_id is masked in the response (middle digits replaced with *)
         so raw platform IDs are never returned over the API.
         """
-        require_user(request)
         owner = require_user(request)
         try:
             from core.database import SessionLocal, GatewayMessage
