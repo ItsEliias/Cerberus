@@ -44,6 +44,7 @@ from src.cerberus_mount_workspace import bootstrap_workspace_folders, get_worksp
 from src.cerberus_voice import get_whisper_config, transcribe_audio, whisper_available
 from src.cerberus_reasoning_audit import run_reasoning_audit
 from src.cerberus_workspace import load_workspace, relink_project, save_workspace, scan_workspace
+from core.middleware import require_admin
 from src.auth_helpers import get_current_user
 from src.upload_limits import read_upload_limited
 
@@ -1115,7 +1116,7 @@ def setup_cerberus_routes() -> APIRouter:
 
     @router.post("/desktop/command")
     async def post_desktop_command(request: Request, body: DesktopCommandRequest):
-        get_current_user(request)
+        require_admin(request)
         return await queue_desktop_command(body.command, body.args)
 
     @router.get("/desktop/launcher-apps")
@@ -1126,7 +1127,7 @@ def setup_cerberus_routes() -> APIRouter:
 
     @router.post("/desktop/launcher-apps")
     async def post_launcher_app(request: Request):
-        get_current_user(request)
+        require_admin(request)
         from src.cerberus_launcher_apps import add_launcher_app
         try:
             body = await request.json()
@@ -1136,7 +1137,7 @@ def setup_cerberus_routes() -> APIRouter:
 
     @router.put("/desktop/launcher-apps/{app_id}")
     async def put_launcher_app(app_id: str, request: Request):
-        get_current_user(request)
+        require_admin(request)
         from src.cerberus_launcher_apps import update_launcher_app
         try:
             body = await request.json()
@@ -1146,13 +1147,13 @@ def setup_cerberus_routes() -> APIRouter:
 
     @router.delete("/desktop/launcher-apps/{app_id}")
     async def delete_launcher_app(app_id: str, request: Request):
-        get_current_user(request)
+        require_admin(request)
         from src.cerberus_launcher_apps import delete_launcher_app
         return delete_launcher_app(app_id)
 
     @router.post("/desktop/launcher-apps/{app_id}/test")
     async def test_launcher_app(app_id: str, request: Request):
-        get_current_user(request)
+        require_admin(request)
         from src.cerberus_launcher_apps import get_app_by_id
         app = get_app_by_id(app_id)
         if not app:
