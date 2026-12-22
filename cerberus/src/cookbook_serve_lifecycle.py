@@ -179,7 +179,7 @@ async def _tick() -> None:
         try:
             from core.atomic_io import atomic_write_json
             state["tasks"] = tasks
-            atomic_write_json(state_path, state)
+            atomic_write_json(state_path, state, mode=0o600)
         except Exception as e:
             logger.warning(f"cookbook_serve_lifecycle: state write failed: {e}")
 

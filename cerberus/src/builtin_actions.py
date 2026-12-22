@@ -2199,7 +2199,7 @@ async def action_cookbook_serve(
             if end_after_min > 0:
                 existing["_scheduledStopAtMs"] = int(_time.time() * 1000) + end_after_min * 60 * 1000
             fresh["tasks"] = tasks
-            atomic_write_json(state_path, fresh)
+            atomic_write_json(state_path, fresh, mode=0o600)
         except Exception as e:
             logger.warning(f"cookbook_serve: state register/stamp failed: {e}")
     # Don't try to render absolute clock time in the message — the

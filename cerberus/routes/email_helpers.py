@@ -585,8 +585,8 @@ def _load_settings():
 
 
 def _save_settings(settings):
-    from core.atomic_io import atomic_write_json
-    atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
+    from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+    atomic_write_json(str(SETTINGS_FILE), settings, indent=2, mode=SECRET_FILE_MODE)
 
 
 def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
