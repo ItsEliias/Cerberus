@@ -17,7 +17,7 @@ from src.request_models import ChatRequest
 from src.llm_core import llm_call_async, stream_llm, stream_llm_with_fallback
 from src import claude_agent
 from src.agent_loop import stream_agent_loop
-from src import agent_runs
+from src import agent_journal, agent_runs
 from src.model_context import estimate_tokens
 from src.chat_helpers import coerce_message_and_session
 from src.endpoint_resolver import normalize_base as _normalize_base, build_chat_url
@@ -1186,7 +1186,11 @@ def setup_chat_routes(
                             always_include=ASSISTANT_ALWAYS_AVAILABLE if _is_gateway else None,
                             approval_origin="gateway" if _is_gateway else "chat",
                         )
-                    async for chunk in _agent_stream:
+                    async for chunk in agent_journal.record(
+                        _agent_stream, source="gateway" if _is_gateway else "chat", owner=_user,
+                        session_id=session, request=message, model=sess.model,
+                        enabled=not incognito,
+                    ):
                         if chunk.startswith("data: ") and not chunk.startswith("data: [DONE]"):
                             try:
                                 data = json.loads(chunk[6:])
