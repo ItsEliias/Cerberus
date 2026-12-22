@@ -1,3 +1,4 @@
+@layer app {
 /* ── Tasks ── */
 .tasks-modal-content { max-width: 600px; width: min(600px, 92vw); background: var(--bg); font-size: 12px; }
 
@@ -224,17 +225,13 @@
 .task-log-row-body pre {
   margin: 4px 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
   border-radius: 4px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11px;
   max-height: 180px;
   overflow: auto;
 }
 .task-log-row-body code {
-  font-size: 11px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -388,11 +385,9 @@ a.chat-link[href^="#research-"] {
 .task-log-prompt pre {
   margin: 4px 0 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
   border-radius: 4px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11px;
   opacity: 0.75;
   max-height: 200px;
   overflow: auto;
@@ -457,7 +452,7 @@ a.chat-link[href^="#research-"] {
 /* Bigger ⋮ dropdown on mobile (its buttons carry inline styles → !important). */
 @media (max-width: 768px) {
   .task-dropdown { min-width: 160px !important; padding: 6px !important; }
-  .task-dropdown button { font-size: 13px !important; padding: 10px 12px !important; gap: 10px !important; }
+  .task-dropdown button { font-size: 13px; padding: 10px 12px !important; gap: 10px; }
   .task-dropdown button svg { width: 15px !important; height: 15px !important; }
   .task-card .task-status-badge {
     padding-left: 5px;
@@ -689,13 +684,7 @@ select.task-form-input { text-overflow: ellipsis; }
   min-width: 0;
   max-width: 100%;
   padding: 5px 8px;
-  font-family: inherit;
   font-size: 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  transition: border-color 0.15s;
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: textfield;
@@ -707,10 +696,6 @@ input.settings-select::-webkit-inner-spin-button {
   margin: 0;
 }
 input.settings-select::placeholder { color: color-mix(in srgb, var(--fg) 35%, transparent); }
-.settings-select:focus {
-  outline: none;
-  border-color: var(--red);
-}
 
 /* Default-chat fallback chain editor. Each row mirrors the primary
    endpoint/model selectors, indented under them to read as a chain. */
@@ -821,7 +806,6 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   margin-right: 4px;
   width: 22px;
   height: 22px;
-  line-height: 1;
   font-size: 15px;
   /* Nudge the × glyph 5px left within the button (button size unchanged). */
   text-indent: -5px;
@@ -900,7 +884,6 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
 }
 .contact-row {
   padding: 6px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
 }
 .contact-row:last-child { border-bottom: none; }
 .contact-row-edit { margin-top: 4px; }
@@ -916,20 +899,19 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   width: max-content;
   padding: 4px !important;
   margin-top: 4px;
-  background: var(--panel) !important;
-  border: 1px solid var(--border) !important;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px !important;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4) !important;
-  backdrop-filter: none !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  backdrop-filter: none;
 }
 .sort-dropdown-item {
   cursor: pointer;
   padding: 6px 8px !important;
-  font-size: 11px !important;
-  border-radius: 6px !important;
-  border-bottom: none !important;
+  font-size: 11px;
+  border-radius: 6px;
+  border-bottom: none;
   white-space: nowrap;
-  transition: background 0.1s;
 }
 .sort-dropdown-item:hover {
   background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
@@ -953,7 +935,7 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   }
   #session-sort-dropdown .sort-dropdown-item {
     padding: 12px 14px !important;
-    font-size: 14px !important;
+    font-size: 14px;
   }
   #session-rearrange-toggle { display: none !important; }
 
@@ -972,4 +954,5 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   .session-bulk-btn svg { width: 20px; height: 20px; }
   #session-select-all-dot { font-size: 22px !important; padding: 6px; }
   #session-select-all-label { font-size: 14px !important; padding: 4px; }
+}
 }

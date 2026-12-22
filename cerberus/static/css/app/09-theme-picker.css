@@ -1,3 +1,4 @@
+@layer app {
 /* ── Voice, Search, Themes, Comparison, Censor, Print ── */
 /* Voice recording styles */
 #mic-btn {
@@ -31,7 +32,7 @@
     
     /* SYNTAX HIGHLIGHTING — uses theme vars from style.css, no hardcoded overrides */
 .hljs {  background: none !important; }
-pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
+pre { background: var(--code-bg, var(--hl-bg, #282c34)); }
 
     /* ---------- Search overlay (Ctrl+K command palette) ---------- */
     .search-overlay {
@@ -60,13 +61,8 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
     }
     .search-popup input#search-input {
       width: 100%;
-      background: transparent;
-      border: none;
-      border-bottom: 1px solid var(--border);
       outline: none;
-      color: var(--fg);
       font-size: 16px;
-      font-family: 'Fira Code', monospace;
       padding: 14px 16px;
       box-sizing: border-box;
     }
@@ -82,11 +78,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       display: none;
     }
     .search-group-header {
-      font-size: 10px;
       font-weight: 600;
-      color: var(--color-subheader);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
       padding: 10px 12px 4px;
     }
     .search-result-item {
@@ -96,7 +88,6 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       padding: 8px 12px;
       border-radius: 6px;
       cursor: pointer;
-      transition: background 0.1s;
     }
     .search-result-item:hover,
     .search-result-item.selected {
@@ -124,9 +115,6 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
     mark.search-highlight {
       /* Was orange-on-orange (0.35 alpha bg + orange text) — too low-contrast
          to read. Solid accent fill with bg-colored text reads clearly. */
-      background: var(--accent, #e8a830);
-      color: var(--bg, #1a1a1a);
-      border-radius: 2px;
       padding: 0 2px;
       font-weight: 600;
     }
@@ -137,12 +125,6 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       border-radius: 2px;
       padding: 0 2px;
       font-weight: 600;
-    }
-    .search-empty {
-      text-align: center;
-      color: color-mix(in srgb, var(--fg) 35%, transparent);
-      padding: 24px;
-      font-size: 13px;
     }
 
     /* ---------- Theme popup (uses .modal > .modal-content frame) ---------- */
@@ -161,12 +143,10 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       gap: 6px; margin-bottom: 12px;
     }
     .theme-swatch {
-      border: 2px solid var(--border); border-radius: 8px; cursor: pointer;
+        cursor: pointer;
       padding: 5px; text-align: center; font-size: 0.65rem; color: var(--fg);
-      transition: border-color 0.15s, transform 0.15s;
     }
     .theme-swatch:hover { transform: scale(1.06); }
-    .theme-swatch.active { border-color: var(--red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 33%, transparent); }
     .theme-swatch-colors {
       display: flex; justify-content: center; margin-bottom: 3px;
     }
@@ -385,7 +365,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       }
       .styled-confirm-box {
         border-radius: 12px !important;
-        border: 1px solid var(--border) !important;
+        border: 1px solid var(--border);
         animation: modal-enter 0.25s ease-out both !important;
         max-height: none !important;
       }
@@ -405,8 +385,6 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
         top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
         position: fixed !important;
         border-radius: 14px 14px 0 0;
-        border: none;
-        border-top: 1px solid var(--border);
         padding: 6px 12px 12px;
         animation: sheet-enter 0.2s ease-out forwards;
         overflow-y: hidden !important;
@@ -458,9 +436,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       #settings-modal .settings-modal-content,
       #email-lib-modal .modal-content,
       #doclib-modal .doclib-modal-content {
-        max-height: 100vh !important;
         max-height: 100dvh !important;
-        height: 100vh !important;
         height: 100dvh !important;
         /* Reserve the iOS home-indicator / bottom-bar strip so an expanded
            skill card's footer (Delete / Edit / Run) isn't hidden under it.
@@ -513,9 +489,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
            previously made the expanded chat preview extend below the
            visible viewport on Chrome/Safari mobile (URL bar covered the
            action buttons row). */
-        max-height: 100vh !important;
         max-height: 100dvh !important;
-        height: 100vh !important;
         height: 100dvh !important;
       }
       /* Anchor those modals to the top so the full height is usable */
@@ -537,7 +511,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
          list crops at whatever pre-mobile height the desktop layout had. */
       #tasks-modal .modal-content {
         display: flex !important;
-        flex-direction: column !important;
+        flex-direction: column;
       }
       #tasks-modal .modal-body {
         flex: 1 1 auto !important;
@@ -549,7 +523,7 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
          scroll there. Bound the body so the inner list scrolls internally. */
       #memory-modal .memory-modal-content {
         display: flex !important;
-        flex-direction: column !important;
+        flex-direction: column;
       }
       /* flex-basis MUST be 0 (not auto) — matches the working #doclib-modal
          .modal-body. With basis:auto, Firefox (incl. mobile) sizes the body
@@ -640,3 +614,4 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
         to   { transform: translateY(100%); }
       }
     }
+}

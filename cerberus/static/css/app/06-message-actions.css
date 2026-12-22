@@ -1,3 +1,4 @@
+@layer app {
 /* Context detail popup */
 .ctx-detail-popup {
       position: fixed;
@@ -170,7 +171,6 @@
       width:100%;
       background:none;
       border:none;
-      border-bottom:1px solid color-mix(in srgb, var(--border) 40%, transparent);
       color:var(--fg);
       font-size:0.8rem;
       padding:5px 8px;
@@ -401,7 +401,6 @@
     }
     pre .copy-code { top:6px; }
     pre .copy-code.bottom { top:auto; bottom:6px; }
-    pre:hover .copy-code { opacity:0.7; }
     pre .copy-code:hover { opacity:1; }
     pre .copy-code.copied {
       opacity: 1;
@@ -428,7 +427,6 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .edit-code.bottom { top:auto; bottom:6px; }
-    pre:hover .edit-code { opacity:0.7; }
     pre .edit-code:hover { opacity:1; }
     /* When the edit-code button is in "save" mode (checkmark), use the
        theme accent so it matches the EDITING outline + label that are
@@ -448,7 +446,6 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .use-code.bottom { top:auto; bottom:6px; }
-    pre:hover .use-code { opacity:0.7; }
     pre .use-code:hover { opacity:1; }
     pre .use-code.used {
       opacity: 1;
@@ -480,7 +477,6 @@
     pre.editing {
       outline: 2px solid var(--accent-primary, var(--red));
       outline-offset: -2px;
-      background: color-mix(in srgb, var(--accent-primary, var(--red)) 6%, var(--bg)) !important;
     }
     pre.editing code.editing { outline:none; cursor:text; }
     pre.editing::before {
@@ -505,7 +501,6 @@
       display:flex; align-items:center; justify-content:center;
     }
     pre .run-code.bottom { top:auto; bottom:6px; }
-    pre:hover .run-code { opacity:0.7; }
     pre .run-code:hover { opacity:1; color:var(--hl-function, #61afef); border-color:var(--hl-function, #61afef); }
 
     /* Compact (single-line) code blocks: slim buttons so the row doesn't
@@ -611,18 +606,14 @@
       position:fixed;
       top: 16px; right: 16px;
       left: auto; bottom: auto;
-      background:var(--panel); color:var(--fg);
-      border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-      border-left: 3px solid var(--accent);
-      padding:8px 12px; border-radius:6px; font-size:12px; opacity:0;
+      
+      padding:8px 12px;   opacity:0;
       /* Off-screen to the right by default; .show slides to 0;
          removing .show transitions to -120% (off-screen left). */
       transform: translateX(120%);
       transition: opacity .35s cubic-bezier(0.22, 1, 0.36, 1),
                   transform .45s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 9999; pointer-events: none;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-      backdrop-filter: blur(12px);
       max-width: min(360px, calc(100vw - 32px));
       min-width: min(220px, calc(100vw - 32px));
       min-height: 34px;
@@ -630,7 +621,7 @@
       align-items: center;
       box-sizing: border-box;
     }
-    .toast.show { opacity:1; transform: translateX(0); }
+    .toast.show { opacity:1;  }
     .toast .toast-checkmark {
       display: inline-flex;
       align-items: center;
@@ -659,12 +650,6 @@
     }
     .toast.exiting {
       opacity: 0;
-      transform: translateX(-120%);
-    }
-    .toast.error {
-      border-color: color-mix(in srgb, var(--color-error) 40%, transparent);
-      border-left-color: var(--color-error);
-      color: var(--color-error);
     }
     /* When the notes panel is docked to the right, the default top-right toast
        sits directly over the Archive / View-toggle buttons in the panel header.
@@ -699,3 +684,4 @@
       font-size:1em; line-height:1; padding:2px 5px;
       cursor:pointer;
     }
+}

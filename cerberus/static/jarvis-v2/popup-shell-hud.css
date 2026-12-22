@@ -26,19 +26,19 @@
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .modal-header {
-  background: var(--jx2-hud-surface) !important;
-  border-bottom: 1px solid var(--jx2-hud-border) !important;
-  padding: 10px 14px 8px !important;
+  background: var(--jx2-hud-surface);
+  border-bottom: 1px solid var(--jx2-hud-border);
+  padding: 10px 14px 8px;
 }
 
 /* Title text — JetBrains Mono, uppercase, crimson prefix */
 body.jx2-active .modal-header h4 {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.16em !important;
-  text-transform: uppercase !important;
-  color: var(--jx2-crimson-500) !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--jx2-crimson-500);
   margin: 0 !important;
 }
 
@@ -51,29 +51,29 @@ body.jx2-active .modal-header h4::before {
 
 /* Suppress the emoji/SVG icon that some modal h4s prepend — the // prefix replaces it */
 body.jx2-active .modal-header h4 svg {
-  display: none !important;
+  display: none;
 }
 
 /* Close button — ghost with hover glow */
 body.jx2-active .close-btn,
 body.jx2-active .modal-close {
-  background: transparent !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-muted) !important;
-  width: 22px !important;
-  height: 22px !important;
-  font-size: 10px !important;
+  background: transparent;
+  border: 1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-muted);
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
               color var(--jx2-dur-fast) var(--jx2-ease-out),
-              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .close-btn:hover,
 body.jx2-active .modal-close:hover {
-  border-color: var(--jx2-border-glow) !important;
-  color: var(--jx2-crimson-300) !important;
-  box-shadow: 0 0 8px rgba(192, 57, 43, 0.25) !important;
+  border-color: var(--jx2-border-glow);
+  color: var(--jx2-crimson-300);
+  box-shadow: 0 0 8px rgba(192, 57, 43, 0.25);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -83,30 +83,30 @@ body.jx2-active .modal-close:hover {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-shell-modal {
-  background: color-mix(in srgb, var(--panel, #111) 88%, transparent) !important;
-  border: 1px solid var(--jx2-hud-border) !important;
-  border-top: 1px solid var(--jx2-border-glow) !important;
-  border-radius: var(--jx2-radius-md) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  box-shadow: var(--jx2-glow-lift), var(--jx2-glow-ambient) !important;
+  background: color-mix(in srgb, var(--panel, #111) 88%, transparent);
+  border: 1px solid var(--jx2-hud-border);
+  border-top: 1px solid var(--jx2-border-glow);
+  border-radius: var(--jx2-radius-md);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--jx2-glow-lift), var(--jx2-glow-ambient);
 }
 
 body.jx2-active .cerberus-shell-modal-header {
-  background: var(--jx2-hud-surface) !important;
-  border-bottom: 1px solid var(--jx2-hud-border) !important;
-  padding: 10px 16px !important;
-  gap: 8px !important;
+  background: var(--jx2-hud-surface);
+  border-bottom: 1px solid var(--jx2-hud-border);
+  padding: 10px 16px;
+  gap: 8px;
 }
 
 /* Kicker: overline label (e.g. "Cerberus") */
 body.jx2-active .cerberus-shell-modal-kicker {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 7px !important;
-  letter-spacing: 0.18em !important;
-  text-transform: uppercase !important;
-  color: var(--jx2-crimson-500) !important;
-  opacity: 1 !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 7px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--jx2-crimson-500);
+  opacity: 1;
 }
 
 body.jx2-active .cerberus-shell-modal-kicker::before {
@@ -116,30 +116,30 @@ body.jx2-active .cerberus-shell-modal-kicker::before {
 
 /* Title */
 body.jx2-active .cerberus-shell-modal-title {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
-  color: var(--jx2-fg-primary) !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--jx2-fg-primary);
 }
 
 /* Close button */
 body.jx2-active .cerberus-shell-modal-close {
-  background: transparent !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-muted) !important;
-  width: 28px !important;
-  height: 28px !important;
-  font-size: 1rem !important;
+  background: transparent;
+  border: 1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-muted);
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
-              color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .cerberus-shell-modal-close:hover {
-  border-color: var(--jx2-border-glow) !important;
-  color: var(--jx2-crimson-300) !important;
-  box-shadow: 0 0 8px rgba(192, 57, 43, 0.2) !important;
+  border-color: var(--jx2-border-glow);
+  color: var(--jx2-crimson-300);
+  box-shadow: 0 0 8px rgba(192, 57, 43, 0.2);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -149,27 +149,27 @@ body.jx2-active .cerberus-shell-modal-close:hover {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-hq-modal-panel {
-  background: color-mix(in srgb, var(--panel, #111) 90%, transparent) !important;
-  border: 1px solid var(--jx2-hud-border) !important;
-  border-top: 1px solid var(--jx2-border-glow) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  box-shadow: var(--jx2-glow-lift), var(--jx2-glow-ambient) !important;
+  background: color-mix(in srgb, var(--panel, #111) 90%, transparent);
+  border: 1px solid var(--jx2-hud-border);
+  border-top: 1px solid var(--jx2-border-glow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--jx2-glow-lift), var(--jx2-glow-ambient);
 }
 
 body.jx2-active .cerberus-hq-modal-header {
-  background: var(--jx2-hud-surface) !important;
-  border-bottom: 1px solid var(--jx2-hud-border) !important;
-  padding: 10px 16px !important;
+  background: var(--jx2-hud-surface);
+  border-bottom: 1px solid var(--jx2-hud-border);
+  padding: 10px 16px;
 }
 
 body.jx2-active .cerberus-hq-modal-kicker {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 7px !important;
-  letter-spacing: 0.18em !important;
-  text-transform: uppercase !important;
-  color: var(--jx2-crimson-500) !important;
-  opacity: 1 !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 7px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--jx2-crimson-500);
+  opacity: 1;
 }
 
 body.jx2-active .cerberus-hq-modal-kicker::before {
@@ -177,33 +177,33 @@ body.jx2-active .cerberus-hq-modal-kicker::before {
 }
 
 body.jx2-active .cerberus-hq-modal-title {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
-  color: var(--jx2-fg-primary) !important;
-  margin: 0 !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--jx2-fg-primary);
+  margin: 0;
 }
 
 body.jx2-active .cerberus-hq-modal-sub {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 8px !important;
-  color: var(--jx2-fg-muted) !important;
-  letter-spacing: 0.08em !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 8px;
+  color: var(--jx2-fg-muted);
+  letter-spacing: 0.08em;
 }
 
 body.jx2-active .cerberus-hq-modal-close {
-  background: transparent !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-muted) !important;
+  background: transparent;
+  border: 1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-muted);
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
-              color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .cerberus-hq-modal-close:hover {
-  border-color: var(--jx2-border-glow) !important;
-  color: var(--jx2-crimson-300) !important;
+  border-color: var(--jx2-border-glow);
+  color: var(--jx2-crimson-300);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -212,9 +212,9 @@ body.jx2-active .cerberus-hq-modal-close:hover {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-os-panel-header {
-  background: var(--jx2-hud-surface) !important;
-  border-bottom: 1px solid var(--jx2-hud-border) !important;
-  padding: 10px 16px !important;
+  background: var(--jx2-hud-surface);
+  border-bottom: 1px solid var(--jx2-hud-border);
+  padding: 10px 16px;
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -224,25 +224,25 @@ body.jx2-active .cerberus-os-panel-header {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .cerberus-modal-pin-btn {
-  background: transparent !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-muted) !important;
-  font-size: 9px !important;
-  padding: 2px 5px !important;
+  background: transparent;
+  border: 1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-muted);
+  font-size: 9px;
+  padding: 2px 5px;
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
-              color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .cerberus-modal-pin-btn:hover {
-  border-color: var(--jx2-border-default) !important;
-  color: var(--jx2-fg-secondary) !important;
+  border-color: var(--jx2-border-default);
+  color: var(--jx2-fg-secondary);
 }
 
 body.jx2-active .cerberus-modal-pin-btn--active {
-  border-color: var(--jx2-crimson-500) !important;
-  color: var(--jx2-crimson-300) !important;
-  background: rgba(192, 57, 43, 0.10) !important;
+  border-color: var(--jx2-crimson-500);
+  color: var(--jx2-crimson-300);
+  background: rgba(192, 57, 43, 0.10);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -252,11 +252,11 @@ body.jx2-active .cerberus-modal-pin-btn--active {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .admin-card h2 {
-  font-family: var(--jx2-font-mono) !important;
+  font-family: var(--jx2-font-mono);
   font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.14em !important;
-  text-transform: uppercase !important;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--jx2-fg-secondary) !important;
 }
 
@@ -268,15 +268,19 @@ body.jx2-active .admin-card h2::before {
 
 /* Suppress SVG icons in admin card headings — // prefix replaces them */
 body.jx2-active .admin-card h2 svg {
-  display: none !important;
+  display: none;
 }
 
 /* Admin card surface */
 body.jx2-active .admin-card {
-  background: var(--jx2-surface-raised) !important;
-  border: 1px solid var(--jx2-border-hairline) !important;
-  border-top: 1px solid var(--jx2-border-default) !important;
-  border-radius: var(--jx2-radius-md) !important;
+  border-radius: var(--jx2-radius-md);
+}
+@layer app {
+  body.jx2-active .admin-card {
+    background: var(--jx2-surface-raised) !important;
+    border: 1px solid var(--jx2-border-hairline) !important;
+    border-top: 1px solid var(--jx2-border-default) !important;
+  }
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -309,7 +313,7 @@ body.jx2-active .settings-select {
   font-family: var(--jx2-font-mono) !important;
   caret-color: var(--jx2-crimson-400);
   transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out),
-              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .modal-content input:focus,
@@ -318,8 +322,8 @@ body.jx2-active .admin-card input:focus,
 body.jx2-active .admin-card select:focus,
 body.jx2-active .settings-select:focus {
   border-color: var(--jx2-crimson-500) !important;
-  box-shadow: var(--jx2-glow-focus) !important;
-  outline: none !important;
+  box-shadow: var(--jx2-glow-focus);
+  outline: none;
 }
 
 /* Textareas */
@@ -332,14 +336,14 @@ body.jx2-active .admin-card textarea {
   color: var(--jx2-fg-primary) !important;
   font-family: var(--jx2-font-body) !important;
   caret-color: var(--jx2-crimson-400);
-  transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+  transition: border-color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .modal-content textarea:focus,
 body.jx2-active .admin-card textarea:focus {
   border-color: var(--jx2-crimson-500) !important;
-  box-shadow: var(--jx2-glow-focus) !important;
-  outline: none !important;
+  box-shadow: var(--jx2-glow-focus);
+  outline: none;
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -351,50 +355,50 @@ body.jx2-active .modal-content .btn-primary,
 body.jx2-active .modal-content button[type="submit"],
 body.jx2-active .admin-card .btn-primary,
 body.jx2-active .admin-btn-primary {
-  background: var(--jx2-crimson-500) !important;
-  border: 1px solid var(--jx2-crimson-500) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: #ffffff !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: var(--jx2-text-caption) !important;
-  letter-spacing: 0.08em !important;
+  background: var(--jx2-crimson-500);
+  border: 1px solid var(--jx2-crimson-500);
+  border-radius: var(--jx2-radius-sm);
+  color: #ffffff;
+  font-family: var(--jx2-font-mono);
+  font-size: var(--jx2-text-caption);
+  letter-spacing: 0.08em;
   transition: background var(--jx2-dur-fast) var(--jx2-ease-out),
-              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              box-shadow var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .modal-content .btn-primary:hover,
 body.jx2-active .modal-content button[type="submit"]:hover,
 body.jx2-active .admin-card .btn-primary:hover,
 body.jx2-active .admin-btn-primary:hover {
-  background: var(--jx2-crimson-400) !important;
-  box-shadow: 0 0 16px rgba(192, 57, 43, 0.35) !important;
+  background: var(--jx2-crimson-400);
+  box-shadow: 0 0 16px rgba(192, 57, 43, 0.35);
 }
 
 /* Secondary / ghost button */
 body.jx2-active .modal-content .btn-secondary,
 body.jx2-active .admin-card .btn-secondary,
 body.jx2-active .admin-btn {
-  background: transparent !important;
-  border: 1px solid var(--jx2-border-default) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-secondary) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: var(--jx2-text-caption) !important;
+  background: transparent;
+  border: 1px solid var(--jx2-border-default);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-secondary);
+  font-family: var(--jx2-font-mono);
+  font-size: var(--jx2-text-caption);
   transition: background var(--jx2-dur-fast) var(--jx2-ease-out),
-              border-color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              border-color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .modal-content .btn-secondary:hover,
 body.jx2-active .admin-card .btn-secondary:hover,
 body.jx2-active .admin-btn:hover {
-  background: rgba(192, 57, 43, 0.08) !important;
-  border-color: var(--jx2-border-glow) !important;
-  color: var(--jx2-fg-primary) !important;
+  background: rgba(192, 57, 43, 0.08);
+  border-color: var(--jx2-border-glow);
+  color: var(--jx2-fg-primary);
 }
 
 /* Admin toggle (checkbox toggle) */
 body.jx2-active .admin-switch input:checked + .admin-slider {
-  background: var(--jx2-crimson-500) !important;
+  background: var(--jx2-crimson-500);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -403,32 +407,32 @@ body.jx2-active .admin-switch input:checked + .admin-slider {
  * ──────────────────────────────────────────────────────────────────── */
 
 body.jx2-active .memory-tabs {
-  background: var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background: var(--jx2-surface-raised);
+  border-bottom: 1px solid var(--jx2-border-hairline);
 }
 
 body.jx2-active .memory-tab {
-  font-family: var(--jx2-font-mono) !important;
-  font-size: 9px !important;
-  letter-spacing: 0.10em !important;
-  text-transform: uppercase !important;
-  color: var(--jx2-fg-muted) !important;
-  border-bottom: 2px solid transparent !important;
+  font-family: var(--jx2-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--jx2-fg-muted);
+  border-bottom: 2px solid transparent;
   transition: color var(--jx2-dur-fast) var(--jx2-ease-out),
-              border-color var(--jx2-dur-fast) var(--jx2-ease-out) !important;
+              border-color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .memory-tab svg {
-  display: none !important;
+  display: none;
 }
 
 body.jx2-active .memory-tab:hover {
-  color: var(--jx2-fg-secondary) !important;
+  color: var(--jx2-fg-secondary);
 }
 
 body.jx2-active .memory-tab.active {
-  border-bottom-color: var(--jx2-crimson-500) !important;
-  color: var(--jx2-fg-primary) !important;
+  border-bottom-color: var(--jx2-crimson-500);
+  color: var(--jx2-fg-primary);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -438,15 +442,15 @@ body.jx2-active .memory-tab.active {
 
 body.jx2-active .toast,
 body.jx2-active .cerberus-toast {
-  background: var(--jx2-surface-modal) !important;
-  border: 1px solid var(--jx2-border-default) !important;
-  border-left: 3px solid var(--jx2-crimson-500) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color: var(--jx2-fg-primary) !important;
-  font-family: var(--jx2-font-mono) !important;
-  font-size: var(--jx2-text-caption) !important;
-  box-shadow: var(--jx2-glow-lift) !important;
-  backdrop-filter: blur(8px) !important;
+  background: var(--jx2-surface-modal);
+  border: 1px solid var(--jx2-border-default);
+  border-left: 3px solid var(--jx2-crimson-500);
+  border-radius: var(--jx2-radius-sm);
+  color: var(--jx2-fg-primary);
+  font-family: var(--jx2-font-mono);
+  font-size: var(--jx2-text-caption);
+  box-shadow: var(--jx2-glow-lift);
+  backdrop-filter: blur(8px);
 }
 
 body.jx2-active .toast-success { border-left-color: var(--jx2-status-active) !important; }

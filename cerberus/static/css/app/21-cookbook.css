@@ -1,3 +1,4 @@
+@layer app {
 /* ── Cookbook Tool ── */
 /* ── Cookbook ── */
 .cookbook-serve-preset {
@@ -87,15 +88,7 @@
 #cookbook-modal .cookbook-section-body {
   min-height: 0;
 }
-.cookbook-body::-webkit-scrollbar {
-  width: 4px;
-}
-.cookbook-body::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--fg) 15%, transparent);
-  border-radius: 4px;
-}
 .cookbook-body::-webkit-scrollbar-track {
-  background: transparent;
   padding: 4px 0;
 }
 .cookbook-group {
@@ -309,7 +302,7 @@
   width: 14px;
   height: 14px;
   margin: 0 !important;
-  gap: 0 !important;
+  gap: 0;
 }
 .cookbook-open-loading canvas {
   display: block;
@@ -348,7 +341,7 @@
   top: -1px;
 }
 .cookbook-tab-error-dot { --notif-glow: var(--color-error, #f44); }
-.rail-notify-error { color: var(--color-error, #f44) !important; }
+.rail-notify-error { color: var(--color-error, #f44); }
 .cookbook-tab-error-dot {
   display: inline-block; width: 5px; height: 5px; border-radius: 50%;
   background: var(--color-error, #f44); margin-left: 4px; vertical-align: middle;
@@ -365,19 +358,19 @@
   }
 }
 .cookbook-clear-btn {
-  font-size: 10px !important;
+  font-size: 10px;
   padding: 0 8px !important;
   height: 22px !important;
-  border-radius: 6px !important;
-  border: 1px solid var(--border) !important;
-  color: color-mix(in srgb, var(--fg) 40%, transparent) !important;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: color-mix(in srgb, var(--fg) 40%, transparent);
   opacity: 1 !important;
-  background: none !important;
+  background: none;
 }
 .cookbook-clear-btn:hover {
-  color: var(--red) !important;
-  border-color: var(--red) !important;
-  background: color-mix(in srgb, var(--red) 8%, transparent) !important;
+  color: var(--red);
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
 }
 .cookbook-bulk-bar {
   display: flex;
@@ -723,19 +716,19 @@
   top: -3px;
 }
 .cookbook-stop-all-btn {
-  font-size: 10px !important;
+  font-size: 10px;
   padding: 0 8px !important;
   height: 22px !important;
-  border-radius: 6px !important;
-  border: 1px solid var(--border) !important;
-  color: color-mix(in srgb, var(--fg) 40%, transparent) !important;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: color-mix(in srgb, var(--fg) 40%, transparent);
   opacity: 1 !important;
-  background: none !important;
+  background: none;
 }
 .cookbook-stop-all-btn:hover {
-  color: var(--warn, #f0ad4e) !important;
-  border-color: var(--warn, #f0ad4e) !important;
-  background: color-mix(in srgb, var(--warn, #f0ad4e) 8%, transparent) !important;
+  color: var(--warn, #f0ad4e);
+  border-color: var(--warn, #f0ad4e);
+  background: color-mix(in srgb, var(--warn, #f0ad4e) 8%, transparent);
 }
 .cookbook-section-chevron {
   flex-shrink: 0;
@@ -960,7 +953,6 @@
 .cookbook-dep-tag {
   font-size: 9px;
   padding: 0 8px;
-  border-radius: 4px;
   white-space: nowrap;
   text-align: center;
   min-width: 62px;
@@ -1002,7 +994,6 @@
 }
 .cookbook-dep-installed {
   background: color-mix(in srgb, var(--green, #50fa7b) 18%, transparent);
-  color: var(--green, #50fa7b);
   border: 1px solid color-mix(in srgb, var(--green, #50fa7b) 35%, transparent);
   /* Match the Install button + Installed ▾ split width so all three variants
      align in a mixed row. */
@@ -1022,7 +1013,6 @@
 }
 .cookbook-dep-install {
   background: var(--accent, var(--red));
-  color: #fff;
   border: none;
   cursor: pointer;
   font-family: inherit;
@@ -1042,9 +1032,9 @@
 /* Conditional line under the Download h2: only when the section is folded
    (collapsed). When expanded, the body content provides separation; the
    underline reads as clutter. */
-#cookbook-dl-tab-fold { border-bottom: none !important; padding-bottom: 0 !important; }
+#cookbook-dl-tab-fold { border-bottom: none; padding-bottom: 0 !important; }
 #cookbook-dl-tab-fold.is-folded {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
   padding-bottom: 6px !important;
 }
 /* Center the "?" glyph inside the help chip. Without text-align it sits 0.5px
@@ -1105,11 +1095,6 @@
      kept blending into the panel background on at least one theme. */
   cursor: pointer;
   transition: height 0.15s ease, background 0.15s ease;
-}
-.hwfit-ctx-control input[type="range"]:hover,
-.hwfit-ctx-control input[type="range"]:focus,
-.hwfit-ctx-control input[type="range"]:active {
-  background: var(--fg);
 }
 .hwfit-ctx-control input[type="range"]:hover,
 .hwfit-ctx-control input[type="range"]:focus,
@@ -1217,8 +1202,8 @@
 }
 .hwfit-numstep:focus-within { border-color: var(--accent, var(--red)); }
 .hwfit-numstep .hwfit-spec-tokens {
-  border: none !important;
-  border-radius: 0 !important;
+  border: none;
+  border-radius: 0;
   width: 38px;
   height: 100%;
   background: transparent;
@@ -1395,7 +1380,6 @@
   transition: opacity 0.15s;
   flex-shrink: 0;
 }
-.cookbook-task:hover .cookbook-task-menu-btn { opacity: 0.6; }
 .cookbook-task-menu-btn:hover {
   opacity: 1 !important;
   background: color-mix(in srgb, var(--fg) 7%, transparent);
@@ -1404,14 +1388,10 @@
 }
 @media (max-width: 768px) {
   .cookbook-task .cookbook-task-menu-btn {
-    opacity: 0.72;
-    width: 32px;
-    height: 32px;
     min-width: 32px;
     top: -5px;
   }
   .cookbook-task .cookbook-task-menu-btn:active {
-    opacity: 1;
     background: color-mix(in srgb, var(--fg) 9%, transparent);
     border-color: var(--border);
   }
@@ -1459,13 +1439,13 @@
    on its left edge — so they read as one widget. */
 .cookbook-gpu-split { display: inline-flex; flex-shrink: 0; }
 .cookbook-gpu-split .cookbook-gpu-split-main {
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .cookbook-gpu-split .cookbook-gpu-split-arrow {
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
-  border-left-width: 0 !important;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 0;
   padding: 0 6px !important;
   min-width: 24px;
 }
@@ -1490,4 +1470,5 @@
   cursor: pointer;
   border-radius: 4px;
   white-space: nowrap;
+}
 }

@@ -1,8 +1,9 @@
+@layer app {
 .cookbook-task-dropdown .dropdown-item-compact:hover {
   background: color-mix(in srgb, var(--accent, var(--red)) 10%, transparent);
 }
 .cookbook-dropdown-danger:hover {
-  color: var(--red) !important;
+  color: var(--red);
 }
 .cookbook-task-retry:hover { color: var(--color-warning, #f0ad4e); }
 .cookbook-task-kill:hover { color: var(--color-error, var(--warn)); }
@@ -45,8 +46,8 @@
   display: flex; gap: 8px; justify-content: flex-end;
 }
 .cookbook-edit-save {
-  background: color-mix(in srgb, var(--accent) 20%, transparent) !important;
-  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
 }
 
 /* Running tasks */
@@ -371,28 +372,7 @@
   .lib-tabs,
   .gallery-tabs,
   .preset-tabs {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .cookbook-tabs::-webkit-scrollbar,
-  .memory-tabs::-webkit-scrollbar,
-  .admin-tabs::-webkit-scrollbar,
-  .lib-tabs::-webkit-scrollbar,
-  .gallery-tabs::-webkit-scrollbar,
-  .preset-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .cookbook-tabs > *,
-  .memory-tabs > *,
-  .admin-tabs > *,
-  .lib-tabs > *,
-  .gallery-tabs > *,
-  .preset-tabs > * {
-    flex-shrink: 0;
   }
 }
 .cookbook-tab {
@@ -405,21 +385,9 @@
   background: transparent;
   background-color: transparent;
   padding: 6px 14px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--fg-muted);
   border: none;
-  border-bottom: 2px solid transparent;
   cursor: pointer;
-  transition: color 0.1s, border-color 0.1s;
   gap: 4px;
-}
-.cookbook-tab:hover {
-  color: var(--fg);
-}
-.cookbook-tab.active {
-  color: var(--accent, var(--red));
-  border-bottom-color: var(--accent, var(--red));
 }
 /* Mobile: hide tab icons so labels don't wrap to a new row */
 @media (max-width: 640px) {
@@ -428,7 +396,6 @@
   }
   .cookbook-tab {
     padding: 6px 10px;
-    font-size: 13px;
   }
   /* Mobile cookbook text: matched to the calendar/library modals so
      cookbook doesn't read noticeably larger than the rest of the app.
@@ -441,7 +408,7 @@
   .cookbook-body .memory-desc,
   .cookbook-body .doclib-desc { font-size: 12px; }
   .cookbook-body .memory-item-title { font-size: 13px; }
-  .cookbook-body .memory-item-meta { font-size: 11px !important; }
+  .cookbook-body .memory-item-meta { font-size: 11px; }
   .cookbook-body .hwfit-sf,
   .cookbook-body .cookbook-field-input,
   .cookbook-body .cookbook-dl-repo { font-size: 16px; }
@@ -471,10 +438,9 @@
   select.cookbook-field-input { font-size: 13px !important; padding: 5px 8px; }
   /* Repo input + model search read oversized at 16px; bring their text and
      placeholder hints down to match the rest of the cookbook. */
-  .cookbook-dl-repo, .hwfit-search { font-size: 13px !important; }
+  .cookbook-dl-repo, .hwfit-search { font-size: 13px; }
   .cookbook-cmd-preview { font-size: 12px; padding: 8px 10px; }
   .cookbook-btn { font-size: 12px; padding: 6px 12px; }
-  .cookbook-tab { font-size: 13px; }
   .cookbook-task-header { font-size: 13px; padding: 6px 10px; }
   .cookbook-task-name { font-size: 13px; }
   .cookbook-task-sub { font-size: 11px; }
@@ -514,17 +480,14 @@
     opacity: 0.7 !important;
     width: 32px !important;
     height: 32px !important;
-    font-size: 18px !important;
+    font-size: 18px;
   }
   /* The copied-confirmation checkmark sits 2px higher than the copy icon. */
   .cookbook-output-copy.copied svg {
     position: relative;
     top: 2px;
   }
-  .cookbook-section-title { font-size: 12px; }
-  .cookbook-settings-label { font-size: 12px; }
   .cookbook-settings-hint { font-size: 11px; }
-  .cookbook-settings-input { font-size: 16px; }
   /* Settings stack is flex:1 + overflow:hidden with no inner scroll, so on a
      short mobile viewport its lower half gets clipped. Let it scroll. */
   .cookbook-settings-stack { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
@@ -536,7 +499,6 @@
     overflow: visible !important;
   }
   .cookbook-dl-repo { font-size: 16px; }
-  .cookbook-dl-btn { font-size: 14px; }
   .cookbook-serve-preset-name { font-size: 14px; }
   .cookbook-serve-preset-meta { font-size: 12px; }
   .cookbook-saved-name { font-size: 14px; }
@@ -548,8 +510,6 @@
   .cookbook-saved-arrow { font-size: 11px; }
   .cookbook-output-pre { font-size: 12px; }
   .cookbook-dep-tag { font-size: 12px; }
-  .cookbook-checkbox-label { font-size: 13px; }
-  .cookbook-gpu-btn { font-size: 13px; }
 }
 
 /* Slider — range + text value */
@@ -937,4 +897,5 @@
 .cookbook-diag-btn-ico {
   flex-shrink: 0;
   opacity: 0.9;
+}
 }

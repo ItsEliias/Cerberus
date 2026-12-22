@@ -9,11 +9,13 @@
 /* ── SURFACE 9: DEEP RESEARCH ────────────────────────────────────────*/
 
 body.jx2-active #research-overlay .modal-content {
-  background:              var(--jx2-surface-glass) !important;
   backdrop-filter:         blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border:                  1px solid var(--jx2-border-default) !important;
-  border-top:              1px solid var(--jx2-border-glow) !important;
+}
+@layer app {
+  body.jx2-active #research-overlay .modal-content {
+    background:              var(--jx2-surface-glass) !important;
+  }
 }
 
 body.jx2-active .research-jobs-list .research-job-card {
@@ -24,7 +26,7 @@ body.jx2-active .research-jobs-list .research-job-card {
 }
 
 body.jx2-active .research-jobs-list .research-job-card:hover {
-  background:   rgba(192, 57, 43, 0.07) !important;
+  background:   rgba(192, 57, 43, 0.07);
   border-color: var(--jx2-border-glow);
 }
 
@@ -58,16 +60,16 @@ body.jx2-active .research-job-action-btn {
 }
 
 body.jx2-active .research-job-action-btn:hover {
-  background:   rgba(192, 57, 43, 0.10) !important;
-  border-color: var(--jx2-border-default) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.10);
+  border-color: var(--jx2-border-default);
+  color:        var(--jx2-fg-primary);
 }
 
 /* ── SURFACE 10: GALLERY ─────────────────────────────────────────────*/
 
 body.jx2-active .gallery-toolbar {
-  background:    var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background:    var(--jx2-surface-raised);
+  border-bottom: 1px solid var(--jx2-border-hairline);
 }
 
 body.jx2-active .gallery-chip {
@@ -86,25 +88,25 @@ body.jx2-active .gallery-chip:hover {
 }
 
 body.jx2-active .gallery-chip.active {
-  background:   rgba(192, 57, 43, 0.14) !important;
-  border-color: var(--jx2-crimson-500) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.14);
+  border-color: var(--jx2-crimson-500);
+  color:        var(--jx2-fg-primary);
 }
 
 body.jx2-active .gallery-search {
-  background:    var(--jx2-surface-void) !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-bottom: 1px solid var(--jx2-border-default) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color:         var(--jx2-fg-primary) !important;
+  background:    var(--jx2-surface-void);
+  border:        1px solid var(--jx2-border-hairline);
+  border-bottom: 1px solid var(--jx2-border-default);
+  border-radius: var(--jx2-radius-sm);
+  color:         var(--jx2-fg-primary);
   font-family:   var(--jx2-font-mono);
   caret-color:   var(--jx2-crimson-400);
 }
 
 body.jx2-active .gallery-search:focus {
-  border-color: var(--jx2-crimson-500) !important;
-  box-shadow:   var(--jx2-glow-focus) !important;
-  outline:      none !important;
+  border-color: var(--jx2-crimson-500);
+  box-shadow:   var(--jx2-glow-focus);
+  outline:      none;
 }
 
 /* Image tiles — no scanlines; glow border only on hover */
@@ -139,45 +141,41 @@ body.jx2-active .gallery-empty {
 /* ── SURFACE 11: NOTES ───────────────────────────────────────────────*/
 
 body.jx2-active #notes-pane {
-  background:  var(--jx2-surface-base) !important;
-  border-left: 1px solid var(--jx2-border-hairline) !important;
+  background:  var(--jx2-surface-base);
 }
-
-body.jx2-active .notes-pane-header {
-  background:    var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
-}
-
-body.jx2-active .notes-pane-title {
-  font-family:    var(--jx2-font-display) !important;
-  font-size:      var(--jx2-text-h3) !important;
-  letter-spacing: var(--jx2-tracking-hud) !important;
-  color:          var(--jx2-fg-primary) !important;
+@layer app {
+  body.jx2-active #notes-pane {
+    border-left: 1px solid var(--jx2-border-hairline) !important;
+  }
 }
 
 body.jx2-active .note-card {
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-left:   2px solid transparent !important;
-  border-radius: var(--jx2-radius-md) !important;
-  background:    var(--jx2-surface-raised) !important;
-  transition:    border-color var(--jx2-dur-fast) var(--jx2-ease-out),
+  border:        1px solid var(--jx2-border-hairline);
+  border-left:   2px solid transparent;
+  border-radius: var(--jx2-radius-md);
+  background:    var(--jx2-surface-raised);
+}
+@layer app {
+  body.jx2-active .note-card {
+    transition:    border-color var(--jx2-dur-fast) var(--jx2-ease-out),
                  box-shadow   var(--jx2-dur-fast) var(--jx2-ease-out);
+  }
 }
 
 body.jx2-active .note-card:hover {
-  border-color:      var(--jx2-border-default) !important;
-  border-left-color: var(--jx2-border-glow) !important;
-  box-shadow:        var(--jx2-glow-panel-hover) !important;
+  border-color:      var(--jx2-border-default);
+  border-left-color: var(--jx2-border-glow);
+  box-shadow:        var(--jx2-glow-panel-hover);
 }
 
 body.jx2-active .note-card.note-card-reminder-due {
-  border-left-color: var(--jx2-status-idle) !important;
+  border-left-color: var(--jx2-status-idle);
 }
 
 body.jx2-active .note-card.note-card-reminder-fired,
 body.jx2-active .note-card.note-card-reminder-fired-sticky {
-  border-left-color: var(--jx2-status-active) !important;
-  box-shadow:        0 0 12px rgba(34, 197, 94, 0.20) !important;
+  border-left-color: var(--jx2-status-active);
+  box-shadow:        0 0 12px rgba(34, 197, 94, 0.20);
 }
 
 body.jx2-active .notes-header-text-btn {
@@ -191,9 +189,9 @@ body.jx2-active .notes-header-text-btn {
 }
 
 body.jx2-active .notes-header-text-btn:hover {
-  background:   rgba(192, 57, 43, 0.10) !important;
-  border-color: var(--jx2-border-default) !important;
-  color:        var(--jx2-fg-secondary) !important;
+  background:   rgba(192, 57, 43, 0.10);
+  border-color: var(--jx2-border-default);
+  color:        var(--jx2-fg-secondary);
 }
 
 /* ── SURFACE 12: TASKS ───────────────────────────────────────────────*/
@@ -206,24 +204,24 @@ body.jx2-active .task-card {
 }
 
 body.jx2-active .task-card:hover {
-  background:   rgba(192, 57, 43, 0.07) !important;
+  background:   rgba(192, 57, 43, 0.07);
   border-color: var(--jx2-border-glow);
 }
 
 body.jx2-active .task-active-badge {
-  background:    var(--jx2-status-active-tint) !important;
-  border:        1px solid rgba(34, 197, 94, 0.35) !important;
-  color:         var(--jx2-status-active) !important;
-  border-radius: var(--jx2-radius-pill) !important;
+  background:    var(--jx2-status-active-tint);
+  border:        1px solid rgba(34, 197, 94, 0.35);
+  color:         var(--jx2-status-active);
+  border-radius: var(--jx2-radius-pill);
   font-family:   var(--jx2-font-mono);
   font-size:     var(--jx2-text-caption);
 }
 
 body.jx2-active .task-paused-badge {
-  background:    var(--jx2-status-idle-tint) !important;
-  border:        1px solid rgba(245, 158, 11, 0.35) !important;
-  color:         var(--jx2-status-idle) !important;
-  border-radius: var(--jx2-radius-pill) !important;
+  background:    var(--jx2-status-idle-tint);
+  border:        1px solid rgba(245, 158, 11, 0.35);
+  color:         var(--jx2-status-idle);
+  border-radius: var(--jx2-radius-pill);
   font-family:   var(--jx2-font-mono);
   font-size:     var(--jx2-text-caption);
 }
@@ -231,12 +229,16 @@ body.jx2-active .task-paused-badge {
 /* ── SURFACE 13: THEME ───────────────────────────────────────────────*/
 
 body.jx2-active #theme-popup {
-  background:              var(--jx2-surface-glass) !important;
   backdrop-filter:         blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border:                  1px solid var(--jx2-border-default) !important;
-  border-top:              1px solid var(--jx2-border-glow) !important;
-  box-shadow:              var(--jx2-glow-lift), var(--jx2-glow-ambient) !important;
+  border:                  1px solid var(--jx2-border-default);
+  border-top:              1px solid var(--jx2-border-glow);
+  box-shadow:              var(--jx2-glow-lift), var(--jx2-glow-ambient);
+}
+@layer app {
+  body.jx2-active #theme-popup {
+    background:              var(--jx2-surface-glass) !important;
+  }
 }
 
 body.jx2-active #theme-tabs button {
@@ -252,7 +254,7 @@ body.jx2-active #theme-tabs button {
 body.jx2-active #theme-tabs button.active,
 body.jx2-active #theme-tabs button[aria-selected="true"] {
   border-color: var(--jx2-crimson-500);
-  color:        var(--jx2-fg-primary) !important;
+  color:        var(--jx2-fg-primary);
 }
 
 body.jx2-active .theme-swatch {
@@ -262,44 +264,44 @@ body.jx2-active .theme-swatch {
                  box-shadow   var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
-body.jx2-active .theme-swatch:hover { border-color: var(--jx2-border-default) !important; }
+body.jx2-active .theme-swatch:hover { border-color: var(--jx2-border-default); }
 
 body.jx2-active .theme-swatch.active {
-  border-color: var(--jx2-crimson-500) !important;
-  box-shadow:   0 0 12px rgba(192, 57, 43, 0.30) !important;
+  border-color: var(--jx2-crimson-500);
+  box-shadow:   0 0 12px rgba(192, 57, 43, 0.30);
 }
 
 /* ── SURFACE 14: SEARCH ──────────────────────────────────────────────*/
 
-body.jx2-active #search-overlay { background: rgba(9, 9, 10, 0.72) !important; }
+body.jx2-active #search-overlay { background: rgba(9, 9, 10, 0.72); }
 
 body.jx2-active #search-overlay .search-panel,
 body.jx2-active #search-overlay > div {
-  background:              var(--jx2-surface-glass) !important;
+  background:              var(--jx2-surface-glass);
   backdrop-filter:         blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border:                  1px solid var(--jx2-border-default) !important;
-  border-top:              1px solid var(--jx2-border-glow) !important;
-  border-radius:           var(--jx2-radius-lg) !important;
-  box-shadow:              var(--jx2-glow-lift) !important;
+  border:                  1px solid var(--jx2-border-default);
+  border-top:              1px solid var(--jx2-border-glow);
+  border-radius:           var(--jx2-radius-lg);
+  box-shadow:              var(--jx2-glow-lift);
 }
 
 body.jx2-active #search-input {
-  background:    var(--jx2-surface-void) !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-bottom: 1px solid var(--jx2-border-default) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color:         var(--jx2-fg-primary) !important;
-  font-family:   var(--jx2-font-mono) !important;
+  background:    var(--jx2-surface-void);
+  border:        1px solid var(--jx2-border-hairline);
+  border-bottom: 1px solid var(--jx2-border-default);
+  border-radius: var(--jx2-radius-sm);
+  color:         var(--jx2-fg-primary);
+  font-family:   var(--jx2-font-mono);
   caret-color:   var(--jx2-crimson-400);
   transition:    border-color var(--jx2-dur-fast) var(--jx2-ease-out),
                  box-shadow   var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active #search-input:focus {
-  border-color: var(--jx2-crimson-500) !important;
-  box-shadow:   var(--jx2-glow-focus) !important;
-  outline:      none !important;
+  border-color: var(--jx2-crimson-500);
+  box-shadow:   var(--jx2-glow-focus);
+  outline:      none;
 }
 
 body.jx2-active .search-result-item {
@@ -311,7 +313,7 @@ body.jx2-active .search-result-item {
 
 body.jx2-active .search-result-item:hover,
 body.jx2-active .search-result-item.highlighted {
-  background:   rgba(192, 57, 43, 0.08) !important;
+  background:   rgba(192, 57, 43, 0.08);
   border-color: var(--jx2-border-glow);
 }
 

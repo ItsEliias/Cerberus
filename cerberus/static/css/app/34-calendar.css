@@ -1,3 +1,4 @@
+@layer app {
 /* ── Calendar ── */
 .cal-modal-content { width:min(680px, 94vw); max-height:88vh; overflow-x:hidden; }
 /* Was overflow-y:auto with grid + day-detail flowing naturally. Now uses a
@@ -110,16 +111,11 @@
 .cal-toolbar-nav { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; }
 .cal-toolbar-right { display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap; margin-top:6px; }
 .cal-title { font-size:13px; font-weight:600; white-space:nowrap; height:24px; line-height:30px; padding:0 6px; display:inline-block; vertical-align:middle; box-sizing:border-box; }
-button.cal-nav { background:color-mix(in srgb, var(--fg) 6%, transparent); border:1px solid var(--border); color:var(--fg); border-radius:5px; padding:0 8px; height:24px; line-height:22px; cursor:pointer; font-size:11px; font-family:inherit; box-sizing:border-box; vertical-align:middle; }
-button.cal-nav:hover { background:color-mix(in srgb, var(--fg) 12%, transparent); }
-button.cal-today-btn { font-size:10px; opacity:0.5; }
-button.cal-add-btn { background:var(--accent); color:#fff; border:none; border-radius:50%; width:24px; height:24px; line-height:22px; font-size:18px; cursor:pointer; flex-shrink:0; padding:0; box-sizing:border-box; font-family:inherit; vertical-align:middle; text-align:center; }
+button.cal-nav {     padding:0 8px; height:24px; line-height:22px; cursor:pointer;   box-sizing:border-box; vertical-align:middle; }
+button.cal-today-btn {  opacity:0.5; }
+button.cal-add-btn {     width:24px; height:24px; line-height:22px;  cursor:pointer; flex-shrink:0; padding:0; box-sizing:border-box;  vertical-align:middle; text-align:center; }
 button.cal-add-btn.cal-add-btn-text {
   width:auto; min-width:0;
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
   padding: 0 10px 0 6px;
   display: inline-flex;
   align-items: center;
@@ -127,13 +123,10 @@ button.cal-add-btn.cal-add-btn-text {
   height: 24px;
   line-height: 1;
   margin-top: 0;
-  transition: background 0.15s, border-color 0.15s;
 }
 /* Settings "+ Add server" matches the model-dir "+ Add" path button (22px). */
 #cookbook-server-add.cal-add-btn-text { height: 21px; border-radius: 11px; position: relative; top: 3px; }
 button.cal-add-btn.cal-add-btn-text:hover {
-  background: color-mix(in srgb, var(--fg) 14%, transparent);
-  border-color: var(--accent);
   opacity: 1;
 }
 .cal-add-plus {
@@ -174,7 +167,6 @@ button.cal-add-btn.cal-add-btn-text:hover .cal-add-plus {
    animation is identical. Just shrunk a bit. */
 button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm {
   height: 20px;
-  border-radius: 10px;
   /* At rest: tight, equal padding around the "+" so it sits centred
      with no trailing gap. On hover the right pad and the flex gap grow
      to make room for the revealed "New". */
@@ -211,7 +203,6 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   /* Toolbar +New (relocated by JS into the quickadd row on mobile) */
   button.cal-add-btn.cal-add-btn-text {
     height: 36px;
-    border-radius: 18px;
     padding: 0 14px 0 12px;
     gap: 6px;
     flex-shrink: 0;
@@ -220,7 +211,6 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm {
     width: 36px;
     height: 36px;
-    border-radius: 50%;
     padding: 0;
     gap: 0;
     justify-content: center;
@@ -230,13 +220,6 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   }
   .cal-add-plus { font-size: 22px; padding-bottom: 1px; }
   .cal-add-label { font-size: 13px; }
-  .cal-wk-zoom {
-    width: 36px;
-    height: 36px;
-    font-size: 20px;
-    border-radius: 8px;
-    opacity: 0.85;
-  }
   /* The +New button sits as a sibling of the quickadd row inside a flex
      wrapper, so it's clearly outside the input's bordered box. The row
      itself keeps its own styling. */
@@ -272,7 +255,6 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
      the calendar/category chip row so they sit flush against the
      left edge on a narrow screen. */
   .cal-detail-header {
-    justify-content: flex-start;
     gap: 12px;
   }
   .cal-filters {
@@ -365,19 +347,17 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   height: 26px !important;
   padding: 0 !important;
   display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: center;
+  justify-content: center;
   background: transparent !important;
   border: none !important;
 }
 .email-attach-toggle-inline:hover {
-  opacity: 1;
   background: color-mix(in srgb, var(--fg) 10%, transparent) !important;
 }
 .email-attach-toggle-inline.active {
-  opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, transparent) !important;
-  color: var(--accent, var(--red)) !important;
+  color: var(--accent, var(--red));
 }
 /* Inline undone-toggle nested inside the search input, sits LEFT of the
    attach toggle. Same visual treatment. */
@@ -390,8 +370,8 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   height: 26px !important;
   padding: 0 !important;
   display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: center;
+  justify-content: center;
   background: transparent !important;
   border: none !important;
 }
@@ -404,8 +384,8 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   height: 26px !important;
   padding: 0 !important;
   display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: center;
+  justify-content: center;
   background: transparent !important;
   border: none !important;
 }
@@ -413,7 +393,6 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   padding-right: 66px !important;
 }
 .email-reminder-toggle-inline:hover {
-  opacity: 1;
   background: color-mix(in srgb, var(--fg) 10%, transparent) !important;
 }
 .email-reminder-toggle-inline:hover svg {
@@ -421,24 +400,21 @@ button.cal-add-btn.cal-add-btn-text.cal-add-btn-sm:hover .cal-add-label {
   transform: none !important;
 }
 .email-reminder-toggle-inline.active {
-  opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, transparent) !important;
-  color: var(--accent, var(--red)) !important;
+  color: var(--accent, var(--red));
 }
 .email-undone-toggle-inline:hover {
-  opacity: 1;
   background: color-mix(in srgb, var(--fg) 10%, transparent) !important;
 }
 .email-undone-toggle-inline.active {
-  opacity: 1;
   background: color-mix(in srgb, var(--accent, var(--red)) 16%, transparent) !important;
-  color: var(--accent, var(--red)) !important;
+  color: var(--accent, var(--red));
 }
 /* Round (circular) toggles in the search bar, matching the app's default icon
    buttons. Always fully visible (not dimmed until hover). */
 .email-attach-toggle-inline,
 .email-undone-toggle-inline,
-.email-reminder-toggle-inline { border-radius: 50% !important; opacity: 1 !important; }
+.email-reminder-toggle-inline { border-radius: 50%; opacity: 1 !important; }
 /* Mobile: enlarge the icons inside the inline search-bar toggles
    (done / attachment / reminders) — buttons themselves stay the same,
    only the SVG glyph scales up so it's tappable + visible. */
@@ -564,10 +540,6 @@ button.cal-view-btn {
   align-items: center;
   justify-content: center;
   background: transparent;
-  border: none;
-  color: var(--fg);
-  font-size: 11px;
-  font-family: inherit;
   font-weight: 500;
   padding: 2px 12px 2px 12px;
   margin: 0;
@@ -577,10 +549,8 @@ button.cal-view-btn {
   height: 24px;
   box-sizing: border-box;
 }
-.cal-view-btn + .cal-view-btn { border-left: 1px solid var(--border); }
 .cal-view-btn:hover { opacity: 0.75; }
 .cal-view-btn.active {
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
   opacity: 1;
   font-weight: 600;
 }
@@ -630,7 +600,7 @@ button.cal-view-btn {
    --bars on a week-row is the number of multi-day events overlapping
    it; cells in that row use it to reserve top padding so the bar
    overlays don't cover the day numbers or single-event rows. */
-.cal-grid { display:flex; flex-direction:column; gap:1px; background:color-mix(in srgb, var(--fg) 8%, transparent); border-radius:6px; overflow:hidden; }
+.cal-grid { display:flex; flex-direction:column; gap:1px;  border-radius:6px; overflow:hidden; }
 .cal-week-headers { display:grid; grid-template-columns:repeat(7,1fr); gap:1px; }
 .cal-week-row { position:relative; display:grid; grid-template-columns:repeat(7,1fr); gap:1px; }
 .cal-week-row > .cal-day { padding-top: calc(4px + var(--bars, 0) * 12px); }
@@ -723,10 +693,6 @@ button.cal-view-btn {
     height: 28px;
     margin-top: 0;
     margin-bottom: 0;
-  }
-  .cal-splitter-grip {
-    width: 56px;
-    height: 4px;
   }
 }
 .cal-splitter-grip {
@@ -858,7 +824,6 @@ button.cal-view-btn {
   position: relative;
 }
 .cal-wk-col {
-  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1015,7 +980,7 @@ button.cal-view-btn {
    siblings so the drop target reads clearly. */
 .cal-wk-block-ghost {
   z-index: 6 !important;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--fg) 24%, transparent) !important;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--fg) 24%, transparent);
   cursor: grabbing;
 }
 .cal-wk-block { cursor: grab; }
@@ -1105,3 +1070,4 @@ button.cal-view-btn {
 .cal-agenda-event:hover .cal-event-more,
 .cal-event-item:hover .cal-event-more { opacity:0.6; }
 .cal-event-item { position:relative; }
+}

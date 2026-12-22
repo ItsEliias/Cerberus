@@ -1,14 +1,15 @@
+@layer app {
 /* ── Drag & Drop ── */
 /* ---------- Color palette (dark / light) ---------- */
 /* Drag and drop styling */
 .section[dnd-active="true"] {
-      background: color-mix(in srgb, var(--red) 10%, transparent) !important;
-      border-color: var(--red) !important;
+      background: color-mix(in srgb, var(--red) 10%, transparent);
+      border-color: var(--red);
     }
     
     .section[dnd-over="true"] {
-      background: color-mix(in srgb, var(--red) 20%, transparent) !important;
-      border-color: var(--red) !important;
+      background: color-mix(in srgb, var(--red) 20%, transparent);
+      border-color: var(--red);
       transform: scale(1.02);
     }
     
@@ -161,8 +162,6 @@
     }
     .vis-label {
       flex: 1;
-      font-size: 12px;
-      color: var(--fg);
       user-select: none;
     }
     .vis-switch {
@@ -227,7 +226,7 @@
 
     /* Demo highlight pulse */
     .cerberus-highlight {
-      outline: 2px solid var(--accent, var(--red)) !important;
+      outline: 2px solid var(--accent, var(--red));
       outline-offset: 1px;
       box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, var(--red)) 18%, transparent);
       animation: ody-pulse 1.5s ease-in-out infinite;
@@ -418,7 +417,6 @@
       padding: 8px 10px;
       border-radius: 6px;
       cursor: pointer;
-      transition: background 0.12s ease;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -443,7 +441,6 @@
       align-items: center;
       gap: 10px;
       color: var(--fg);
-      transition: background 0.1s;
     }
     .dropdown-item-compact:hover {
       background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -529,3 +526,4 @@
       border-bottom: 1px solid var(--border);
       margin-bottom: 8px;
     }
+}

@@ -1,3 +1,4 @@
+@layer app {
 /* ── What Fits? (hardware model fitting tab in cookbook) ── */
 .cookbook-group.hidden { display: none !important; }
 
@@ -41,8 +42,8 @@
    Download input — helps the user see what landed when the input is offscreen
    or above a tall list. */
 .cookbook-dl-repo.cookbook-dl-flash {
-  border-color: var(--red) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 25%, transparent) !important;
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 25%, transparent);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .cookbook-dl-btn {
@@ -155,7 +156,6 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  line-height: 0;
   padding-bottom: 3px;
   line-height: 16px;
   text-align: center;
@@ -218,12 +218,9 @@
 .cookbook-server-row input.hwfit-sf,
 .cookbook-server-row select.hwfit-sf {
   font-size: 11px;
-  padding: 0 6px;
   margin: 0;
-  height: 24px;
   min-height: 24px;
   max-height: 24px;
-  line-height: 24px;
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -238,12 +235,10 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23999'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 6px center;
-  padding-right: 18px;
 }
 /* Each server is its own card block (mirrors the Running tab's task cards):
    full border + accent left-rail + rounded corners + subtle fill, spaced. */
 .cookbook-server-entry {
-  margin-bottom: 8px;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-left: 3px solid color-mix(in srgb, var(--fg) 30%, transparent);
@@ -281,7 +276,7 @@
   font-size: 11px;
   box-sizing: border-box;
 }
-.cookbook-server-row .cookbook-srv-actions > .close-btn { width: 24px; padding: 0; line-height: 22px; }
+.cookbook-server-row .cookbook-srv-actions > .close-btn {  padding: 0; line-height: 22px; }
 .cookbook-server-row .cookbook-dep-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; line-height: 1; }
 .cookbook-server-row .cookbook-srv-status { width: 8px; height: 8px; align-self: center; }
 .cookbook-server-rm {
@@ -601,7 +596,7 @@
   color: var(--fg);
   font-weight: 600;
 }
-.hwfit-server-toggle { flex-shrink: 0; font-size: 10px !important; padding: 3px 8px !important; white-space: nowrap; }
+.hwfit-server-toggle { flex-shrink: 0; font-size: 10px; padding: 3px 8px !important; white-space: nowrap; }
 .hwfit-toolbar .hwfit-host { width: 110px; flex-shrink: 0; }
 .hwfit-hw {
   display: flex; flex-wrap: wrap; column-gap: 4px; row-gap: 7px; padding: 4px 0;
@@ -676,7 +671,7 @@
 .hwfit-hw-chip-off {
   /* Ghosted: drop the pill background so it reads as "off" rather than
      "selected but faded". Lower text opacity matches the muted feel. */
-  background: transparent !important;
+  background: transparent;
   opacity: 0.4;
 }
 .hwfit-hw-chip-manual {
@@ -751,9 +746,7 @@
 .hwfit-row {
   display: flex; align-items: center; gap: 6px; padding: 5px 8px;
   border-radius: 6px; cursor: pointer; font-size: 11px;
-  transition: background 0.1s;
 }
-.hwfit-row:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 /* Already-downloaded rows: dim slightly so attention falls on undownloaded
    options. The green dot stays bright as the "this is local" cue. */
 .hwfit-row:has(.hwfit-dl-dot) { opacity: 0.55; }
@@ -843,4 +836,5 @@
 
 @media (max-width: 600px) {
   .hwfit-c-ctx, .hwfit-c-speed, .hwfit-c-mode { display: none; }
+}
 }

@@ -1,3 +1,4 @@
+@layer app {
 /* ── In-house color picker ── */
 /* A color-picker swatch input shows the chosen colour as its background; hide
    the underlying hex text/caret so it doesn't read as "#a1b2c3" in the box.
@@ -10,7 +11,6 @@ input.cp-swatch-input {
   caret-color: transparent;
   user-select: none;
 }
-input.cp-swatch-input::selection { background: transparent; }
 .cp-popover {
   position: fixed; z-index: 10000;
   display: none;
@@ -319,10 +319,6 @@ body.theme-frosted #theme-popup .modal-content {
    Under the frosted theme the sidebar is translucent glass, so those solid
    bands stood out as a dark (near-black) strip over the title/avatar area.
    Make them transparent so they blend into the frosted sidebar. */
-body.theme-frosted .sidebar-header,
-body.theme-frosted .sidebar-user-bar {
-  background: transparent !important;
-}
 /* Same problem on tool modals: the sticky .modal-header paints a solid
    var(--panel) bar (so scrolled content doesn't bleed through). Over a
    frosted-glass modal body that solid bar reads as a dark band across the
@@ -334,10 +330,8 @@ body.theme-frosted .modal-header {
      already-frosted modal body, so any added tint stacks and the band
      reads darker than its surroundings. Keep just the blur (which doesn't
      darken) so scrolled content stays legible under the sticky header. */
-  background-color: transparent !important;
-  background-image: none !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 /* Deep Research's header isn't sticky (content doesn't scroll under it) and
    its pane carries extra frosting — saturate + a top gradient highlight +
@@ -345,16 +339,16 @@ body.theme-frosted .modal-header {
    which renders a different shade than the pane behind it. Drop the header's
    blur so the pane's frosted background shows through the header uniformly. */
 body.theme-frosted .research-pane-header {
-  background-color: transparent !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background-color: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 body.theme-frosted .notes-mobile-grabber {
-  background-color: transparent !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background-color: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 /* Inner admin-cards inside frosted modals stack their transparency on top
    of the modal's, which kills the see-through. Make the inner card nearly
@@ -384,7 +378,7 @@ body.theme-frosted .doc-pane {
 /* Backdrops should be MUCH less opaque so the blur effect reads through to
    the actual page content behind the modal. */
 body.theme-frosted .modal {
-  background: color-mix(in srgb, #000 12%, transparent) !important;
+  background: color-mix(in srgb, #000 12%, transparent);
 }
 
 /* Mobile only: lift the Dependencies "Server" dropdown's selected text up ~2px. */
@@ -418,7 +412,7 @@ body.theme-frosted .modal {
    scrolls. (A nested list-scroller kept clipping instead of scrolling.) */
 #research-pane .research-pane-body {
   flex: 1 1 auto !important; min-height: 0 !important;
-  display: flex !important; flex-direction: column !important;
+  display: flex !important; flex-direction: column;
   overflow-y: auto !important; -webkit-overflow-scrolling: touch;
 }
 #research-pane .research-jobs-list {
@@ -433,7 +427,7 @@ body.theme-frosted .modal {
   /* Bottom-sheet: 90dvh tall (a touch smaller than full-screen) anchored to the
      bottom, so there's a small gap at the top and it reads as a sheet. The body
      still scrolls within the bounded height. */
-  #research-overlay { align-items: flex-end !important; justify-content: stretch !important; }
+  #research-overlay { align-items: flex-end; justify-content: stretch; }
   #research-pane {
     height: 90dvh !important;
     max-height: 90dvh !important;
@@ -608,7 +602,6 @@ body.theme-frosted .modal {
   font-style: italic;
 }
 .slash-ac-empty code {
-  font-family: 'Fira Code', ui-monospace, monospace;
   color: var(--accent, var(--red));
 }
 
@@ -639,11 +632,8 @@ body.theme-frosted .modal {
      later in the file, wins the tie. */
   #message { font-size: 16px !important; }                                  /* chat composer (was 13px !important) */
   .cookbook-dl-repo,
-  .hwfit-search { font-size: 16px !important; }                             /* cookbook repo path + hardware search */
-  .ge-topbar input { font-size: 16px !important; }                          /* image-editor topbar input */
-  .ge-transform-field > input.ge-transform-popup-input {                    /* image-editor transform values */
-    font-size: 16px !important;
-  }
+  .hwfit-search { font-size: 16px; }                             /* cookbook repo path + hardware search */
+                            /* image-editor topbar input */
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -659,7 +649,7 @@ body.theme-frosted .modal {
   }
   /* Email compose rich-body. Medium (15px) zooms, so bump it; large (17px)
      is already ≥16px and never zoomed — leave it so we don't shrink it. */
-  .doc-email-richbody.doc-font-m { font-size: 16px !important; }
+  .doc-email-richbody.doc-font-m { font-size: 16px; }
 }
 
 /* GitHub Copilot device-flow connect block (model endpoints → API) */
@@ -715,14 +705,14 @@ body.theme-frosted .modal {
   vertical-align: middle;
 }
 .hwfit-serve-launch-group .hwfit-serve-launch {
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
   margin-right: 0 !important;
 }
 .hwfit-serve-launch-group .hwfit-serve-schedule-arrow {
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
-  border-left: 1px solid var(--border) !important;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid var(--border);
   padding: 0 8px !important;
   min-width: 26px;
   display: inline-flex !important;
@@ -1126,4 +1116,5 @@ body.theme-frosted .modal {
 .ob-dot--active {
   background: var(--red);
   border-color: var(--red);
+}
 }

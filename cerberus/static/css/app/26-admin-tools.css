@@ -1,3 +1,4 @@
+@layer app {
 /* ── Admin: Built-in tools ── */
 .admin-tool-category {
   border: 1px solid var(--border);
@@ -103,9 +104,6 @@
   opacity: 0;
   transition: opacity 0.1s;
 }
-.cookbook-output-wrap:hover .cookbook-output-copy {
-  opacity: 0.5;
-}
 .cookbook-output-wrap .cookbook-output-copy:hover {
   opacity: 1;
 }
@@ -131,8 +129,6 @@
   position: relative;
   top: -2px;
 }
-.memory-item:hover .hwfit-cached-menu-btn,
-.hwfit-cached-item:hover .hwfit-cached-menu-btn { opacity: 0.4; }
 .hwfit-cached-menu-btn:hover { opacity: 1 !important; }
 .hwfit-cached-menu-btn svg { pointer-events: none; }
 @media (max-width: 768px) {
@@ -153,9 +149,9 @@
 
 /* Quick run button */
 .cookbook-run-btn {
-  background: var(--accent, var(--red)) !important;
-  color: var(--panel) !important;
-  border-color: var(--accent, var(--red)) !important;
+  background: var(--accent, var(--red));
+  color: var(--panel);
+  border-color: var(--accent, var(--red));
   font-weight: 600;
 }
 .cookbook-run-btn:hover {
@@ -297,4 +293,5 @@
   font-weight: 700;
   margin-left: 4px;
   line-height: 1;
+}
 }

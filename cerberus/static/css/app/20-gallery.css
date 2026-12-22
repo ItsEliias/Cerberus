@@ -1,3 +1,4 @@
+@layer app {
 /* ── Gallery (image library) ── */
 .gallery-modal-content {
   width: min(820px, 94vw);
@@ -44,9 +45,6 @@
 /* Containing block for the photo-detail overlay — keeps it inside the body
    so it sits below the modal header and the tab strip instead of covering them. */
 .gallery-images-container { position: relative; }
-.gallery-modal-content .modal-header h4 {
-  font-size: 1rem;
-}
 .gallery-stats {
   font-size: 10px;
   color: color-mix(in srgb, var(--fg) 50%, transparent);
@@ -67,10 +65,6 @@
   width: 100%;
   padding: 4px 8px;
   padding-right: 78px;   /* room for the enter hint */
-  background: var(--bg);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
   font: inherit;
   font-size: 12px;
   outline: none;
@@ -94,9 +88,6 @@
 /* Show the hint only once the user has typed something (placeholder gone). */
 .gallery-search:not(:placeholder-shown) ~ .gallery-search-enter-hint { opacity: 0.95; }
 #gallery-select-btn { position: relative; top: 2px; font-size: 12px; padding: 10px 11px 12px; }
-.gallery-search:focus {
-  border-color: var(--red);
-}
 .gallery-model-filter,
 .gallery-sort {
   padding: 4px 8px;
@@ -122,22 +113,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  border-radius: 14px;
-  font-size: 12px;
   line-height: 1;
-  border: 1px solid var(--border);
   background: none;
-  color: var(--fg);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.gallery-chip:hover {
-  border-color: var(--red);
-}
-.gallery-chip.active {
-  background: color-mix(in srgb, var(--red) 15%, transparent);
-  border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  color: var(--red);
 }
 /* Album chips row */
 .gallery-album-chips {
@@ -242,7 +220,7 @@ body.gallery-selecting .gallery-dl-btn,
 .gallery-ai-chip {
   background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 25%, transparent);
-  border-radius: 10px; padding: 3px 8px; font-size: 10px;
+  border-radius: 10px; padding: 3px 8px;
   color: var(--fg); opacity: 0.8;
   font: inherit; font-size: 10px;
   cursor: pointer;
@@ -330,8 +308,8 @@ body.gallery-selecting .gallery-dl-btn,
 }
 /* The "Start AI tag" button turns into a Cancel control during a tag run. */
 .gallery-tag-cancelling {
-  color: var(--red) !important;
-  border-color: color-mix(in srgb, var(--red) 45%, var(--border)) !important;
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
 }
 /* Skeleton/shimmer placeholder tiles shown while the first page of photos loads. */
 .gallery-card-skeleton {
@@ -608,9 +586,6 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .gallery-empty {
   text-align: center;
-  color: color-mix(in srgb, var(--fg) 35%, transparent);
-  padding: 32px 16px;
-  font-size: 12px;
   font-style: italic;
 }
 .gallery-load-more {
@@ -793,7 +768,6 @@ body.gallery-selecting .gallery-dl-btn,
   z-index: 3;
   padding: 0;
 }
-.gallery-detail-image:hover .gallery-detail-nav { opacity: 0.85; }
 .gallery-detail-nav:hover { opacity: 1 !important; background: rgba(0, 0, 0, 0.7); }
 .gallery-detail-nav-prev { left: 8px; }
 .gallery-detail-nav-next { right: 8px; }
@@ -817,7 +791,6 @@ body.gallery-selecting .gallery-dl-btn,
   z-index: 3;
   padding: 0;
 }
-.gallery-detail-image:hover .gallery-detail-rotate { opacity: 0.85; }
 .gallery-detail-rotate:hover { opacity: 1 !important; background: rgba(0, 0, 0, 0.7); }
 .gallery-detail-rotate-ccw { left: 8px; }
 .gallery-detail-rotate-cw  { right: 8px; }
@@ -973,12 +946,8 @@ body.gallery-selecting .gallery-dl-btn,
   }
   /* Tabs scroll horizontally rather than wrapping when narrow. */
   .gallery-tabs {
-    overflow-x: auto;
-    flex-wrap: nowrap;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
   }
-  .gallery-tabs::-webkit-scrollbar { display: none; }
   .gallery-tab { flex-shrink: 0; }
   /* Album chips also scroll horizontally so they don't stack. */
   .gallery-album-chips {
@@ -1009,10 +978,6 @@ body.gallery-selecting .gallery-dl-btn,
     width: 100%;
   }
   /* Album grid: smaller tile minimum on mobile. */
-  .gallery-albums-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 8px;
-  }
 }
 
 /* ── Scoreboard table ── */
@@ -1063,7 +1028,6 @@ body.gallery-selecting .gallery-dl-btn,
 }
 .compare-search-result {
   padding: 6px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
 }
 .compare-search-result:last-child {
   border-bottom: none;
@@ -1093,4 +1057,5 @@ body.gallery-selecting .gallery-dl-btn,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
 }

@@ -1,3 +1,4 @@
+@layer app {
 /* ── Suggestion comments (Google Docs style) ── */
 .doc-suggestion-highlight {
   position: absolute;
@@ -204,7 +205,6 @@
 .doc-suggestion-accept-all {
   flex: 1;
   padding: 5px 8px;
-  border: none;
   border-radius: 5px;
   cursor: pointer;
   font-size: 10px;
@@ -262,7 +262,6 @@
 @media (max-width: 768px) {
   .doc-suggestion-card {
     right: 8px;
-    right: 8px;
     width: auto;
     top: 8px !important;
   }
@@ -270,9 +269,6 @@
 }
 
 /* ---- Streaming animation ---- */
-.doc-editor-textarea[readonly] {
-  caret-color: var(--red);
-}
 .doc-editor-wrap.animating::after {
   content: '';
   position: absolute;
@@ -499,7 +495,6 @@
        desktop split layout (flex: 1; max-width: 70vw; border-left), can never
        render it as a narrow side pane ("sidebar") on a phone. */
     position: fixed !important;
-    inset: 0 !important;
     top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
@@ -573,7 +568,7 @@ body:has(.compare-active) .hamburger-btn { display: none !important; }
      footer is dropped and the per-tab × stays (matching desktop). */
   .doc-mobile-footer { display: none !important; }
   .doc-tab-new {
-    font-size: 13px !important;
+    font-size: 13px;
     padding: 0 14px !important;
     gap: 4px;
   }
@@ -610,7 +605,7 @@ body:has(.compare-active) .hamburger-btn { display: none !important; }
      the 18px mask fade. Margin isn't overridden by those !important paddings. */
   .doc-md-toolbar .md-view-toggle { margin-left: 8px; }
   .doc-md-toolbar button {
-    font-size: 13px !important;
+    font-size: 13px;
     padding: 6px 10px !important;
     min-width: 34px;
     min-height: 34px;
@@ -771,7 +766,7 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
   line-height: 1.5;
   position: relative;
 }
-.doc-run-output .code-runner-pre { background: none !important; border: none !important; margin: 0; padding: 0; }
+.doc-run-output .code-runner-pre {   margin: 0; padding: 0; }
 .doc-run-output .code-runner-error { color: var(--red); }
 .doc-run-output .code-runner-loading { font-style: italic; color: var(--red); }
 .doc-run-error { color: var(--red); white-space: pre-wrap; word-break: break-word; margin: 0; }
@@ -785,14 +780,9 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
   background: var(--bg);
 }
 .doc-md-preview pre {
-  background: var(--panel);
-  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
   overflow-x: auto;
-}
-.doc-md-preview code {
-  font-size: 0.95em;
 }
 .doc-md-preview p { margin: 0.6em 0; }
 .doc-md-preview h1, .doc-md-preview h2, .doc-md-preview h3 {
@@ -818,4 +808,5 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
 }
 #doc-run-btn:hover {
   color: var(--hl-function, #61afef);
+}
 }

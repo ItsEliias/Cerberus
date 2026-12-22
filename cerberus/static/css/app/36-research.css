@@ -1,3 +1,4 @@
+@layer app {
 /* Match Library's inline SVG alignment inside the h4 */
 .research-pane-header h4 svg {
   vertical-align: -2px;
@@ -110,7 +111,7 @@
     scrollbar-width: none;
   }
   .research-category-row::-webkit-scrollbar { display: none; }
-  .research-cat { flex-shrink: 0; white-space: nowrap;   position: relative; top: -8px;
+  .research-cat { flex-shrink: 0; white-space: nowrap;   
 }
 }
 /* Match .doclib-chip exactly so categories feel like document filter tags. */
@@ -459,8 +460,8 @@
 .research-job-action-dim { opacity: 0.5; border-color: transparent; }
 .research-job-action-dim:hover { opacity: 1; }
 .research-job-action-copied {
-  color: var(--color-success) !important;
-  border-color: color-mix(in srgb, var(--color-success) 45%, var(--border)) !important;
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 45%, var(--border));
   opacity: 1 !important;
 }
 .research-job-phase {
@@ -556,7 +557,6 @@
 .research-job-report-body h2,
 .research-job-report-body h3 { font-size:13px; margin:12px 0 4px; }
 .research-job-report-body p { margin:4px 0; }
-.research-job-report-body pre { font-size:11px; }
 .research-job-loading { font-size:11px; opacity:0.5; padding:8px 0; }
 .research-library-section {
   border-top:1px solid var(--border); flex-shrink:0;
@@ -649,4 +649,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .research-sb-dot { animation: none; }
+}
 }

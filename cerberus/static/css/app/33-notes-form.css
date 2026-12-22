@@ -1,3 +1,4 @@
+@layer app {
 .note-form-remind-btn:hover { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .note-form-remind-btn.has-date { color: var(--accent); border-color: var(--accent); }
 
@@ -30,7 +31,6 @@
 
 /* Reminder tag inside form */
 .note-form-reminder-tags {
-  display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
@@ -121,7 +121,6 @@
   padding: 7px 14px;
   cursor: pointer;
   text-align: left;
-  transition: background 0.1s;
 }
 .note-reminder-menu-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .note-reminder-menu-item.active { color: var(--accent); }
@@ -338,7 +337,6 @@
 
 /* Search bar */
 .notes-search-bar {
-  padding: 6px 8px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -347,45 +345,24 @@
   position: relative;
   top: 3px;
   flex-shrink: 0;
-  background: var(--bg);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 11px;
   height: 30px;
   padding: 0 12px;
   cursor: pointer;
   opacity: 0.75;
   transition: opacity 0.15s, border-color 0.15s, background 0.15s, color 0.15s;
 }
-.notes-select-trigger:hover { opacity: 1; border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.notes-select-trigger:hover { opacity: 1;  }
 .notes-select-trigger.active {
   opacity: 1;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
 }
 .notes-search-bar .memory-search-input {
   flex: 1;
   min-width: 0;
   height: 30px;
   min-height: 30px;
-  font-size: 11px;
   padding: 0 10px 0 28px;
-  background-color: var(--bg);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e06c75' stroke-opacity='0.85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");
-  background-repeat: no-repeat;
-  background-position: 9px center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  font-family: inherit;
   outline: none;
   transition: border-color 0.15s, background-color 0.15s;
-}
-.notes-search-bar .memory-search-input:focus {
-  border-color: var(--red);
 }
 /* Bulk-bar appears under the search bar — inset its sides to match the
    search bar's own 8px horizontal padding so the two visually align. */
@@ -508,26 +485,7 @@
   margin-bottom: -2px;
 }
 .notes-label-chip {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: color-mix(in srgb, var(--fg) 60%, transparent);
-  font-size: 10px;
-  padding: 3px 10px;
-  border-radius: 10px;
   cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.notes-label-chip:hover {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-}
-.notes-label-chip.active {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  font-weight: 600;
 }
 .notes-label-chip-reminders {
   display: inline-flex;
@@ -542,24 +500,9 @@
   height: 14px;
   padding: 0 4px;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
-  color: inherit;
   font-size: 9px;
   font-weight: 600;
   margin-left: 3px;
-}
-.notes-label-chip-reminders.active .notes-label-chip-count {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--accent);
-}
-.notes-label-chip-reminders.active.negated {
-  background: color-mix(in srgb, var(--red, #e55) 14%, transparent);
-  color: var(--red, #e55);
-  border-color: color-mix(in srgb, var(--red, #e55) 50%, transparent);
-}
-.notes-label-chip-reminders.active.negated .notes-label-chip-count {
-  background: color-mix(in srgb, var(--red, #e55) 25%, transparent);
-  color: var(--red, #e55);
 }
 .notes-label-clear-past {
   display: inline-flex;
@@ -586,11 +529,6 @@
   background: color-mix(in srgb, var(--accent-warm) 22%, transparent);
   color: var(--accent-warm);
   border-color: color-mix(in srgb, var(--accent-warm) 60%, transparent);
-}
-.notes-label-chip-today.active .notes-label-chip-count,
-.notes-label-chip-goals.active .notes-label-chip-count {
-  background: color-mix(in srgb, var(--accent-warm) 30%, transparent);
-  color: var(--accent-warm);
 }
 
 /* ── Goal cards ──────────────────────────────────────────────────────── */
@@ -833,10 +771,9 @@
   outline: none;
   width: 80px;
   font-family: inherit;
-  opacity: 0.6;
   transition: opacity 0.15s, border-color 0.15s;
 }
-.note-form-label:hover, .note-form-label:focus { opacity: 1; border-color: var(--border); }
+.note-form-label:hover, .note-form-label:focus {  border-color: var(--border); }
 .note-form-label.flash-once {
   animation: noteLabelFlash 0.6s ease-out;
 }
@@ -949,8 +886,6 @@
   cursor: grabbing;
   transform: scale(1.03) rotate(-0.6deg);
   box-shadow: 0 14px 32px rgba(0,0,0,0.4), 0 0 0 2px var(--accent, var(--red));
-  border-color: var(--accent, var(--red)) !important;
-  background: color-mix(in srgb, var(--accent, var(--red)) 6%, var(--panel)) !important;
   z-index: 10;
   position: relative;
   /* Let elementFromPoint see THROUGH the dragged card so the swap detector
@@ -965,7 +900,6 @@
   opacity: 0.78;
 }
 .notes-pane-body.drag-active .note-card:not(.dragging):hover {
-  border-color: color-mix(in srgb, var(--accent, var(--red)) 50%, var(--border));
   opacity: 1;
 }
 
@@ -1131,7 +1065,6 @@
   margin-right: 0;
   transition: opacity 0.12s, background 0.12s, color 0.12s;
 }
-.note-checkbox:hover .note-checkbox-rm { opacity: 0.55; }
 .note-checkbox-rm:hover { opacity: 1 !important; color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
 .note-card-selectmode .note-checkbox-rm { display: none; }
 .note-check-dot {
@@ -1300,12 +1233,12 @@
   .note-form-collapsible .nft-label { display: none; }
   .note-form-collapsible { padding-left: 9px; padding-right: 9px; }
 }
-.note-form.note-color-red    { background: color-mix(in srgb, var(--red) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--red) 30%, var(--border)) !important; }
-.note-form.note-color-orange { background: color-mix(in srgb, #d19a66 18%, var(--panel)) !important; border-color: color-mix(in srgb, #d19a66 30%, var(--border)) !important; }
-.note-form.note-color-yellow { background: color-mix(in srgb, var(--hl-string) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-string) 30%, var(--border)) !important; }
-.note-form.note-color-green  { background: color-mix(in srgb, #98c379 18%, var(--panel)) !important; border-color: color-mix(in srgb, #98c379 30%, var(--border)) !important; }
-.note-form.note-color-blue   { background: color-mix(in srgb, var(--hl-function) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-function) 30%, var(--border)) !important; }
-.note-form.note-color-purple { background: color-mix(in srgb, var(--hl-keyword) 18%, var(--panel)) !important; border-color: color-mix(in srgb, var(--hl-keyword) 30%, var(--border)) !important; }
+.note-form.note-color-red    { background: color-mix(in srgb, var(--red) 18%, var(--panel)); border-color: color-mix(in srgb, var(--red) 30%, var(--border)); }
+.note-form.note-color-orange { background: color-mix(in srgb, #d19a66 18%, var(--panel)); border-color: color-mix(in srgb, #d19a66 30%, var(--border)); }
+.note-form.note-color-yellow { background: color-mix(in srgb, var(--hl-string) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-string) 30%, var(--border)); }
+.note-form.note-color-green  { background: color-mix(in srgb, #98c379 18%, var(--panel)); border-color: color-mix(in srgb, #98c379 30%, var(--border)); }
+.note-form.note-color-blue   { background: color-mix(in srgb, var(--hl-function) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-function) 30%, var(--border)); }
+.note-form.note-color-purple { background: color-mix(in srgb, var(--hl-keyword) 18%, var(--panel)); border-color: color-mix(in srgb, var(--hl-keyword) 30%, var(--border)); }
 .note-form-header {
   display: flex;
   align-items: center;
@@ -1335,7 +1268,6 @@
   position: absolute;
   width: 1px;
   height: 1px;
-  opacity: 0;
   pointer-events: none;
   border: 0;
   padding: 0;
@@ -1750,10 +1682,9 @@
   padding: 3px 6px;
   border-radius: 4px;
   outline: none;
-  opacity: 0.4;
   transition: opacity 0.15s, border-color 0.15s;
 }
-.note-form-due:hover, .note-form-due:focus { opacity: 0.9; border-color: var(--border); }
+.note-form-due:hover, .note-form-due:focus {  border-color: var(--border); }
 .note-form-due:not([value=""]) { opacity: 0.85; border-style: solid; }
 
 .note-form-actions {
@@ -1857,3 +1788,4 @@
   text-align: left;
 }
 .note-cl-add:hover { opacity: 0.7; }
+}

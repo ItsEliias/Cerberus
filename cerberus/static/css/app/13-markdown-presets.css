@@ -1,3 +1,4 @@
+@layer app {
 /* ============================================ */
 /* RESEARCH DETAILS EXPANDABLE SECTION - UPDATED */
 /* ============================================ */
@@ -233,8 +234,8 @@ details a:hover {
 .hljs-strong { font-weight: bold; }
 .doc-editor-highlight .hljs-emphasis,
 .doc-editor-highlight .hljs-strong {
-  font-style: normal !important;
-  font-weight: inherit !important;
+  font-style: normal;
+  font-weight: inherit;
 }
 
 /* ===== Markdown highlighting — document editor =====
@@ -325,8 +326,6 @@ details a:hover {
   display: flex;
   gap: 0;
   border-bottom: 1px solid var(--border);
-  margin: 0 -10px 12px;
-  padding: 0 10px;
   margin: 0 -16px;
   padding: 0 16px;
   margin-bottom: 12px;
@@ -594,7 +593,7 @@ details a:hover {
   flex: 1;
   padding: 8px 12px !important;
   margin: 0 !important;
-  font-size: 13px !important;
+  font-size: 13px;
   font-weight: 600;
   background: none;
   border: none;
@@ -719,4 +718,5 @@ details a:hover {
 }
 .preset-mem-choice:hover:not(.active) {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
 }

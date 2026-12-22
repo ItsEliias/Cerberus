@@ -1,3 +1,4 @@
+@layer app {
 /* ── Generate Visual Report button (deep research) ── */
 .view-report-btn {
   display: inline-flex;
@@ -224,4 +225,5 @@
 .finding-item:last-child .finding-summary {
   border-bottom: none;
   margin-bottom: 0;
+}
 }

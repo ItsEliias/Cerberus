@@ -1,3 +1,4 @@
+@layer app {
 /* Message count badge in the chat-meta header (next to the title).
        Auto-hides when empty so a brand-new chat doesn't show "0 msgs". */
 .chat-meta-count {
@@ -11,10 +12,7 @@
     .chat-meta-count:empty { display: none; }
     /* Session cost indicator (next to chevron in header) */
     .session-cost-display {
-      font-size: inherit;
       font-weight: 400;
-      color: color-mix(in srgb, var(--fg) 35%, transparent);
-      white-space: nowrap;
       user-select: none;
       margin-right: 2px;
     }
@@ -393,7 +391,6 @@
       border-radius: 6px;
       font-size: 13px;
       font-family: inherit;
-      transition: background 0.15s, opacity 0.15s, color 0.15s;
       /* Domino-style cascade: each item slides up + fades in with a tiny
          delay after the previous one (set via nth-last-child below so the
          BOTTOM item appears first and the cascade rolls upward — visually
@@ -437,7 +434,6 @@
       100% { opacity: 0; transform: translateY(6px) translateX(-3px) scale(0.92); }
     }
     .overflow-menu-item:hover {
-      opacity: 1;
       background: color-mix(in srgb, var(--red) 10%, transparent);
     }
     #overflow-attach-btn {
@@ -550,3 +546,4 @@
       font-weight: 600;
       line-height: 1;
     }
+}

@@ -1,3 +1,4 @@
+@layer app {
 /* ═══════════════════════════════════════════════════════════
    Gallery Editor
    ═══════════════════════════════════════════════════════════ */
@@ -36,7 +37,7 @@
 .lib-tabs,
 .gallery-tabs,
 .preset-tabs {
-  flex-wrap: nowrap !important;
+  flex-wrap: nowrap;
   overflow-x: auto !important;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
@@ -1081,7 +1082,6 @@
 }
 /* Make sure the head-buttons cluster sits hard-right with a small
    gap, matching the FX-popup convention. */
-.ge-transform-popup-head .ge-head-btns { margin-left: auto; }
 .ge-transform-min-hint {
   display: inline-flex;
   align-items: center;
@@ -1456,7 +1456,7 @@
    trick (alpha / scatter / blur) to mirror its slider's effect. */
 .ge-eraser-row {
   display: flex !important;
-  align-items: center !important;
+  align-items: center;
   gap: 8px;
   padding: 2px 0;
   /* Lets the trailing value span pin to the row's right edge so it
@@ -1941,9 +1941,9 @@
   .ge-history-head .ge-adj-min,
   .ge-transform-popup-head .ge-adj-min {
     font-size: 22px !important;
-    font-weight: 600 !important;
+    font-weight: 600;
     padding: 0 8px !important;
-    line-height: 0.6 !important;
+    line-height: 0.6;
     position: relative;
     top: 4px;
   }
@@ -2124,11 +2124,8 @@
 .ge-dep-notice-text { flex: 1 1 auto; line-height: 1.4; }
 .ge-dep-notice-text strong { display: block; margin-bottom: 2px; }
 .ge-dep-notice-text code {
-  font-family: 'Fira Code', monospace;
-  font-size: 10px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
 .ge-dep-notice .ge-btn { flex-shrink: 0; }
 
@@ -2137,4 +2134,5 @@
 @keyframes cookbook-pkg-flash {
   0%   { background: color-mix(in srgb, var(--accent, var(--red)) 30%, transparent); }
   100% { background: transparent; }
+}
 }

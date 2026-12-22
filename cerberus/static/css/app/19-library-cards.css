@@ -1,3 +1,4 @@
+@layer app {
 /* Chat-bubble preview — mirrors the real chat layout. User bubbles hug
    right with an accent tint; assistant bubbles hug left with a neutral
    panel tint and a small model tag at the top. */
@@ -42,20 +43,16 @@
 .doclib-chat-bubble-body p:first-child { margin-top: 0; }
 .doclib-chat-bubble-body p:last-child { margin-bottom: 0; }
 .doclib-chat-bubble-body pre {
-  font-size: 10px;
   margin: 4px 0;
   padding: 6px 8px;
-  background: color-mix(in srgb, var(--bg) 60%, transparent);
   border-radius: 6px;
   overflow-x: auto;
 }
 .doclib-chat-bubble-body code {
-  font-size: 10px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
-.doclib-chat-bubble-body pre code { background: none; padding: 0; }
+.doclib-chat-bubble-body pre code {  padding: 0; }
 .doclib-chat-bubble-body ul,
 .doclib-chat-bubble-body ol {
   margin: 4px 0;
@@ -77,10 +74,10 @@
   to { opacity: 1; transform: translateY(0); }
 }
 .doclib-card.doclib-card-expanded {
-  flex-direction: column !important;
-  align-items: stretch !important;
+  flex-direction: column;
+  align-items: stretch;
   max-height: none !important;
-  gap: 4px !important;
+  gap: 4px;
 }
 .doclib-card.doclib-card-expanded > .memory-item-actions { display: none; }
 /* Non-preview children of an expanded doc card carry an inline flex:1 from
@@ -282,7 +279,7 @@
   50%      { box-shadow: 0 0 16px 3px color-mix(in srgb, var(--accent, #4ade80) 85%, transparent); }
 }
 .skill-card.skill-audit-active {
-  border-color: var(--accent, #4ade80) !important;
+  border-color: var(--accent, #4ade80);
   animation: skill-audit-pulse 1.3s ease-in-out infinite;
 }
 
@@ -496,14 +493,14 @@
 .skill-eval-issues li { margin: 2px 0; }
 .skill-eval-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
 .skill-eval-approve.suggested {
-  border-color: var(--color-success, #4ade80) !important;
-  color: var(--color-success, #4ade80) !important;
+  border-color: var(--color-success, #4ade80);
+  color: var(--color-success, #4ade80);
 }
 /* Already published — the button confirms the state (click to unpublish). */
 .skill-eval-approve.is-approved {
-  border-color: var(--color-success, #4ade80) !important;
-  color: var(--color-success, #4ade80) !important;
-  background: color-mix(in srgb, var(--color-success, #4ade80) 14%, transparent) !important;
+  border-color: var(--color-success, #4ade80);
+  color: var(--color-success, #4ade80);
+  background: color-mix(in srgb, var(--color-success, #4ade80) 14%, transparent);
 }
 /* Add-Skill form: a "rich placeholder" overlay so only the FIRST word (Title,
    When to use, How, Tags) is accent-colored while the rest stays muted — real
@@ -669,11 +666,11 @@
 
 /* ── Archive browser ── */
 .archive-list {
-  grid-template-columns: 1fr !important;
-  gap: 4px !important;
+  grid-template-columns: 1fr;
+  gap: 4px;
 }
 .archive-row {
-  flex-direction: row !important;
+  flex-direction: row;
 }
 .archive-row .doclib-card-header {
   flex: 1;
@@ -709,4 +706,5 @@
 .archive-menu-btn:hover {
   background: color-mix(in srgb, var(--fg) 10%, transparent);
   opacity: 1;
+}
 }

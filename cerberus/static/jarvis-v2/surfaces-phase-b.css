@@ -21,34 +21,25 @@ body.jx2-active #email-section {
 
 /* Email list items */
 body.jx2-active .email-item {
-  border-left:   2px solid transparent;
   border-bottom: 1px solid var(--jx2-border-hairline);
-  transition:
-    background   var(--jx2-dur-fast) var(--jx2-ease-out),
-    border-color var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .email-item:hover {
-  background:   rgba(192, 57, 43, 0.07) !important;
   border-color: var(--jx2-border-glow);
-}
-
-body.jx2-active .email-item.email-unread {
-  border-left-color: var(--jx2-crimson-500);
 }
 
 body.jx2-active .email-item.email-selected,
 body.jx2-active .email-item[aria-selected="true"] {
-  background:   rgba(192, 57, 43, 0.12) !important;
+  background:   rgba(192, 57, 43, 0.12);
   border-color: var(--jx2-crimson-500);
 }
 
 /* Email folder select */
 body.jx2-active #email-folder-select {
-  background:    var(--jx2-surface-void) !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-bottom: 1px solid var(--jx2-border-default) !important;
-  color:         var(--jx2-fg-secondary) !important;
+  background:    var(--jx2-surface-void);
+  border:        1px solid var(--jx2-border-hairline);
+  border-bottom: 1px solid var(--jx2-border-default);
+  color:         var(--jx2-fg-secondary);
   font-family:   var(--jx2-font-mono);
   font-size:     var(--jx2-text-caption);
 }
@@ -75,20 +66,24 @@ body.jx2-active .email-loading {
 /* Memory list items */
 body.jx2-active .memory-item {
   border-left:   2px solid transparent;
-  border-bottom: 1px solid var(--jx2-border-hairline);
-  transition:
+}
+@layer app {
+  body.jx2-active .memory-item {
+    border-bottom: 1px solid var(--jx2-border-hairline);
+    transition:
     background   var(--jx2-dur-fast) var(--jx2-ease-out),
     border-color var(--jx2-dur-fast) var(--jx2-ease-out);
+  }
 }
 
 body.jx2-active .memory-item:hover {
-  background:   rgba(192, 57, 43, 0.07) !important;
+  background:   rgba(192, 57, 43, 0.07);
   border-color: var(--jx2-border-glow);
 }
 
 body.jx2-active .memory-item.memory-item-editing {
   border-left-color: var(--jx2-crimson-500);
-  background:        rgba(192, 57, 43, 0.10) !important;
+  background:        rgba(192, 57, 43, 0.10);
 }
 
 /* Memory category chips */
@@ -113,9 +108,9 @@ body.jx2-active .memory-cat-chip:hover {
 }
 
 body.jx2-active .memory-cat-chip.active {
-  background:   rgba(192, 57, 43, 0.14) !important;
-  border-color: var(--jx2-crimson-500) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.14);
+  border-color: var(--jx2-crimson-500);
+  color:        var(--jx2-fg-primary);
 }
 
 /* Empty memory state */
@@ -137,31 +132,37 @@ body.jx2-active .memory-empty {
 
 /* Calendar toolbar / nav bar */
 body.jx2-active .cal-toolbar {
-  background:    var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background:    var(--jx2-surface-raised);
+  border-bottom: 1px solid var(--jx2-border-hairline);
 }
 
 body.jx2-active .cal-nav,
 body.jx2-active .cal-today-btn,
 body.jx2-active .cal-add-btn {
-  background:    transparent !important;
-  border:        1px solid var(--jx2-border-hairline) !important;
-  border-radius: var(--jx2-radius-sm) !important;
-  color:         var(--jx2-fg-secondary) !important;
+  background:    transparent;
+  border:        1px solid var(--jx2-border-hairline);
+  border-radius: var(--jx2-radius-sm);
+  color:         var(--jx2-fg-secondary);
   font-family:   var(--jx2-font-mono);
   font-size:     var(--jx2-text-caption);
-  transition:
+}
+@layer app {
+  body.jx2-active .cal-nav,
+  body.jx2-active .cal-today-btn,
+  body.jx2-active .cal-add-btn {
+    transition:
     background   var(--jx2-dur-fast) var(--jx2-ease-out),
     border-color var(--jx2-dur-fast) var(--jx2-ease-out),
     color        var(--jx2-dur-fast) var(--jx2-ease-out);
+  }
 }
 
 body.jx2-active .cal-nav:hover,
 body.jx2-active .cal-today-btn:hover,
 body.jx2-active .cal-add-btn:hover {
-  background:   rgba(192, 57, 43, 0.10) !important;
-  border-color: var(--jx2-border-default) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.10);
+  border-color: var(--jx2-border-default);
+  color:        var(--jx2-fg-primary);
 }
 
 /* Calendar view toggle buttons */
@@ -177,14 +178,14 @@ body.jx2-active .cal-view-btn {
 }
 
 body.jx2-active .cal-view-btn.active {
-  border-color: var(--jx2-crimson-500) !important;
-  color:        var(--jx2-fg-primary) !important;
-  background:   rgba(192, 57, 43, 0.12) !important;
+  border-color: var(--jx2-crimson-500);
+  color:        var(--jx2-fg-primary);
+  background:   rgba(192, 57, 43, 0.12);
 }
 
 /* Calendar grid — calm (dense data: hairline only, no scanlines) */
 body.jx2-active .cal-grid {
-  background: var(--jx2-surface-base) !important;
+  background: var(--jx2-surface-base);
 }
 
 body.jx2-active .cal-day-cell {
@@ -224,17 +225,17 @@ body.jx2-active .cal-empty-msg {
 }
 
 body.jx2-active .cal-btn-primary {
-  background:    var(--jx2-crimson-500) !important;
-  border-color:  var(--jx2-crimson-500) !important;
-  color:         #ffffff !important;
-  border-radius: var(--jx2-radius-sm) !important;
+  background:    var(--jx2-crimson-500);
+  border-color:  var(--jx2-crimson-500);
+  color:         #ffffff;
+  border-radius: var(--jx2-radius-sm);
   font-family:   var(--jx2-font-mono);
   transition:    background var(--jx2-dur-fast) var(--jx2-ease-out);
 }
 
 body.jx2-active .cal-btn-primary:hover {
-  background: var(--jx2-crimson-400) !important;
-  box-shadow: 0 0 16px rgba(192, 57, 43, 0.35) !important;
+  background: var(--jx2-crimson-400);
+  box-shadow: 0 0 16px rgba(192, 57, 43, 0.35);
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -245,13 +246,13 @@ body.jx2-active .cal-btn-primary:hover {
 
 /* Compare container */
 body.jx2-active .compare-active {
-  background: var(--jx2-surface-void) !important;
+  background: var(--jx2-surface-void);
 }
 
 /* Compare header bar */
 body.jx2-active .compare-header-bar {
-  background:    var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background:    var(--jx2-surface-raised);
+  border-bottom: 1px solid var(--jx2-border-hairline);
   font-family:   var(--jx2-font-mono);
 }
 
@@ -268,33 +269,33 @@ body.jx2-active .compare-header-bar button {
 }
 
 body.jx2-active .compare-header-bar button:hover {
-  background:   rgba(192, 57, 43, 0.10) !important;
-  border-color: var(--jx2-border-default) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.10);
+  border-color: var(--jx2-border-default);
+  color:        var(--jx2-fg-primary);
 }
 
 /* Compare panes — glass panel with hairline crimson border */
 body.jx2-active .compare-pane {
-  background:              var(--jx2-surface-glass) !important;
+  background:              var(--jx2-surface-glass);
   backdrop-filter:         blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border:                  1px solid var(--jx2-border-hairline) !important;
-  border-top:              1px solid var(--jx2-border-default) !important;
-  border-radius:           var(--jx2-radius-md) !important;
+  border:                  1px solid var(--jx2-border-hairline);
+  border-top:              1px solid var(--jx2-border-default);
+  border-radius:           var(--jx2-radius-md);
   box-shadow:              var(--jx2-glow-lift);
 }
 
 /* Compare pane headers */
 body.jx2-active .pane-header {
-  background:    var(--jx2-surface-raised) !important;
-  border-bottom: 1px solid var(--jx2-border-hairline) !important;
+  background:    var(--jx2-surface-raised);
+  border-bottom: 1px solid var(--jx2-border-hairline);
 }
 
 body.jx2-active .pane-title {
-  font-family:    var(--jx2-font-mono) !important;
-  font-size:      var(--jx2-text-caption) !important;
-  letter-spacing: var(--jx2-tracking-label) !important;
-  color:          var(--jx2-fg-secondary) !important;
+  font-family:    var(--jx2-font-mono);
+  font-size:      var(--jx2-text-caption);
+  letter-spacing: var(--jx2-tracking-label);
+  color:          var(--jx2-fg-secondary);
 }
 
 body.jx2-active .pane-action-btn {
@@ -307,9 +308,9 @@ body.jx2-active .pane-action-btn {
 }
 
 body.jx2-active .pane-action-btn:hover {
-  background:   rgba(192, 57, 43, 0.10) !important;
-  border-color: var(--jx2-border-hairline) !important;
-  color:        var(--jx2-fg-primary) !important;
+  background:   rgba(192, 57, 43, 0.10);
+  border-color: var(--jx2-border-hairline);
+  color:        var(--jx2-fg-primary);
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -336,7 +337,7 @@ body.jx2-active .cookbook-tab:hover {
 
 body.jx2-active .cookbook-tab.active {
   border-color: var(--jx2-crimson-500);
-  color:        var(--jx2-fg-primary) !important;
+  color:        var(--jx2-fg-primary);
 }
 
 /* Cookbook model rows */
@@ -350,7 +351,7 @@ body.jx2-active .hwfit-row {
 }
 
 body.jx2-active .hwfit-row:hover {
-  background:   rgba(192, 57, 43, 0.07) !important;
+  background:   rgba(192, 57, 43, 0.07);
   border-color: var(--jx2-border-glow);
 }
 
@@ -364,16 +365,16 @@ body.jx2-active .cookbook-dep-tag {
 }
 
 body.jx2-active .cookbook-dep-installed {
-  border-color: rgba(34, 197, 94, 0.30) !important;
-  color:        var(--jx2-status-active) !important;
+  border-color: rgba(34, 197, 94, 0.30);
+  color:        var(--jx2-status-active);
 }
 
 body.jx2-active .cookbook-dep-install {
-  border-color: var(--jx2-border-default) !important;
-  color:        var(--jx2-fg-secondary) !important;
+  border-color: var(--jx2-border-default);
+  color:        var(--jx2-fg-secondary);
 }
 
 body.jx2-active .cookbook-dep-install:hover {
-  border-color: var(--jx2-border-glow) !important;
-  color:        var(--jx2-fg-primary) !important;
+  border-color: var(--jx2-border-glow);
+  color:        var(--jx2-fg-primary);
 }

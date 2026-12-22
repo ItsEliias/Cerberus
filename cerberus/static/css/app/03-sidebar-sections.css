@@ -1,3 +1,4 @@
+@layer app {
 /* The email notification gets a soft breathing glow so new-mail catches
        the eye without being shouty. Vertical alignment stays with the
        inherited .sidebar-notif-dot rule so it lines up with chats/assistant. */
@@ -265,7 +266,6 @@
     }
     /* Only show the red focus ring for keyboard navigation (Tab). Mouse
        clicks shouldn't leave a sticky red outline on a sidebar item. */
-    .list-item:focus { outline: none; }
     .list-item:focus-visible {
       outline: none;
       border-color: var(--red, var(--color-error));
@@ -334,7 +334,6 @@
     .models-group-content.indented {
       padding-left: 4px;
     }
-    .models-group-content.indented .models-row { border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
     .models-group-content.indented .models-row:last-child { border-bottom: none; }
     /* ── Session folders ── */
     .session-folder { margin: 2px 0; }
@@ -365,10 +364,8 @@
       min-height: 0; height: auto;
       transition: opacity 0.08s, color 0.08s;
     }
-    .session-folder-header:hover .folder-delete-btn { opacity: 0.5; }
     .folder-delete-btn:hover { opacity: 1 !important; color: var(--color-error); }
     .session-folder-content { padding-left: 4px; }
-    .session-folder-content .list-item { border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
     .session-folder-content .list-item:last-child { border-bottom: none; }
     .session-show-more-btn {
       display: block;
@@ -384,3 +381,4 @@
       transition: opacity 0.15s;
     }
     .session-show-more-btn:hover { opacity: 0.8; }
+}

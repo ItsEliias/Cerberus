@@ -1,3 +1,4 @@
+@layer app {
 /* Cerberus — Dashboard overlay  |  Nexus HUD Stage 2 — Variant B "Bold"
  * Values ported class-by-class from docs/hud-stage2-mockups/dashboard-hud-variant-b-bold.html
  * Mockup hex/vars → theme-reactive tokens; structure identical to mockup.
@@ -649,4 +650,5 @@ body.reduce-hud .dash-hud-chips     { display: none; }
    inherited transitions (e.g. body-level CSS) don't apply on theme swap. */
 @media (prefers-reduced-motion: reduce) {
   .dash-heatmap-svg rect { transition: none !important; }
+}
 }

@@ -1,3 +1,4 @@
+@layer app {
 @font-face { font-family: 'Fira Code'; font-weight: 300; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Light.woff2') format('woff2'); }
 @font-face { font-family: 'Fira Code'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'Fira Code'; font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-SemiBold.woff2') format('woff2'); }
@@ -29,7 +30,6 @@ a.chat-link:hover {
 .session-item { position: relative; }
 .text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-menu-btn { padding: 0 2px !important; min-width: 20px; height: 20px; display: inline-flex !important; align-items: center; justify-content: center; background: none !important; border-color: transparent !important; }
-.session-menu-btn:hover { background: none !important; border-color: transparent !important; }
 @media (max-width: 768px) {
   .session-menu-btn { display: none !important; }
   .item-drag-handle { display: none !important; }
@@ -169,10 +169,8 @@ button.hamburger {
 /* Inline code */
 .msg code:not(pre code) {
   color: var(--hl-string, #98c379);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
   padding: 1px 5px;
   border-radius: 4px;
-  font-size: 0.9em;
 }
 
 /* Blockquotes */
@@ -421,7 +419,7 @@ button.hamburger {
   font-size: 13px !important;
   overflow-y: auto !important;
   line-height: 1.4 !important;
-  font-family: inherit !important;
+  font-family: inherit;
 }
 
 @keyframes pulse {
@@ -556,9 +554,7 @@ button.hamburger {
   }
   /* Bigger remove-X tap target for non-image (doc/text) chips on mobile too. */
   .thumb button {
-    height: 28px;
     min-width: 28px;
-    font-size: 15px;
   }
 }
 .thumb span {
@@ -939,4 +935,5 @@ body.hide-thinking .thinking-section { display: none !important; }
 @keyframes stream-complete-pulse {
   0%, 100% { box-shadow: none; }
   50% { box-shadow: inset 0 0 0 1.5px var(--accent); }
+}
 }

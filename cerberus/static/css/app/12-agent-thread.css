@@ -1,10 +1,11 @@
+@layer app {
 /* ===== SLASH COMMAND RESPONSES ===== */
 .msg.msg-system {
   padding: 6px 12px; margin: 4px auto 4px 8px;
   max-width: 85%; background: none; border-left: 2px solid var(--border);
 }
 .msg.msg-system .body { padding: 0; }
-.msg.msg-system pre { margin: 4px 0; white-space: pre-wrap; font-size: 0.85em; }
+.msg.msg-system pre { margin: 4px 0; white-space: pre-wrap;  }
 .msg.stream-done-toast {
   cursor: pointer;
   border-left-color: var(--accent, var(--border));
@@ -290,7 +291,6 @@
   .agent-thread {
     margin-left: 16px;
     padding-left: 18px;
-    max-width: calc(90% - 16px);
   }
   .agent-thread-cmd {
     font-size: 0.78em;
@@ -302,7 +302,6 @@
     max-width: calc(100vw - 90px);
   }
   .agent-tool-output pre {
-    font-size: 0.8em;
     max-width: 100%;
     overflow-x: auto;
   }
@@ -418,14 +417,11 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 .agent-tool-output pre {
-  background: transparent;
-  border: none;
   border-radius: 0;
   padding: 10px 14px;
   margin-top: 0;
   max-height: 300px;
   overflow-y: auto;
-  font-size: 0.95em;
   color: var(--fg);
   opacity: 0.85;
   white-space: pre-wrap;
@@ -449,7 +445,6 @@
   justify-content: space-between;
   align-items: center;
   padding: 6px 0 4px;
-  border-bottom: 1px solid var(--border);
 }
 .close-split-btn,
 .pane-close-btn {
@@ -470,4 +465,5 @@
 .close-split-btn:hover,
 .pane-close-btn:hover {
   color: var(--color-error-light);
+}
 }
