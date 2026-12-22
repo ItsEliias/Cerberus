@@ -136,7 +136,7 @@ def test_providers_requires_admin_before_discovery_and_cache(monkeypatch):
         def __init__(self):
             self.calls = 0
 
-        def get_providers(self):
+        def get_providers(self, refresh=False):
             self.calls += 1
             return {"providers": [{"host": "internal.example"}]}
 

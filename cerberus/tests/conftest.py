@@ -26,6 +26,10 @@ try:
     import sqlalchemy  # noqa: F401
     import sqlalchemy.orm  # noqa: F401
     import core.database  # noqa: F401
+    # The real shim, not a fake: tests that patch src.database must be patching
+    # the same module object the app imports.
+    import src.database  # noqa: F401
+    import src.auth_helpers  # noqa: F401
 except ImportError:
     pass  # not installed - the stubs below will handle it
 

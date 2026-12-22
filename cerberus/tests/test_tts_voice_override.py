@@ -1,16 +1,10 @@
 """Tests for Kokoro voice override — synthesize(voice=...) and /api/tts/voices endpoint."""
 
-import sys
 import base64
-from unittest.mock import MagicMock, patch
+import sys
+from unittest.mock import MagicMock
 
-for _mod in [
-    "sqlalchemy", "sqlalchemy.orm", "sqlalchemy.ext", "sqlalchemy.ext.declarative",
-    "sqlalchemy.ext.hybrid", "sqlalchemy.sql", "sqlalchemy.sql.expression",
-    "src.auth_helpers", "src.upload_limits",
-]:
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
+import pytest
 
 
 # ---------------------------------------------------------------------------
@@ -184,20 +178,17 @@ def test_tts_request_voice_defaults_none():
 # _KokoroPipeline CPU fallback
 # ---------------------------------------------------------------------------
 
-def test_kokoro_pipeline_skips_cuda_context_on_cpu():
+def test_kokoro_pipeline_skips_cuda_context_on_cpu(monkeypatch):
     """_KokoroPipeline._use_cuda must be False when initialized on CPU."""
-    try:
-        import torch
-        import numpy as np
-        from services.tts.tts_service import _KokoroPipeline
-    except ImportError:
-        return  # deps absent in test env — skip
+    torch = pytest.importorskip("torch")
+    from services.tts.tts_service import _KokoroPipeline
 
-    with patch("torch.cuda.is_available", return_value=False), \
-         patch("kokoro.KPipeline") as mock_pipe:
-        mock_model = MagicMock()
-        mock_pipe.return_value.model = mock_model
-        pipeline = _KokoroPipeline()
-        if pipeline.available:
-            assert pipeline._use_cuda is False
-            assert pipeline.device == torch.device("cpu")
+    # kokoro is an optional install, so stand in for it.
+    monkeypatch.setitem(sys.modules, "kokoro", MagicMock())
+    monkeypatch.delenv("KOKORO_ENABLED", raising=False)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+    pipeline = _KokoroPipeline()
+    assert pipeline.available
+    assert pipeline._use_cuda is False
+    assert pipeline.device == torch.device("cpu")

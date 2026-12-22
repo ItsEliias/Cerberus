@@ -8,25 +8,9 @@ Verifies:
   5. Non-profile memories still appear regardless of the flag.
 """
 
-import sys
 import types
 from unittest.mock import MagicMock
 import pytest
-
-# ── Stub heavy imports before any services.* / src.rag* is pulled in ─────────
-for _mod in ("numpy", "src.rag_vector", "src.rag_manager"):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()  # type: ignore
-
-for _mod in (
-    "services.docs",
-    "services.research",
-    "services.memory",
-    "services.shell",
-    "services.search",
-):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()  # type: ignore
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
