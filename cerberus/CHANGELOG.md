@@ -9,6 +9,10 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 #### Sandbox
 - Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
+#### Security
+- Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
+- Approve/Reject cards in chats, also listed in the GATEWAY tab
+
 #### Command Center
 - Council presets — save/load named agent routing configurations
 - Changelog panel in the COUNCIL tab — in-app release notes (PR #81)
