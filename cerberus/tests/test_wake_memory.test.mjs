@@ -172,7 +172,7 @@ function makeMemorySandbox(fetchImpl) {
   return sandbox;
 }
 
-function makeVoiceSandbox({ supported = true } = {}) {
+function makeVoiceSandbox({ supported = true, privateWake = { on: false, calls: [] } } = {}) {
   const localStorageData = new Map();
   const sandbox = {
     document:  { createElement: () => makeElement('div') },
@@ -182,6 +182,10 @@ function makeVoiceSandbox({ supported = true } = {}) {
       setItem: (k, v) => { localStorageData.set(k, String(v)); },
       removeItem: (k) => { localStorageData.delete(k); },
     },
+    // The on-device listener has its own tests in test_private_wake_word.test.mjs.
+    isPrivateWakeEnabled: () => privateWake.on,
+    startPrivateWake: (owner, handlers) => privateWake.calls.push(['start', owner, handlers]),
+    stopPrivateWake: (owner) => privateWake.calls.push(['stop', owner]),
     Math, Date, String, Number, Array, Object, Set, Map, JSON, Promise, console,
   };
   if (supported) {
@@ -235,6 +239,20 @@ test('9. wake support reports false when SpeechRecognition is unavailable', () =
   // start() must no-op (returns false) under unsupported environments
   assert.equal(sb.__wake.start(() => {}), false);
   assert.equal(sb.__wake.isWakeActive(), false);
+});
+
+test('9b. private wake replaces the cloud listener and never opens it', () => {
+  const privateWake = { on: true, calls: [] };
+  const sb = makeVoiceSandbox({ supported: true, privateWake });
+  let stopped = 0;
+  assert.equal(sb.__wake.start(() => {}, () => { stopped++; }), true);
+  assert.equal(sb.__lastRec, undefined, 'browser speech must not start');
+  const start = privateWake.calls.find((c) => c[0] === 'start');
+  assert.equal(start[1], 'command-center');
+  start[2].onError('not-allowed');
+  assert.equal(stopped, 1);
+  assert.equal(sb.__wake.isWakeActive(), false);
+  assert.equal(sb.__lastRec, undefined, 'a failure must not fall back to browser speech');
 });
 
 test('10. memory timeline groups entries by ISO week (most-recent first)', () => {

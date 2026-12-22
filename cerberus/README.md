@@ -53,6 +53,7 @@ Every shell/code action runs inside **OpenSandbox** — isolated from the host, 
 
 - **Kokoro TTS** — offline neural text-to-speech, no cloud dependency
 - **Wake-word** — hands-free activation (configurable phrase, stored in localStorage)
+- **Private wake** — waits for "Hey Jarvis" on your own computer instead of through the browser's speech service ([how it works](docs/WAKE_WORD.md))
 - Transcripts auto-saved as notes; recent-sessions strip in the VOICE panel
 
 ### Gateway
