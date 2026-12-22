@@ -658,6 +658,9 @@ app.include_router(setup_chatgpt_subscription_routes())
 from routes.claude_subscription_routes import setup_claude_subscription_routes
 app.include_router(setup_claude_subscription_routes())
 
+from routes.claude_agent_routes import setup_claude_agent_routes
+app.include_router(setup_claude_agent_routes())
+
 # TTS
 from routes.tts_routes import setup_tts_routes
 app.include_router(setup_tts_routes(tts_service))
@@ -1327,6 +1330,12 @@ async def _shutdown_event():
         await webhook_manager.close()
     except Exception as e:
         logger.warning(f"Webhook manager shutdown error: {e}")
+    # End a running Claude agent task and delete its sandbox
+    try:
+        from src import claude_agent
+        await claude_agent.shutdown()
+    except Exception as e:
+        logger.warning(f"Claude agent shutdown error: {e}")
     # Disconnect all MCP servers
     try:
         await mcp_manager.disconnect_all()

@@ -1383,7 +1383,7 @@ async def llm_call_async(
     if provider == "claude-subscription":
         from src.claude_subscription import call_completion as _claude_sub_call
         try:
-            response = await _claude_sub_call(messages_copy)
+            response = await _claude_sub_call(messages_copy, model=model)
         except Exception as exc:
             raise HTTPException(502, str(exc)) from exc
         _set_cached_response(cache_key, response)
@@ -1624,7 +1624,7 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
     # ── Claude Subscription (subprocess) streaming ──
     if provider == "claude-subscription":
         from src.claude_subscription import stream_completion as _claude_sub_stream
-        async for chunk in _claude_sub_stream(messages_copy):
+        async for chunk in _claude_sub_stream(messages_copy, model=model):
             yield chunk
         return
 

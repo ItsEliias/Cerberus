@@ -23,12 +23,13 @@ from src.auth_helpers import get_current_user
 from src.claude_subscription import (
     CLAUDE_SUBSCRIPTION_PROVIDER,
     CLAUDE_SUBSCRIPTION_SENTINEL_URL,
+    MODEL_ALIASES,
     preflight_check,
 )
 
 logger = logging.getLogger(__name__)
 
-_MODELS = ["opus", "sonnet", "haiku", "fable"]
+_MODELS = list(MODEL_ALIASES)
 
 
 def _get_endpoint(db, owner: Optional[str]) -> Optional[ModelEndpoint]:

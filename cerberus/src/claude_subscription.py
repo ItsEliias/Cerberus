@@ -23,7 +23,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
+import subprocess
+import threading
+import time
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -35,15 +39,32 @@ CLAUDE_SUBSCRIPTION_PROVIDER = "claude-subscription"
 # is_claude_subscription_base() and _detect_provider() only.
 CLAUDE_SUBSCRIPTION_SENTINEL_URL = "claude-subscription://local"
 
+# The Claude Code release this provider was tested with. The Dockerfile installs
+# exactly this one; a native install may be newer.
+TESTED_CLAUDE_VERSION = "2.1.354"
+
 # Environment variable names that must be stripped before spawning the child
-# process to ensure OAuth is used instead of an API key account.
-_SCRUBBED_ENV_KEYS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
+# process to ensure OAuth is used instead of an API key account. Every one of
+# these outranks the subscription login in Claude Code's credential order.
+_SCRUBBED_ENV_KEYS = frozenset({
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_CUSTOM_HEADERS",
+    "ANTHROPIC_PROFILE",
+    "ANTHROPIC_FEDERATION_RULE_ID",
+    "ANTHROPIC_IDENTITY_TOKEN_FILE",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+})
 
 # Claude Code flags used for headless operation.
-# Verified against Claude Code 2.1.152.
+# Verified against Claude Code 2.1.354.
 _CLAUDE_FLAGS_STREAM = [
     "-p",
     "--tools", "",
+    "--strict-mcp-config",
     "--output-format", "stream-json",
     "--verbose",
     "--include-partial-messages",
@@ -53,19 +74,34 @@ _CLAUDE_FLAGS_STREAM = [
 _CLAUDE_FLAGS_SYNC = [
     "-p",
     "--tools", "",
+    "--strict-mcp-config",
     "--output-format", "json",
     "--no-session-persistence",
 ]
 
-# Auth-check paths: Claude Code stores auth in the macOS keychain; the
-# presence of ~/.claude/settings.json is a reliable proxy for "the user has
-# completed `claude` setup and logged in at least once".  We also check the
-# legacy credentials.json path used by older versions.
-_CLAUDE_AUTH_PATHS = [
-    os.path.expanduser("~/.claude/settings.json"),
-    os.path.expanduser("~/.claude/credentials.json"),
-    os.path.expanduser("~/.config/claude/credentials.json"),
-]
+# Where installers put the binary when the app was started with a minimal PATH
+# (Finder, launchd, systemd).
+_CLAUDE_FALLBACK_PATHS = (
+    "~/.local/bin/claude",
+    "/opt/homebrew/bin/claude",
+    "/usr/local/bin/claude",
+)
+
+# The names Claude Code always resolves to its current models. Older chats can
+# still hold a retired full id, so a name is reduced to its family.
+MODEL_ALIASES = ("opus", "sonnet", "haiku", "fable")
+_MODEL_FAMILY_RE = re.compile(r"(?:^|[^a-z])(" + "|".join(MODEL_ALIASES) + r")(?![a-z])")
+
+# A reply line can carry a whole answer; asyncio's 64 KB default would cut it.
+_STREAM_LIMIT = 32 * 1024 * 1024
+
+# `claude auth status` starts a process, so remember the answer briefly. A "no"
+# is kept for less time, so signing in shows up quickly.
+_AUTH_CACHE_S = 60.0
+_AUTH_CACHE_FAIL_S = 5.0
+_AUTH_TIMEOUT_S = 20.0
+_auth_cache: Dict[str, Any] = {}
+_auth_lock = threading.Lock()
 
 
 class ClaudeSubscriptionError(RuntimeError):
@@ -89,7 +125,9 @@ def resolve_claude_binary(binary_hint: Optional[str] = None) -> str:
     Raises:
         ClaudeSubscriptionNotInstalled: if the binary cannot be found.
     """
-    path = (binary_hint or "").strip() or shutil.which("claude") or ""
+    path = (binary_hint or "").strip() or shutil.which("claude") or next(
+        (p for p in map(os.path.expanduser, _CLAUDE_FALLBACK_PATHS) if os.path.isfile(p)), ""
+    )
     if not path or not os.path.isfile(path):
         raise ClaudeSubscriptionNotInstalled(
             "Claude Code is not installed. Install it with: npm install -g @anthropic-ai/claude-code"
@@ -97,9 +135,52 @@ def resolve_claude_binary(binary_hint: Optional[str] = None) -> str:
     return path
 
 
-def check_auth_present() -> bool:
-    """Return True if a Claude subscription credentials file exists on disk."""
-    return any(os.path.exists(p) for p in _CLAUDE_AUTH_PATHS)
+def auth_status(binary: str, *, fresh: bool = False) -> Dict[str, Any]:
+    """Ask Claude Code itself whether it is signed in, and how.
+
+    Looking for files doesn't work: on macOS the login is in the Keychain, and
+    ``~/.claude/settings.json`` exists on machines that never signed in. The
+    login itself is never read here; only the fields below are kept.
+
+    Returns ``{"logged_in", "method", "subscription"}``. ``subscription`` is
+    True only for a claude.ai login (or its long-lived token), so a Console or
+    API-key login, which bills per token, never passes as one.
+    """
+    now = time.monotonic()
+    with _auth_lock:
+        hit = _auth_cache.get(binary)
+    if hit and not fresh:
+        ttl = _AUTH_CACHE_S if hit[1]["subscription"] else _AUTH_CACHE_FAIL_S
+        if now - hit[0] < ttl:
+            return dict(hit[1])
+
+    result = {"logged_in": False, "method": "none", "subscription": False}
+    try:
+        proc = subprocess.run(
+            [binary, "auth", "status", "--json"],
+            capture_output=True, text=True, timeout=_AUTH_TIMEOUT_S,
+            env=_scrub_env(), stdin=subprocess.DEVNULL,
+        )
+        data = json.loads(proc.stdout or "{}")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        # Fail closed: an unreadable answer is not a login.
+        logger.warning("claude auth status failed: %s", type(exc).__name__)
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    method = str(data.get("authMethod") or "none")
+    result["logged_in"] = data.get("loggedIn") is True
+    result["method"] = method
+    result["subscription"] = (
+        result["logged_in"]
+        and data.get("apiProvider", "firstParty") == "firstParty"
+        and not method.startswith("api_key")
+        and (method in ("claude.ai", "oauth_token") or bool(data.get("subscriptionType")))
+    )
+    with _auth_lock:
+        _auth_cache[binary] = (now, dict(result))
+    return result
 
 
 def preflight_check(binary_hint: Optional[str] = None) -> Dict[str, Any]:
@@ -119,11 +200,19 @@ def preflight_check(binary_hint: Optional[str] = None) -> Dict[str, Any]:
             "action": "Install Claude Code: npm install -g @anthropic-ai/claude-code",
         }
 
-    if not check_auth_present():
+    auth = auth_status(binary)
+    if not auth["logged_in"]:
         return {
             "ok": False,
             "error": "Claude Code is installed but you are not logged in to your subscription.",
-            "action": "Run `claude` in your terminal and use /login to authenticate.",
+            "action": "Run `claude auth login` in your terminal, as the user that runs Cerberus.",
+            "binary": binary,
+        }
+    if not auth["subscription"]:
+        return {
+            "ok": False,
+            "error": "Claude Code is signed in with an API account, which is billed per token.",
+            "action": "Run `claude auth login` and choose your Claude subscription.",
             "binary": binary,
         }
 
@@ -133,6 +222,12 @@ def preflight_check(binary_hint: Optional[str] = None) -> Dict[str, Any]:
 def _scrub_env() -> Dict[str, str]:
     """Return a copy of os.environ with API key variables removed."""
     return {k: v for k, v in os.environ.items() if k not in _SCRUBBED_ENV_KEYS}
+
+
+def model_args(model: Optional[str]) -> List[str]:
+    """``--model`` arguments for the model picked in Cerberus, if it is usable."""
+    match = _MODEL_FAMILY_RE.search((model or "").lower())
+    return ["--model", match.group(1)] if match else []
 
 
 def _build_prompt(messages: List[Dict]) -> str:
@@ -196,10 +291,10 @@ async def stream_completion(
 
     Args:
         messages:    OpenAI-style message list.
-        model:       Ignored (Claude Code uses its configured default).
+        model:       Picked model, reduced to its family; none uses Claude Code's default.
         binary_hint: Override path to the claude binary.
     """
-    preflight = preflight_check(binary_hint)
+    preflight = await asyncio.to_thread(preflight_check, binary_hint)
     if not preflight["ok"]:
         error_msg = preflight["error"] + " — " + preflight.get("action", "")
         yield f'event: error\ndata: {json.dumps({"error": error_msg, "status": 503})}\n\n'
@@ -208,7 +303,7 @@ async def stream_completion(
     binary = preflight["binary"]
     prompt = _build_prompt(messages)
     env = _scrub_env()
-    cmd = [binary] + _CLAUDE_FLAGS_STREAM
+    cmd = [binary] + _CLAUDE_FLAGS_STREAM + model_args(model)
 
     logger.debug("claude-subscription: spawning %s", cmd)
     try:
@@ -218,6 +313,7 @@ async def stream_completion(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
+            limit=_STREAM_LIMIT,
         )
     except Exception as exc:
         yield f'event: error\ndata: {json.dumps({"error": f"Failed to launch Claude Code: {exc}", "status": 503})}\n\n'
@@ -287,7 +383,7 @@ async def call_completion(
 
     Args:
         messages:    OpenAI-style message list.
-        model:       Ignored (Claude Code uses its configured default).
+        model:       Picked model, reduced to its family; none uses Claude Code's default.
         binary_hint: Override path to the claude binary.
 
     Raises:
@@ -295,7 +391,7 @@ async def call_completion(
         ClaudeSubscriptionNotLoggedIn: not authenticated.
         ClaudeSubscriptionError: other runtime failure.
     """
-    preflight = preflight_check(binary_hint)
+    preflight = await asyncio.to_thread(preflight_check, binary_hint)
     if not preflight["ok"]:
         action = preflight.get("action", "")
         raise ClaudeSubscriptionError(f"{preflight['error']} {action}")
@@ -303,7 +399,7 @@ async def call_completion(
     binary = preflight["binary"]
     prompt = _build_prompt(messages)
     env = _scrub_env()
-    cmd = [binary] + _CLAUDE_FLAGS_SYNC
+    cmd = [binary] + _CLAUDE_FLAGS_SYNC + model_args(model)
 
     logger.debug("claude-subscription: spawning %s", cmd)
     try:
@@ -313,6 +409,7 @@ async def call_completion(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
+            limit=_STREAM_LIMIT,
         )
         stdout, stderr = await proc.communicate(input=prompt.encode("utf-8"))
     except Exception as exc:

@@ -111,23 +111,91 @@ def test_preflight_not_installed(monkeypatch):
     assert "not installed" in result["error"].lower() or "claude code" in result["error"].lower()
 
 
-def test_preflight_not_logged_in(monkeypatch, tmp_path):
-    """preflight_check returns ok=False when no credentials file exists."""
+def _fake_status(monkeypatch, reply, returncode=0):
+    """Make `claude auth status --json` answer with ``reply``."""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        if isinstance(reply, Exception):
+            raise reply
+        out = reply if isinstance(reply, str) else json.dumps(reply)
+        return MagicMock(stdout=out, returncode=returncode)
+
     monkeypatch.setattr(cs, "resolve_claude_binary", lambda *_: "/usr/bin/claude")
-    monkeypatch.setattr(cs, "_CLAUDE_AUTH_PATHS", [str(tmp_path / "nonexistent.json")])
+    monkeypatch.setattr(cs, "_auth_cache", {})
+    monkeypatch.setattr(cs.subprocess, "run", run)
+    return calls
+
+
+# What Claude Code 2.1.354 answers for a Pro login.
+_PRO = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "pro"}
+
+
+def test_preflight_not_logged_in(monkeypatch):
+    _fake_status(monkeypatch, {"loggedIn": False, "authMethod": "none"}, returncode=1)
     result = cs.preflight_check()
     assert result["ok"] is False
-    assert "log" in result["error"].lower() or "auth" in result["error"].lower() or "not logged" in result["error"].lower()
+    assert "not logged in" in result["error"]
+    assert "claude auth login" in result["action"]
 
 
-def test_preflight_ok(monkeypatch, tmp_path):
-    """preflight_check returns ok=True when binary + credentials exist."""
-    creds = tmp_path / "credentials.json"
-    creds.write_text("{}")
-    monkeypatch.setattr(cs, "resolve_claude_binary", lambda *_: str(tmp_path / "claude"))
-    monkeypatch.setattr(cs, "_CLAUDE_AUTH_PATHS", [str(creds)])
+@pytest.mark.parametrize("reply", [
+    _PRO,
+    {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"},
+])
+def test_preflight_ok_for_a_subscription(monkeypatch, reply):
+    calls = _fake_status(monkeypatch, reply)
+    assert cs.preflight_check() == {"ok": True, "binary": "/usr/bin/claude"}
+    assert calls[0][0] == ["/usr/bin/claude", "auth", "status", "--json"]
+
+
+@pytest.mark.parametrize("reply", [
+    {"loggedIn": True, "authMethod": "api_key", "apiProvider": "firstParty"},
+    {"loggedIn": True, "authMethod": "api_key_helper", "apiProvider": "firstParty", "subscriptionType": "pro"},
+    {**_PRO, "apiProvider": "bedrock"},
+    {"loggedIn": True, "authMethod": "something_new", "apiProvider": "firstParty"},
+])
+def test_preflight_refuses_logins_billed_per_token(monkeypatch, reply):
+    _fake_status(monkeypatch, reply)
     result = cs.preflight_check()
-    assert result["ok"] is True
+    assert result["ok"] is False
+    assert "billed per token" in result["error"]
+
+
+@pytest.mark.parametrize("reply", ["", "not json", "[]", OSError("boom"),
+                                   cs.subprocess.TimeoutExpired("claude", 1)])
+def test_preflight_treats_an_unreadable_answer_as_signed_out(monkeypatch, reply):
+    _fake_status(monkeypatch, reply)
+    assert cs.preflight_check()["ok"] is False
+
+
+def test_auth_status_does_not_see_an_api_key(monkeypatch):
+    """With the key in place Claude Code would report the key, not the login."""
+    calls = _fake_status(monkeypatch, _PRO)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-junk")
+    cs.preflight_check()
+    assert "ANTHROPIC_API_KEY" not in calls[0][1]["env"]
+
+
+def test_auth_status_is_remembered_briefly(monkeypatch):
+    calls = _fake_status(monkeypatch, _PRO)
+    cs.auth_status("/usr/bin/claude")
+    cs.auth_status("/usr/bin/claude")
+    assert len(calls) == 1
+    cs.auth_status("/usr/bin/claude", fresh=True)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("picked,expected", [
+    ("opus", ["--model", "opus"]),
+    ("claude-sonnet-4-6", ["--model", "sonnet"]),
+    ("Haiku", ["--model", "haiku"]),
+    ("", []), (None, []), ("gpt-5", []), ("--dangerously-skip-permissions", []),
+    ("opus --add-dir /", ["--model", "opus"]),
+])
+def test_model_args_only_ever_name_a_family(picked, expected):
+    assert cs.model_args(picked) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -188,14 +256,13 @@ def test_flags_contain_tools_empty():
 async def test_call_completion_uses_scrubbed_env(monkeypatch, tmp_path):
     """call_completion passes a scrubbed env to the subprocess — verified by
     inspecting what env dict was handed to asyncio.create_subprocess_exec."""
-    creds = tmp_path / "credentials.json"
-    creds.write_text("{}")
-    monkeypatch.setattr(cs, "resolve_claude_binary", lambda *_: "/usr/bin/claude")
-    monkeypatch.setattr(cs, "_CLAUDE_AUTH_PATHS", [str(creds)])
+    monkeypatch.setattr(cs, "preflight_check", lambda *_: {"ok": True, "binary": "/usr/bin/claude"})
 
     captured_env: dict = {}
+    captured_args: list = []
 
     async def _fake_exec(*args, **kwargs):
+        captured_args.extend(args)
         captured_env.update(kwargs.get("env") or {})
         mock = MagicMock()
         mock.communicate = AsyncMock(return_value=(
@@ -206,9 +273,11 @@ async def test_call_completion_uses_scrubbed_env(monkeypatch, tmp_path):
 
     with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-junk-should-not-appear"}):
         with patch("asyncio.create_subprocess_exec", side_effect=_fake_exec):
-            result = await cs.call_completion([{"role": "user", "content": "What is 6*7?"}])
+            result = await cs.call_completion([{"role": "user", "content": "What is 6*7?"}], model="opus")
 
     assert result == "42"
+    assert captured_args[-2:] == ["--model", "opus"]
+    assert "--strict-mcp-config" in captured_args
     assert "ANTHROPIC_API_KEY" not in captured_env, (
         "SUBSCRIPTION-NOT-KEY GATE FAILED: ANTHROPIC_API_KEY leaked into subprocess env"
     )
@@ -217,10 +286,7 @@ async def test_call_completion_uses_scrubbed_env(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_call_completion_raises_on_error(monkeypatch, tmp_path):
     """call_completion raises ClaudeSubscriptionError on is_error=True."""
-    creds = tmp_path / "credentials.json"
-    creds.write_text("{}")
-    monkeypatch.setattr(cs, "resolve_claude_binary", lambda *_: "/usr/bin/claude")
-    monkeypatch.setattr(cs, "_CLAUDE_AUTH_PATHS", [str(creds)])
+    monkeypatch.setattr(cs, "preflight_check", lambda *_: {"ok": True, "binary": "/usr/bin/claude"})
 
     async def _fake_exec(*args, **kwargs):
         mock = MagicMock()

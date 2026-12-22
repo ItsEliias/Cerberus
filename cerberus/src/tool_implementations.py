@@ -2224,6 +2224,7 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/shell",          # host shell execution must stay behind named command tooling
     "/api/backup/restore", # destructive restore
     "/api/sandbox",        # sandbox credentials: an agent must not rebind a secret
+    "/api/claude-agent",   # the owner's Claude login: only a person turns this on
 )
 
 # (method, prefix) pairs to refuse specifically. Used for endpoints

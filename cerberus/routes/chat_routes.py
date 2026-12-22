@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from core.models import ChatMessage
 from src.request_models import ChatRequest
 from src.llm_core import llm_call_async, stream_llm, stream_llm_with_fallback
+from src import claude_agent
 from src.agent_loop import stream_agent_loop
 from src import agent_runs
 from src.model_context import estimate_tokens
@@ -777,6 +778,16 @@ def setup_chat_routes(
         if _effective_mode in ('agent', 'research', 'chat'):
             set_session_mode(session, _effective_mode)
 
+        # Decided here, while the request is at hand: only the owner's own browser
+        # chat in agent mode, and only when they picked agent mode themselves.
+        _claude_agent = user_requested_agent and chat_mode == "agent" and claude_agent.allowed_for(
+            request, sess, compare_mode=compare_mode,
+        )
+        if _claude_agent:
+            # None of this is sent to an agent that has the open web, so don't
+            # show it as used either.
+            ctx.used_memories, ctx.rag_sources, ctx.web_sources = [], [], []
+
         async def stream_with_save() -> AsyncGenerator[str, None]:
             # _effective_mode is read-only here; closure captures it from
             # the outer scope. (Was `nonlocal` but never reassigned.)
@@ -1144,27 +1155,37 @@ def setup_chat_routes(
                         _max_rounds = _DEFAULT_ROUNDS
                     _max_rounds = max(1, min(_max_rounds, 200))
 
-                    async for chunk in stream_agent_loop(
-                        sess.endpoint_url,
-                        sess.model,
-                        messages,
-                        headers=sess.headers,
-                        temperature=ctx.preset.temperature,
-                        max_tokens=ctx.preset.max_tokens,
-                        prompt_type=preset_id,
-                        max_tool_calls=_tool_budget,
-                        max_rounds=_max_rounds,
-                        context_length=ctx.context_length,
-                        active_document=active_doc,
-                        session_id=session,
-                        disabled_tools=disabled_tools if disabled_tools else None,
-                        tool_policy=tool_policy,
-                        owner=_user,
-                        fallbacks=_fallback_candidates,
-                        plan_mode=plan_mode,
-                        approved_plan=approved_plan or None,
-                        always_include=ASSISTANT_ALWAYS_AVAILABLE if _is_gateway else None,
-                    ):
+                    # The owner's own message to their Claude subscription runs in
+                    # Claude Code's sandboxed agent mode instead of the loop below.
+                    # It yields the same events, so everything after is shared.
+                    if _claude_agent:
+                        _agent_stream = claude_agent.stream_task(
+                            session, ctx.preprocessed.text_for_context or message,
+                            sess.get_context_messages()[:-1], sess.model,
+                        )
+                    else:
+                        _agent_stream = stream_agent_loop(
+                            sess.endpoint_url,
+                            sess.model,
+                            messages,
+                            headers=sess.headers,
+                            temperature=ctx.preset.temperature,
+                            max_tokens=ctx.preset.max_tokens,
+                            prompt_type=preset_id,
+                            max_tool_calls=_tool_budget,
+                            max_rounds=_max_rounds,
+                            context_length=ctx.context_length,
+                            active_document=active_doc,
+                            session_id=session,
+                            disabled_tools=disabled_tools if disabled_tools else None,
+                            tool_policy=tool_policy,
+                            owner=_user,
+                            fallbacks=_fallback_candidates,
+                            plan_mode=plan_mode,
+                            approved_plan=approved_plan or None,
+                            always_include=ASSISTANT_ALWAYS_AVAILABLE if _is_gateway else None,
+                        )
+                    async for chunk in _agent_stream:
                         if chunk.startswith("data: ") and not chunk.startswith("data: [DONE]"):
                             try:
                                 data = json.loads(chunk[6:])
@@ -1180,7 +1201,7 @@ def setup_chat_routes(
                                     web_sources = data.get("data", [])
                                     yield chunk
                                 elif data.get("type") in (
-                                    "tool_start", "tool_output", "agent_step",
+                                    "tool_start", "tool_progress", "tool_output", "agent_step",
                                     "doc_stream_open", "doc_stream_delta",
                                     "doc_update", "doc_suggestions", "ui_control",
                                     "rounds_exhausted",
@@ -1236,8 +1257,8 @@ def setup_chat_routes(
                                     agent_tool_calls=_agent_tool_calls,
                                     skills_manager=skills_manager,
                                     owner=_user,
-                                    extract_skills=user_requested_agent,
-                                    allow_background_extraction=not tool_policy.block_all_tool_calls,
+                                    extract_skills=user_requested_agent and not _claude_agent,
+                                    allow_background_extraction=not (tool_policy.block_all_tool_calls or _claude_agent),
                                 )
                             _stream_set(session, status="done")
                             yield chunk
@@ -1322,6 +1343,8 @@ def setup_chat_routes(
     async def chat_stop(request: Request, session_id: str) -> Dict[str, Any]:
         _verify_session_owner(request, session_id)
         stopped = agent_runs.stop(session_id)
+        # Also ends a finished chat's sandbox that was kept for a follow-up.
+        stopped = await claude_agent.stop(session_id) or stopped
         return {"stopped": stopped}
 
     # ------------------------------------------------------------------ #
