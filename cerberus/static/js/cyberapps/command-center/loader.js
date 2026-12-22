@@ -203,7 +203,7 @@ function _drawRain(state) {
   const fg = _getFg();
 
   ctx.clearRect(0, 0, W, H);
-  ctx.font = '11px "Fira Code", monospace';
+  ctx.font = '11px "JetBrains Mono", monospace';
   ctx.fillStyle = fg;
 
   drops.forEach(d => {
@@ -277,11 +277,11 @@ export function showLoader(container) {
   statusEl.className = 'cc-loader-status';
   statusEl.textContent = 'INITIALIZING';
   statusEl.style.cssText = [
-    'font-family:"Orbitron","Fira Code",monospace',
+    'font-family:var(--font-display)',
     'font-size:10px',
-    'letter-spacing:0.22em',
+    'letter-spacing:0.12em',
     'text-transform:uppercase',
-    `color:var(--cc-crimson,#c0392b)`,
+    `color:var(--accent-text)`,
     'margin-top:12px',
     'opacity:0.7',
     'position:relative',

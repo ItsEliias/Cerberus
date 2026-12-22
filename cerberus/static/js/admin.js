@@ -50,10 +50,10 @@ async function loadUsers() {
       const initial = u.username.charAt(0).toUpperCase();
       header.innerHTML = `
         <div class="admin-user-info">
-          <div style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb, var(--accent) 20%, var(--panel));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;color:var(--accent);">${esc(initial)}</div>
+          <div style="width:28px;height:28px;border-radius:50%;background:color-mix(in srgb, var(--accent) 20%, var(--panel));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;color:var(--accent-text);">${esc(initial)}</div>
           <div>
             <span class="admin-user-name">${esc(u.username)}</span>
-            ${u.is_admin ? '<span class="admin-badge" style="margin-left:6px;">ADMIN</span>' : '<span style="font-size:10px;opacity:0.4;display:block;">Click to manage privileges</span>'}
+            ${u.is_admin ? '<span class="admin-badge" style="margin-left:6px;">ADMIN</span>' : '<span style="font-size:10px;opacity:0.72;display:block;">Click to manage privileges</span>'}
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -71,7 +71,7 @@ async function loadUsers() {
         privPanel.style.cssText = 'padding:8px 0 4px;border-top:1px solid var(--border);margin-top:8px;';
 
         // Boolean toggles
-        let html = '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;opacity:0.35;font-weight:600;margin-bottom:4px;">Features</div>';
+        let html = '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;opacity:0.72;font-weight:600;margin-bottom:4px;">Features</div>';
         for (const [key, label] of Object.entries(PRIV_LABELS)) {
           const checked = u.privileges && u.privileges[key] ? 'checked' : '';
           html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;">
@@ -80,12 +80,12 @@ async function loadUsers() {
           </div>`;
         }
         // Rate limit
-        html += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;opacity:0.35;font-weight:600;margin:10px 0 4px;">Limits</div>';
+        html += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.5px;opacity:0.72;font-weight:600;margin:10px 0 4px;">Limits</div>';
         const maxMsg = (u.privileges && u.privileges.max_messages_per_day) || 0;
         html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;">
           <div>
             <span style="font-size:12px;">Daily message limit</span>
-            <div style="font-size:10px;opacity:0.4;">0 = no limit</div>
+            <div style="font-size:10px;opacity:0.72;">0 = no limit</div>
           </div>
           <input type="number" min="0" value="${maxMsg}" data-priv="max_messages_per_day" data-user="${esc(u.username)}" style="width:70px;padding:4px 6px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-size:12px;text-align:center;">
         </div>`;
@@ -100,13 +100,13 @@ async function loadUsers() {
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <span style="font-size:12px;">Allowed models</span>
             <div style="display:flex;gap:8px;">
-              <a href="#" class="priv-models-all" data-user="${esc(u.username)}" style="font-size:10px;opacity:0.5;">All</a>
-              <a href="#" class="priv-models-none" data-user="${esc(u.username)}" style="font-size:10px;opacity:0.5;">None</a>
+              <a href="#" class="priv-models-all" data-user="${esc(u.username)}" style="font-size:10px;opacity:0.72;">All</a>
+              <a href="#" class="priv-models-none" data-user="${esc(u.username)}" style="font-size:10px;opacity:0.72;">None</a>
             </div>
           </div>
-          <div style="font-size:10px;opacity:0.4;margin-bottom:4px;">${blockAllModels ? 'No models allowed' : (!modelsRestricted ? 'All models allowed (no restrictions)' : (allowedSet.size === 0 ? 'No models allowed' : allowedSet.size + ' model(s) allowed'))}</div>
+          <div style="font-size:10px;opacity:0.72;margin-bottom:4px;">${blockAllModels ? 'No models allowed' : (!modelsRestricted ? 'All models allowed (no restrictions)' : (allowedSet.size === 0 ? 'No models allowed' : allowedSet.size + ' model(s) allowed'))}</div>
           <div class="priv-models-list" data-user="${esc(u.username)}">
-            <span style="opacity:0.4;font-size:11px;">Loading models...</span>
+            <span style="opacity:0.72;font-size:11px;">Loading models...</span>
           </div>
         </div>`;
         privPanel.innerHTML = html;
@@ -225,7 +225,7 @@ async function _loadModelsForUser(username, allowedSet, modelsRestricted, blockA
       });
     });
     if (!allModels.length) {
-      listEl.innerHTML = '<span style="opacity:0.4;font-size:11px;">No models available</span>';
+      listEl.innerHTML = '<span style="opacity:0.72;font-size:11px;">No models available</span>';
       return;
     }
     let restricted = modelsRestricted;
@@ -235,7 +235,7 @@ async function _loadModelsForUser(username, allowedSet, modelsRestricted, blockA
       return `<label>
         <input type="checkbox" class="priv-model-cb" data-mid="${esc(m.mid)}" ${checked}>
         <span>${esc(m.display)}</span>
-        <span style="opacity:0.3;font-size:10px;margin-left:auto;">${esc(m.epName)}</span>
+        <span style="opacity:0.72;font-size:10px;margin-left:auto;">${esc(m.epName)}</span>
       </label>`;
     }).join('');
 
@@ -288,7 +288,7 @@ async function _loadModelsForUser(username, allowedSet, modelsRestricted, blockA
       _saveModels();
     });
   } catch (e) {
-    listEl.innerHTML = '<span style="opacity:0.4;font-size:11px;">Failed to load models</span>';
+    listEl.innerHTML = '<span style="opacity:0.72;font-size:11px;">Failed to load models</span>';
   }
 }
 
@@ -453,11 +453,11 @@ async function loadEndpoints() {
           <div style="display:flex;align-items:center;justify-content:space-between;${hasModels ? 'cursor:pointer;' : ''}padding:4px 0;" data-adm-ep-header="${ep.id}">
             <div class="admin-user-info" style="flex:1;flex-wrap:wrap;gap:0.3rem;">
               <span class="admin-user-name">${esc(ep.name)}</span>
-              ${ep.model_type === 'image' ? '<span class="admin-badge" style="background:color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent);">Image</span>' : ''}
+              ${ep.model_type === 'image' ? '<span class="admin-badge" style="background:color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent-text);">Image</span>' : ''}
               ${kindLabel ? `<span class="admin-badge">${esc(kindLabel)}</span>` : ''}
               ${statusBadge}
               ${ep.is_enabled ? '' : '<span class="admin-badge admin-badge-off">disabled</span>'}
-              ${hasModels ? '<span style="font-size:10px;opacity:0.4;">Click to manage models</span>' : ''}
+              ${hasModels ? '<span style="font-size:10px;opacity:0.72;">Click to manage models</span>' : ''}
             </div>
             <div style="display:flex;gap:4px;align-items:center;">
               <button class="admin-btn-sm" data-adm-toggle-ep="${ep.id}">${ep.is_enabled ? 'Disable' : 'Enable'}</button>
@@ -580,7 +580,7 @@ async function loadEndpoints() {
           panel.innerHTML = '';
           let _modelsSpin = null;
           const _ld = document.createElement('span');
-          _ld.style.cssText = 'opacity:0.55;font-size:11px;display:inline-flex;align-items:center;gap:8px;';
+          _ld.style.cssText = 'opacity:0.72;font-size:11px;display:inline-flex;align-items:center;gap:8px;';
           _ld.appendChild(document.createTextNode('Loading models…'));
           try {
             const _sp = (await import('./spinner.js')).default;
@@ -590,7 +590,7 @@ async function loadEndpoints() {
           } catch (_) {}
           panel.appendChild(_ld);
           const _stopSpin = () => { try { _modelsSpin && _modelsSpin.stop(); } catch (_) {} };
-          const _loadingHtml = (label) => `<span style="opacity:0.55;font-size:11px;display:inline-flex;align-items:center;gap:8px;">${esc(label)}</span>`;
+          const _loadingHtml = (label) => `<span style="opacity:0.72;font-size:11px;display:inline-flex;align-items:center;gap:8px;">${esc(label)}</span>`;
           const renderModels = (models, warning = '') => {
             const sortedModels = sortModelObjects(models);
             const warningHtml = warning ? `<div class="admin-error" style="font-size:11px;margin:6px 0;">${esc(warning)}</div>` : '';
@@ -617,7 +617,7 @@ async function loadEndpoints() {
                   <span class="mcp-tools-count">0/0 enabled</span>
                   <a href="#" data-ep-refresh-models="${epId}">Refresh</a>
                 </span>
-              </div>${warningHtml}<span style="opacity:0.5;font-size:11px;">No models</span>`;
+              </div>${warningHtml}<span style="opacity:0.72;font-size:11px;">No models</span>`;
               attachRefresh();
               return;
             }
@@ -1370,7 +1370,7 @@ function initEndpointForm() {
       }
       const msg = _endpointMsg('local');
       if (msg) {
-        msg.innerHTML = '<span style="font-size:11px;opacity:0.55;">Ollama ready to test.</span>';
+        msg.innerHTML = '<span style="font-size:11px;opacity:0.72;">Ollama ready to test.</span>';
         msg.className = '';
       }
     });
@@ -1642,7 +1642,7 @@ async function loadBuiltinTools() {
         <div class="admin-tool-cat-header" data-tool-cat="${catId}" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;">
           <span>${esc(cat)}</span>
           <span style="display:flex;align-items:center;gap:6px;" class="admin-tool-cat-right">
-            <span class="admin-tool-cat-count" style="font-size:10px;opacity:0.5;">${enabledCount}/${totalCount}</span>
+            <span class="admin-tool-cat-count" style="font-size:10px;opacity:0.72;">${enabledCount}/${totalCount}</span>
             <label class="admin-switch" style="flex-shrink:0;">
               <input type="checkbox" data-tool-cat-toggle="${catId}" ${allEnabled ? 'checked' : ''}>
               <span class="admin-slider"></span>
@@ -1753,7 +1753,7 @@ async function loadMcpServers() {
           <div class="admin-user-info" style="flex:1;flex-wrap:wrap;gap:0.3rem;">
             <span class="admin-user-name">${esc(s.name)}</span>
             <span class="admin-badge" style="background:${statusColor}33;color:${statusColor}">${statusText}</span>
-            ${hasTools ? `<span style="font-size:10px;opacity:0.4;">Click to manage tools</span>` : ''}
+            ${hasTools ? `<span style="font-size:10px;opacity:0.72;">Click to manage tools</span>` : ''}
           </div>
           <div style="display:flex;gap:4px;align-items:center;">
             ${s.needs_oauth ? `<a href="/api/mcp/oauth/authorize/${s.id}" target="_blank" class="admin-btn-sm" style="background:var(--red);color:#fff;text-decoration:none;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:600;">Authorize</a>` : ''}
@@ -1812,11 +1812,11 @@ async function loadMcpServers() {
         }
         if (!_toolsLoaded && isOpen) {
           _toolsLoaded = true;
-          panel.innerHTML = '<span style="opacity:0.5;font-size:11px;">Loading tools...</span>';
+          panel.innerHTML = '<span style="opacity:0.72;font-size:11px;">Loading tools...</span>';
           try {
             const res = await fetch(`/api/mcp/servers/${sid}/tools`, { credentials: 'same-origin' });
             const tools = await res.json();
-            if (!tools.length) { panel.innerHTML = '<span style="opacity:0.5;font-size:11px;">No tools</span>'; return; }
+            if (!tools.length) { panel.innerHTML = '<span style="opacity:0.72;font-size:11px;">No tools</span>'; return; }
             const disabled = new Set(tools.filter(t => t.is_disabled).map(t => t.name));
             panel.innerHTML = `<div class="mcp-tools-header">
               <span>Tools</span>
@@ -1911,7 +1911,7 @@ function initMcpForm() {
       row.className = 'admin-model-form-row';
       row.style.cssText = 'gap:6px;align-items:center;';
       const label = document.createElement('span');
-      label.style.cssText = 'font-size:11px;opacity:0.55;min-width:0;white-space:nowrap;';
+      label.style.cssText = 'font-size:11px;opacity:0.72;min-width:0;white-space:nowrap;';
       label.textContent = pd.label || 'Provider';
       const select = document.createElement('select');
       select.style.cssText = 'flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px;';
@@ -1946,7 +1946,7 @@ function initMcpForm() {
       row.className = 'admin-model-form-row';
       row.style.cssText = 'gap:6px;align-items:center;';
       const label = document.createElement('span');
-      label.style.cssText = 'font-size:11px;opacity:0.55;min-width:0;white-space:nowrap;';
+      label.style.cssText = 'font-size:11px;opacity:0.72;min-width:0;white-space:nowrap;';
       label.textContent = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
       const input = document.createElement('input');
       input.type = key.toLowerCase().includes('secret') || key.toLowerCase().includes('token') || key.toLowerCase().includes('key') || key.toLowerCase().includes('password') ? 'password' : 'text';
@@ -1965,7 +1965,7 @@ function initMcpForm() {
       const helpLink = document.createElement('a');
       helpLink.textContent = 'How do I get these?';
       helpLink.href = '#';
-      helpLink.style.cssText = 'font-size:10.5px;opacity:0.5;margin-top:2px;display:inline-block;';
+      helpLink.style.cssText = 'font-size:10.5px;opacity:0.72;margin-top:2px;display:inline-block;';
       helpLink.addEventListener('click', (e) => {
         e.preventDefault();
         helpBox.style.display = helpBox.style.display === 'none' ? '' : 'none';
@@ -2060,7 +2060,7 @@ function initMcpForm() {
       const res = await fetch('/api/mcp/servers', { method: 'POST', body: fd, credentials: 'same-origin' });
       const data = await res.json();
       if (data.needs_oauth) {
-        msg.innerHTML = `Added ${esc(name)} — <a href="/api/mcp/oauth/authorize/${data.id}" target="_blank" style="color:var(--red);font-weight:600;">Authorize with Google</a> to connect`;
+        msg.innerHTML = `Added ${esc(name)} — <a href="/api/mcp/oauth/authorize/${data.id}" target="_blank" style="color:var(--accent-text);font-weight:600;">Authorize with Google</a> to connect`;
         msg.className = 'admin-success';
       } else if (data.connected) {
         msg.textContent = `Added ${name} (${data.tool_count} tools discovered)`; msg.className = 'admin-success';
@@ -2196,8 +2196,8 @@ async function loadTokens() {
           <span class="admin-user-name">${esc(t.name)}</span>
           <span class="admin-badge">${esc(t.token_prefix)}...</span>
           <span class="admin-badge" title="Allowed API scopes">${esc((t.scopes || ['chat']).join(', '))}</span>
-          ${t.owner ? `<span style="font-size:0.75rem;opacity:0.5;">Owner: ${esc(t.owner)}</span>` : ''}
-          ${t.last_used_at ? `<span style="font-size:0.75rem;opacity:0.5;">Last used: ${new Date(t.last_used_at).toLocaleDateString()}</span>` : '<span style="font-size:0.75rem;opacity:0.4;">Never used</span>'}
+          ${t.owner ? `<span style="font-size:0.75rem;opacity:0.72;">Owner: ${esc(t.owner)}</span>` : ''}
+          ${t.last_used_at ? `<span style="font-size:0.75rem;opacity:0.72;">Last used: ${new Date(t.last_used_at).toLocaleDateString()}</span>` : '<span style="font-size:0.75rem;opacity:0.72;">Never used</span>'}
         </div>
         <button class="admin-btn-delete" data-adm-del-token="${t.id}">Revoke</button>
       </div>`).join('');
@@ -2259,7 +2259,7 @@ async function loadWebhooks() {
         ? `<span class="admin-badge" style="background:${w.last_status_code < 400 ? 'color-mix(in srgb, var(--fg) 20%, transparent)' : 'color-mix(in srgb, var(--red) 20%, transparent)'};color:${w.last_status_code < 400 ? 'var(--fg)' : 'var(--red)'};">${w.last_status_code}</span>`
         : '';
       const lastTriggered = w.last_triggered_at ? new Date(w.last_triggered_at).toLocaleString() : 'Never';
-      const errorText = w.last_error ? `<div style="font-size:0.75rem;color:var(--red);margin-top:0.2rem;">Error: ${esc(w.last_error.substring(0, 80))}</div>` : '';
+      const errorText = w.last_error ? `<div style="font-size:0.75rem;color:var(--accent-text);margin-top:0.2rem;">Error: ${esc(w.last_error.substring(0, 80))}</div>` : '';
       return `
         <div class="admin-ep-item" style="flex-wrap:wrap;">
           <div class="admin-ep-info" style="flex:1;min-width:200px;">
