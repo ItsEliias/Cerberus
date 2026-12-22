@@ -2914,7 +2914,8 @@ async def stream_agent_loop(
                 _effectful_used = True
 
             formatted = format_tool_result(desc, result)
-            if block.tool_type in _EXTERNALLY_SOURCED_TOOLS:
+            # Mail bodies and other MCP servers' data are written by outsiders too.
+            if block.tool_type in _EXTERNALLY_SOURCED_TOOLS or block.tool_type.startswith("mcp__"):
                 formatted = untrusted_context_message(block.tool_type, formatted)["content"]
             tool_results.append(formatted)
             tool_result_texts.append(formatted)

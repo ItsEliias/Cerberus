@@ -35,6 +35,7 @@ from typing import Optional, List
 from src.auth_helpers import _auth_disabled, get_current_user, is_direct_loopback
 from src.email_tls import MailTLSError, explain_tls_errors, mail_ssl_context
 from src.imap_delete import move_uids
+from src.prompt_security import UNTRUSTED_CONTEXT_POLICY, untrusted_context_message
 from src.secret_storage import decrypt as _decrypt
 
 logger = logging.getLogger(__name__)
@@ -1301,7 +1302,7 @@ def _fetch_sender_thread_context(sender_addr: str,
                                  owner: str = "") -> str:
     """Pull the last N emails from `sender_addr` (across common folders),
     extract their body snippets + attachment text, and return one formatted
-    block ready to be glued into an LLM system prompt as "REFERENCED MATERIAL".
+    block for `email_reply_messages`, which guards it as untrusted data.
 
     Returns empty string if nothing useful was found. Never raises.
 
@@ -1580,7 +1581,7 @@ _EMAIL_REPLY_SYS_PROMPT_BASE = (
     "into the sign-off. If a writing style below names a signature, use only that "
     "signature; otherwise omit the sign-off.\n\n"
     "CRITICAL RULE: NEVER invent facts, names, dates, phone numbers, emails, addresses, "
-    "or any specifics not explicitly present in the RELEVANT CONTEXT section below or "
+    "or any specifics not explicitly present in the relevant context provided or "
     "the original email itself. If the sender asks for information you don't have in "
     "the context, say plainly that you don't have it on hand — do NOT guess or fabricate. "
     "Do not promise to 'look it up' or 'get back to you soon' as a way to pad the reply. "
@@ -1594,6 +1595,63 @@ _EMAIL_REPLY_SYS_PROMPT_BASE = (
     "(ideally wrapped in <think>...</think>). Only the text between <<<REPLY>>> and <<<END>>> "
     "is sent as the email — nothing else is shown to anyone."
 )
+
+
+def guarded_mail_prompt(system: str, instruction: str, *blocks: tuple[str, str]) -> list[dict]:
+    """Messages for an LLM call about mail that someone else wrote.
+
+    Every (label, text) block goes into the untrusted-data guard, never into the
+    system prompt, and `instruction` comes last so the task is stated after the
+    mail had its say. One user message, because many local chat templates refuse
+    two in a row."""
+    parts = [untrusted_context_message(label, text)["content"] for label, text in blocks if text]
+    return [
+        {"role": "system", "content": f"{UNTRUSTED_CONTEXT_POLICY}\n\n{system}"},
+        {"role": "user", "content": "\n\n".join([*parts, instruction])},
+    ]
+
+
+def email_summary_messages(sender: str, subject: str, body: str) -> list[dict]:
+    return guarded_mail_prompt(
+        "You are an email summarizer. Format: 1-3 short bullet points (use '- '). Cover: main point, "
+        "action items, deadlines. If the email has attachments (marked '--- ATTACHMENTS ---'), USE THEIR "
+        "CONTENTS — pull invoice totals, deadlines, key clauses, concrete numbers/dates from PDFs/docs into "
+        "the bullets. Be terse.\n\n"
+        "OUTPUT FORMAT: Put ONLY the bullet points between these exact markers, each on its own line:\n"
+        "<<<SUMMARY>>>\n- ...\n<<<END>>>\n"
+        "Any reasoning must come BEFORE <<<SUMMARY>>> (ideally inside <think>...</think>). "
+        "Only the text between the markers is kept.",
+        "Summarize the email above. Output the bullets between <<<SUMMARY>>> and <<<END>>>.",
+        ("email to summarize", f"From: {sender}\nSubject: {subject}\n\n{body[:12000]}"),
+    )
+
+
+def email_reply_messages(header: str, body: str, *, style: str = "", context_snippets=None,
+                         referenced: str = "", has_attachments: bool = False) -> list[dict]:
+    """Prompt for drafting a reply. Only the user's saved style joins the system prompt."""
+    system = _EMAIL_REPLY_SYS_PROMPT_BASE
+    if has_attachments:
+        system += (
+            "\n\nThe email has attachments (PDFs / docs) — their contents follow the body marked "
+            "'--- ATTACHMENTS ---'. Reference them in your reply when relevant (e.g. acknowledge the "
+            "invoice/contract, address specific clauses or amounts)."
+        )
+    if style:
+        system += f"\n\nWRITING STYLE TO MATCH:\n{style}"
+    if referenced:
+        system += (
+            "\n\nThe earlier emails from this sender, with text extracted from their attachments, are there "
+            "to answer numbered questions or refer to documents they previously sent. Do NOT cite them "
+            "verbatim unless the sender directly asked about something in them."
+        )
+    return guarded_mail_prompt(
+        system,
+        "Draft a reply to the email above. If the text starts with a reply the user already began, "
+        "improve that and keep its intent. Return only the reply body text.",
+        ("relevant context from past emails and contacts", "\n\n---\n\n".join((context_snippets or [])[:5])),
+        ("earlier emails from this sender", referenced[:18000]),
+        ("original email and any current draft", f"{header}\n\n{body}"),
+    )
 
 
 # ── Request models ──

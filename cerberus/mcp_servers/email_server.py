@@ -1269,10 +1269,10 @@ async def _ai_draft_reply_to_email(uid, folder="INBOX", reply_all=False, account
 
     try:
         from routes.email_helpers import (
-            _EMAIL_REPLY_SYS_PROMPT_BASE,
             _apply_email_style_mechanics,
             _extract_reply,
             _load_settings,
+            email_reply_messages,
         )
         from src.endpoint_resolver import (
             resolve_endpoint,
@@ -1285,14 +1285,8 @@ async def _ai_draft_reply_to_email(uid, folder="INBOX", reply_all=False, account
 
     settings = _load_settings()
     style = settings.get("email_writing_style", "")
-    system_prompt = _EMAIL_REPLY_SYS_PROMPT_BASE
-    if style:
-        system_prompt += f"\n\nWRITING STYLE TO MATCH:\n{style}"
-
-    user_msg = (
-        f"Recipient: {to_addr}\nSubject: {reply_subject}\n\n"
-        f"Original email and any current draft:\n{original_body[:6000]}\n\n"
-        "Draft a reply. Return only the reply body text."
+    messages = email_reply_messages(
+        f"Recipient: {to_addr}\nSubject: {reply_subject}", original_body[:6000], style=style,
     )
 
     candidates = []
@@ -1332,10 +1326,7 @@ async def _ai_draft_reply_to_email(uid, folder="INBOX", reply_all=False, account
     try:
         raw_reply = await llm_call_async_with_fallback(
             candidates,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_msg},
-            ],
+            messages=messages,
             temperature=0.7,
             max_tokens=1024,
             timeout=60,

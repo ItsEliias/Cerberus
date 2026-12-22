@@ -50,7 +50,7 @@ from routes.email_helpers import (
     _extract_attachment_text, _list_attachments_from_msg,
     _extract_attachment_to_disk, _extract_html, _extract_text,
     _fetch_sender_thread_context, _pre_retrieve_context,
-    _EMAIL_REPLY_SYS_PROMPT_BASE, _POOL_HOOKS,
+    email_summary_messages, email_reply_messages, _POOL_HOOKS,
     _friendly_email_auth_error,
     SendEmailRequest, ExtractStyleRequest,
     ATTACHMENTS_DIR, COMPOSE_UPLOADS_DIR, SCHEDULED_DB,
@@ -2515,10 +2515,7 @@ def setup_email_routes():
             tok_key = "max_completion_tokens" if _uses_max_completion_tokens(model) else "max_tokens"
             payload = {
                 "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are an email summarizer. Format: 1-3 short bullet points (use '- '). Cover: main point, action items, deadlines. If the email has attachments (marked '--- ATTACHMENTS ---'), USE THEIR CONTENTS — pull invoice totals, deadlines, key clauses, concrete numbers/dates from PDFs/docs into the bullets. Be terse.\n\nOUTPUT FORMAT: Put ONLY the bullet points between these exact markers, each on its own line:\n<<<SUMMARY>>>\n- ...\n<<<END>>>\nAny reasoning must come BEFORE <<<SUMMARY>>> (ideally inside <think>...</think>). Only the text between the markers is kept."},
-                    {"role": "user", "content": f"From: {sender}\nSubject: {subject}\n\n{body_for_llm[:12000]}\n\n---\n\nSummarize the email. Output the bullets between <<<SUMMARY>>> and <<<END>>>."},
-                ],
+                "messages": email_summary_messages(sender, subject, body_for_llm),
                 tok_key: 8192,
                 "temperature": 0.3,
                 "stream": False,
@@ -2721,24 +2718,9 @@ def setup_email_routes():
                 except Exception as _e:
                     logger.warning(f"sender-thread-context failed: {_e}")
 
-            system_prompt = _EMAIL_REPLY_SYS_PROMPT_BASE
-            if style:
-                system_prompt += f"\n\nWRITING STYLE TO MATCH:\n{style}"
-            if context_snippets:
-                system_prompt += "\n\nRELEVANT CONTEXT FROM PAST EMAILS AND CONTACTS:\n" + "\n\n---\n\n".join(context_snippets[:5])
-            if referenced:
-                system_prompt += (
-                    "\n\nREFERENCED MATERIAL — the last few emails from this sender, "
-                    "plus any text extracted from their attachments. Use this to "
-                    "answer numbered questions or refer to documents they previously "
-                    "sent. Do NOT cite this material verbatim unless the sender "
-                    "directly asked about something in it.\n\n" + referenced[:18000]
-                )
-
-            user_msg = (
-                f"Recipient: {to}\nSubject: {subject}\n\n"
-                f"Original email and any current draft:\n{original_body[:6000]}\n\n"
-                f"Draft a reply. Return only the reply body text."
+            messages = email_reply_messages(
+                f"Recipient: {to}\nSubject: {subject}", original_body[:6000],
+                style=style, context_snippets=context_snippets, referenced=referenced,
             )
 
             # Build a candidate chain so a stale session-stored API key
@@ -2783,10 +2765,7 @@ def setup_email_routes():
             try:
                 reply = await llm_call_async_with_fallback(
                     _candidates,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_msg},
-                    ],
+                    messages=messages,
                     temperature=0.7,
                     max_tokens=1024 if fast_reply else 6144,
                     timeout=60 if fast_reply else 180,

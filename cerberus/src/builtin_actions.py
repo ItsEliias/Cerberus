@@ -811,7 +811,7 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
         import email as _email_mod
         import asyncio as _aio
         from datetime import datetime as _dt, timedelta as _td
-        from routes.email_helpers import _email_cache_owner_clause, _imap_connect, SCHEDULED_DB
+        from routes.email_helpers import _email_cache_owner_clause, _imap_connect, guarded_mail_prompt, SCHEDULED_DB
         from src.endpoint_resolver import resolve_endpoint
         from src.llm_core import llm_call_async
 
@@ -946,14 +946,17 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
                 "EXCLUDE: greetings ('Hi', 'Dear'), closing phrases on their "
                 "own ('Best regards'), the sender's name on its own line, the "
                 "body content, quoted/forwarded threads (lines starting with "
-                "'>' or 'On ... wrote:' or 'From: ... Sent:').\n\n"
-                f"EMAILS FROM {addr}:\n{joined}"
+                "'>' or 'On ... wrote:' or 'From: ... Sent:')."
             )
 
             try:
                 raw = await llm_call_async(
                     url=url, model=model,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=guarded_mail_prompt(
+                        prompt,
+                        "Return the signature text common to the emails above, or NONE.",
+                        ("emails from one sender", f"EMAILS FROM {addr}:\n{joined}"),
+                    ),
                     temperature=0.0, max_tokens=600,
                     headers=headers, timeout=60,
                 )
@@ -1483,7 +1486,7 @@ async def action_check_email_urgency(owner: str, **kwargs) -> Tuple[str, bool]:
         from datetime import datetime as _dt, timedelta as _td
         from pathlib import Path as _P
         from core.database import SessionLocal as _SL, EmailAccount as _EA
-        from routes.email_helpers import _imap_connect, _decode_header
+        from routes.email_helpers import _imap_connect, _decode_header, guarded_mail_prompt
         from src.endpoint_resolver import resolve_endpoint, resolve_utility_fallback_candidates
         from src.llm_core import llm_call_async_with_fallback
 
@@ -1673,14 +1676,17 @@ async def action_check_email_urgency(owner: str, **kwargs) -> Tuple[str, bool]:
                     "junk, cold sales, generic ads, or no-personal-action bulk mail.\n"
                     "Important: 'I'm outside', 'I am outside', 'waiting outside', 'at the door', "
                     "'locked out', or 'can't get in' means score 3 unless clearly historical.\n\n"
-                    f"User's rules:\n{urgency_prompt}\n\n"
-                    f"Email:\nFrom: {item.get('from','')}\nSubject: {item.get('subject','')}\n"
-                    f"Snippet:\n{item.get('body','')}\n"
+                    f"User's rules:\n{urgency_prompt}"
                 )
                 try:
                     raw = await llm_call_async_with_fallback(
                         candidates,
-                        [{"role": "user", "content": prompt}],
+                        guarded_mail_prompt(
+                            prompt,
+                            "Triage the email above. Return ONLY the JSON object.",
+                            ("email to triage", f"From: {item.get('from','')}\nSubject: {item.get('subject','')}\n"
+                                                f"Snippet:\n{item.get('body','')}"),
+                        ),
                         temperature=0.1, max_tokens=220, timeout=30,
                     )
                     # Tolerant JSON-parse: strip code fences if present.
