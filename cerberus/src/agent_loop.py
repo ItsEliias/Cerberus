@@ -1946,6 +1946,11 @@ async def stream_agent_loop(
             _db.close()
     except Exception as _e:
         logger.debug(f"endpoint supports_tools lookup failed: {_e}")
+    # A choice made for this one model beats the endpoint-wide flag.
+    from src.model_settings import native_tools as _native_tools_setting
+    _model_choice = _native_tools_setting(endpoint_url, model)
+    if _model_choice is not None:
+        _endpoint_supports = _model_choice
     _model_supports_tools = any(kw in _model_lc for kw in (
         "gpt-4", "gpt-5", "gpt-o", "claude", "gemini", "gemma",
         "qwen3", "qwen2.5", "mixtral", "mistral", "llama-3.1", "llama-3.2",
@@ -2910,6 +2915,8 @@ async def stream_agent_loop(
 
             # Emit tool_output (include ui_event data if present)
             tool_output_data = {"type": "tool_output", "tool": block.tool_type, "command": cmd_display, "output": output_text, "exit_code": result.get("exit_code")}
+            if result.get("error") or result.get("success") is False:
+                tool_output_data["failed"] = True
             if "ui_event" in result:
                 tool_output_data["ui_event"] = result["ui_event"]
                 for k in ("toggle_name", "state", "mode", "model", "endpoint_url", "theme_name", "colors"):

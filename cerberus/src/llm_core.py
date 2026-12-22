@@ -9,6 +9,7 @@ import threading
 import re
 from fastapi import HTTPException
 from typing import Optional, Dict, List, Tuple
+from src import model_settings
 from src.model_context import get_context_length, DEFAULT_CONTEXT
 from urllib.parse import urlparse
 from src import prompt_cache
@@ -39,7 +40,9 @@ def _get_cache_key(url: str, model: str, messages: List[Dict],
         'model': model, 
         'messages': hashable_messages,
         'temp': temperature,
-        'max_tokens': max_tokens
+        'max_tokens': max_tokens,
+        # So a changed setting isn't answered from the old one's cache.
+        'settings': model_settings.for_call(url, model),
     }, sort_keys=True)
     return hashlib.sha256(content.encode()).hexdigest()
 
@@ -697,6 +700,21 @@ def _supports_thinking(model: str) -> bool:
     m = model.lower()
     return any(p in m for p in _THINKING_MODEL_PATTERNS)
 
+# Claude Opus 4.7 and every Claude 5 model return HTTP 400 when temperature is
+# sent at all, so those requests leave it out.
+_CLAUDE_VERSION = re.compile(
+    r"(?<![a-z])(opus|sonnet|haiku|fable|mythos)[-_](\d{1,2})(?!\d)(?:[-_.](\d{1,2})(?!\d))?"
+)
+
+
+def _anthropic_rejects_temperature(model: str) -> bool:
+    match = _CLAUDE_VERSION.search(str(model or "").lower())
+    if not match:
+        return False
+    family, major, minor = match[1], int(match[2]), int(match[3] or 0)
+    return major >= 5 or (family == "opus" and (major, minor) >= (4, 7))
+
+
 def _convert_openai_content_to_anthropic(content):
     """Convert OpenAI multimodal content blocks to Anthropic format.
 
@@ -800,8 +818,9 @@ def _build_anthropic_payload(model, messages, temperature, max_tokens, stream=Fa
         "model": model,
         "messages": chat_messages,
         "max_tokens": max_tokens if max_tokens and max_tokens > 0 else 4096,
-        "temperature": temperature,
     }
+    if not _anthropic_rejects_temperature(model):
+        payload["temperature"] = temperature
     if system_parts:
         system_text = "\n\n".join(system_parts)
         # Send `system` as a structured text block so we can attach a prompt-cache
@@ -1226,6 +1245,7 @@ def llm_call(url: str, model: str, messages: List[Dict], temperature: float = LL
         if max_tokens and max_tokens > 0:
             tok_key = "max_completion_tokens" if _uses_max_completion_tokens(model) else "max_tokens"
             payload[tok_key] = max_tokens
+    model_settings.apply(payload, url, model)
     try:
         note_model_activity(target_url, model)
         r = httpx.post(target_url, headers=h, json=payload, timeout=timeout)
@@ -1434,6 +1454,8 @@ async def llm_call_async(
             payload["think"] = False
         _apply_local_cache_affinity(payload, url, session_id)
 
+    model_settings.apply(payload, url, model)
+
     if _is_host_dead(target_url):
         raise HTTPException(503, f"Upstream {_host_key(target_url)} marked unreachable (cooldown active)")
 
@@ -1562,6 +1584,8 @@ async def stream_llm(url: str, model: str, messages: List[Dict], temperature: fl
         if provider == "copilot":
             from src.copilot import apply_request_headers
             apply_request_headers(h, messages_copy)
+
+    model_settings.apply(payload, url, model)
 
     # Short connect timeout: a reachable peer answers SYN in <100ms even on
     # Tailscale. 3s is plenty; 30s let one dead upstream wedge the UI.
