@@ -392,10 +392,8 @@ def setup_cerberus_agent_routes() -> APIRouter:
         async def _generate():
             from src.llm_core import stream_llm
             if not url or not model:
-                yield (
-                    f'event: error\ndata: {json.dumps({"error": "No LLM provider configured."
-                    " Add a model in Settings → Add Models.", "status": 503})}\n\n'
-                )
+                message = "No LLM provider configured. Add a model in Settings → Add Models."
+                yield f'event: error\ndata: {json.dumps({"error": message, "status": 503})}\n\n'
                 _finalize_invocation(agent_id_val, owner, False, 0, 0, "")
                 return
             state = {"success": True, "in_tok": 0, "out_tok": 0}
