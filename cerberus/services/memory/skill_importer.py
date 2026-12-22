@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 
-from src.url_safety import check_outbound_url
+from src.url_safety import safe_get
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +24,8 @@ TEXT_NAMES = {"skill.md", "license", "license.md", "readme.md"}
 _GITHUB_HOSTS = frozenset({
     "github.com", "www.github.com", "api.github.com", "raw.githubusercontent.com",
 })
+_SKILLS_SH_HOSTS = frozenset({"skills.sh", "www.skills.sh"})
+_MAX_REDIRECTS = 5
 
 
 def _github_host(url: str) -> str:
@@ -37,6 +38,26 @@ def _assert_github_url(url: str, *, context: str = "URL") -> None:
         raise SkillImportError(
             f"{context} must stay on GitHub (got {host or 'unknown host'})"
         )
+
+
+def _fetch(url: str, *, timeout: float = 30.0, skills_sh: bool = False) -> httpx.Response:
+    """GET a public GitHub (or skills.sh) URL. The host is checked before every
+    hop, so a redirect to anywhere else is never requested."""
+    allowed = _GITHUB_HOSTS | _SKILLS_SH_HOSTS if skills_sh else _GITHUB_HOSTS
+    current = url
+    for _ in range(_MAX_REDIRECTS + 1):
+        if urlparse(current).scheme not in ("http", "https") or _github_host(current) not in allowed:
+            _assert_github_url(current, context="redirect target")
+            raise SkillImportError("only http(s) URLs are supported")
+        response = safe_get(
+            current, block_private=True, max_bytes=MAX_TOTAL_BYTES, timeout=timeout,
+            headers={"Accept": "application/vnd.github+json"},
+        )
+        location = response.headers.get("location")
+        if response.status_code not in (301, 302, 303, 307, 308) or not location:
+            return response
+        current = urljoin(current, location)
+    raise SkillImportError("too many redirects")
 
 
 @dataclass
@@ -75,23 +96,12 @@ def parse_skill_source(url: str) -> ResolvedSource:
         raise SkillImportError("URL is required")
 
     # skills.sh often links to GitHub; try to unwrap ?url= or redirect target later.
-    if "skills.sh" in raw and "github.com" not in raw:
-        ok, reason = check_outbound_url(raw)
-        if not ok:
-            raise SkillImportError(reason)
-        with httpx.Client(follow_redirects=True, timeout=20.0) as client:
-            r = client.get(raw)
-            if r.status_code >= 400:
-                raise _github_response_error(r)
-            final = str(r.url)
-            _assert_github_url(final, context="redirect target")
-            # Page may embed a github link; prefer final URL if redirected.
-            if "github.com" in final:
-                raw = final
-            else:
-                m = re.search(r"https?://github\.com/[^\s\"')]+", r.text or "")
-                if m:
-                    raw = m.group(0).rstrip(".,)")
+    if _github_host(raw) in _SKILLS_SH_HOSTS:
+        r = _fetch(raw, timeout=20.0, skills_sh=True)
+        if r.status_code >= 400:
+            raise _github_response_error(r)
+        raw = str(r.url)
+        _assert_github_url(raw, context="redirect target")
 
     parsed = urlparse(raw)
     host = _github_host(raw)
@@ -165,17 +175,12 @@ def _github_response_error(response: httpx.Response) -> SkillImportError:
 
 
 def _fetch_bytes(url: str) -> bytes:
-    ok, reason = check_outbound_url(url)
-    if not ok:
-        raise SkillImportError(reason)
-    with httpx.Client(follow_redirects=True, timeout=30.0) as client:
-        r = client.get(url, headers={"Accept": "application/vnd.github+json"})
-        if r.status_code >= 400:
-            raise _github_response_error(r)
-        _assert_github_url(str(r.url), context="redirect target")
-        if len(r.content) > MAX_FILE_BYTES:
-            raise SkillImportError(f"file too large: {url}")
-        return r.content
+    r = _fetch(url)
+    if r.status_code >= 400:
+        raise _github_response_error(r)
+    if len(r.content) > MAX_FILE_BYTES:
+        raise SkillImportError(f"file too large: {url}")
+    return r.content
 
 
 def _fetch_text(url: str) -> str:
@@ -190,15 +195,10 @@ def _list_github_dir(src: ResolvedSource, rel_dir: str, out: Dict[str, str], *, 
     if depth > 4 or len(out) >= MAX_FILES:
         return
     url = _api_contents_url(src, rel_dir)
-    ok, reason = check_outbound_url(url)
-    if not ok:
-        raise SkillImportError(reason)
-    with httpx.Client(follow_redirects=True, timeout=30.0) as client:
-        r = client.get(url, headers={"Accept": "application/vnd.github+json"})
-        if r.status_code >= 400:
-            raise _github_response_error(r)
-        _assert_github_url(str(r.url), context="redirect target")
-        entries = r.json()
+    r = _fetch(url)
+    if r.status_code >= 400:
+        raise _github_response_error(r)
+    entries = r.json()
     if not isinstance(entries, list):
         raise SkillImportError("expected a directory on GitHub")
     total = sum(len(v.encode("utf-8")) for v in out.values())
