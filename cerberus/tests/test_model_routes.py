@@ -1600,10 +1600,15 @@ def test_manual_refresh_timeout_keeps_cached_models_and_warns(monkeypatch):
 # --- SSRF guard on user-supplied model endpoint URLs (ported from odysseus 0dbf457) ---
 
 def test_create_endpoint_rejects_metadata_url(monkeypatch):
-    from src.url_safety import check_outbound_url
-    db = _PinnedFakeDb([])
-    _patch_create_deps(monkeypatch, db)
-    monkeypatch.setattr(model_routes, "check_outbound_url", check_outbound_url)
+    # The guard runs before any DB or owner lookup, so nothing else is patched;
+    # touching the DB would mean the URL got through.
+    def _db_reached():
+        raise AssertionError("unsafe URL reached the database")
+
+    monkeypatch.setattr(model_routes, "SessionLocal", _db_reached)
+    monkeypatch.setattr(model_routes, "require_admin", lambda request: None)
+    monkeypatch.setattr(endpoint_resolver, "resolve_url", lambda u: u, raising=False)
+    monkeypatch.setattr(model_routes, "_rewrite_loopback_for_docker", lambda b, **k: b)
     create = _get_route("/api/model-endpoints", "POST")
 
     with pytest.raises(HTTPException) as exc:

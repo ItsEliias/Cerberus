@@ -3,37 +3,54 @@
 Exercises the actual _refresh_token_cache() and _token_cache in app.py
 to verify the atomic swap fix eliminates the race window.
 """
-import os
-import sys
+import ast
 import threading
 import time
+import types
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
+from core.auth import normalize_known_username
+
+
+_APP_PY = Path(__file__).resolve().parent.parent / "app.py"
+
+
+def _production_refresh_code():
+    """Compile the real ``_refresh_token_cache`` out of app.py.
+
+    Importing app.py boots the whole server (database, vector stores, every
+    router) and would configure an admin in the shared data directory, so the
+    function is lifted from the source instead. It is still the shipped code:
+    if app.py renames or drops it, this fails.
+    """
+    tree = ast.parse(_APP_PY.read_text(encoding="utf-8"))
+    found = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "_refresh_token_cache"
+    ]
+    assert len(found) == 1, "expected exactly one _refresh_token_cache in app.py"
+    return compile(ast.Module(body=found, type_ignores=[]), str(_APP_PY), "exec")
+
 
 @pytest.fixture
-def app_module(monkeypatch):
-    """Import app.py with AUTH_ENABLED=true and minimal mocked deps.
-
-    Sets up a real AuthManager user ('admin') so normalize_known_username
-    resolves the token owner.  Replaces SessionLocal with a MagicMock so
-    _refresh_token_cache() can run without a real DB.
-    """
-    monkeypatch.setenv("AUTH_ENABLED", "true")
-    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
-
-    # Clear cached app module
-    monkeypatch.delitem(sys.modules, "app", raising=False)
-
-    import app as app_mod  # noqa: E402
-
-    app_mod.SessionLocal = MagicMock()
-    app_mod.logger = MagicMock()
-    app_mod.auth_manager.setup("admin", "TestPass123!")
-
-    return app_mod
+def app_module():
+    """Module-like namespace running app.py's real refresh over a fake DB."""
+    mod = types.ModuleType("app_token_cache_under_test")
+    mod._token_cache = {}
+    mod.app = SimpleNamespace(
+        state=SimpleNamespace(_token_cache=mod._token_cache, _token_cache_dirty=True)
+    )
+    mod.SessionLocal = MagicMock()
+    mod.ApiToken = MagicMock()
+    mod.logger = MagicMock()
+    mod.auth_manager = SimpleNamespace(users={"admin": {}})
+    mod.normalize_known_username = normalize_known_username
+    exec(_production_refresh_code(), mod.__dict__)
+    return mod
 
 
 def _seed(app_mod, rows):
