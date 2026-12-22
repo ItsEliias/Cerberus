@@ -12,6 +12,7 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 #### Security
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
+- Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
 
 #### Documents
 - Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network

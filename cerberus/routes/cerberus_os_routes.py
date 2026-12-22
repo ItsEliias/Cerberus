@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Query, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from src.cerberus_agents import (
@@ -43,6 +43,7 @@ from src.cerberus_desktop_intent import classify_confirmation_reply, parse_deskt
 from src.cerberus_mount_workspace import bootstrap_workspace_folders, get_workspace_status
 from src.cerberus_voice import get_whisper_config, transcribe_audio, whisper_available
 from src.cerberus_reasoning_audit import run_reasoning_audit
+from src import wake_word
 from src.cerberus_workspace import load_workspace, relink_project, save_workspace, scan_workspace
 from src.auth_helpers import get_current_user
 from src.upload_limits import read_upload_limited
@@ -987,6 +988,24 @@ def setup_cerberus_routes() -> APIRouter:
             "device": cfg["device"],
             "compute_type": cfg["compute_type"],
         }
+
+    @router.get("/voice/wake-word")
+    async def voice_wake_word(request: Request):
+        """Which phrase private wake listens for, and where its model is."""
+        get_current_user(request)
+        return wake_word.describe()
+
+    @router.get("/voice/wake-word/model")
+    async def voice_wake_word_model(request: Request):
+        get_current_user(request)
+        path = wake_word.custom_model()
+        if not path:
+            return JSONResponse(status_code=404, content={"ok": False, "error": "no_custom_model"})
+        return FileResponse(
+            path,
+            media_type="application/octet-stream",
+            headers={"Cache-Control": "private, no-cache"},
+        )
 
     @router.post("/voice/transcribe")
     async def voice_transcribe(

@@ -93,7 +93,7 @@ The PDF's own text layer is still read by `pypdf` inside the app.
 
 - `X-Frame-Options: DENY` + `frame-ancestors 'none'` on all routes except tool-render iframes (which are sandboxed at the HTML level).
 - `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` everywhere.
-- **CSP:** nonce-based `script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net`. `style-src 'unsafe-inline'` is intentionally kept — `static/index.html` ships inline `<style>` blocks and JS modules set `style=""` attributes at runtime. Inline styles do not execute script so the risk is visual-only. Removing this requires templating the HTML files and auditing all JS-set style attributes.
+- **CSP:** nonce-based `script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval' https://cdn.jsdelivr.net`. `'wasm-unsafe-eval'` lets the private wake word run WebAssembly; it allows neither `eval()` nor inline script. `style-src 'unsafe-inline'` is intentionally kept — `static/index.html` ships inline `<style>` blocks and JS modules set `style=""` attributes at runtime. Inline styles do not execute script so the risk is visual-only. Removing this requires templating the HTML files and auditing all JS-set style attributes.
 
 ## Known Gaps
 
