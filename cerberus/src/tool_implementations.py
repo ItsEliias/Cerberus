@@ -2423,7 +2423,16 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/tokens",         # api token mgmt (bare /api/tokens list+create must also block)
     "/api/admin",          # admin one-shots (wipe etc.)
     "/api/shell",          # host shell execution must stay behind named command tooling
+    "/api/vault",          # password vault sign-in and sessions
+    "/api/export",         # full settings/credential backup
+    "/api/import",         # bulk backup restore
     "/api/backup/restore", # destructive restore
+    "/api/companion/pair", # mints a device access token
+    "/api/copilot",        # provider account sign-in
+    "/api/chatgpt-subscription",
+    "/api/claude-subscription",
+    "/api/cerberus/storage",  # full data export, import and backup
+    "/api/cerberus/ce",       # wipes personal data
 )
 
 # (method, prefix) pairs to refuse specifically. Used for endpoints
@@ -2432,6 +2441,20 @@ _APP_API_BLOCKLIST_PREFIXES = (
 # {"tasks": []} to /api/cookbook/state, which overwrote the whole file.
 # Use dedicated tools or UI flows instead.
 _APP_API_BLOCKLIST_METHOD_PATH = (
+    ("POST",   "/api/tools"),  # global tool switches are changed by a person in Settings
+    # MCP servers, their tool switches and OAuth grants (listing stays allowed).
+    ("POST",   "/api/mcp/servers"),
+    ("PUT",    "/api/mcp/servers"),
+    ("PATCH",  "/api/mcp/servers"),
+    ("DELETE", "/api/mcp/servers"),
+    ("POST",   "/api/mcp/oauth"),
+    ("GET",    "/api/mcp/oauth"),  # the callback GET runs the same code exchange
+    # Sandbox switch and address, which programs the desktop app may start,
+    # chat-platform approvals and cron jobs, and Cookbook SSH keys.
+    *((m, p) for m in ("POST", "PUT", "PATCH", "DELETE") for p in (
+        "/api/desktop", "/api/cerberus/desktop", "/api/cerberus/setup",
+        "/api/gateway", "/api/cookbook/ssh-key",
+    )),
     ("GET",    "/api/email/accounts"),  # owner-filtered in tool context; use list_email_accounts MCP tool
     ("POST",   "/api/cookbook/state"),   # whole-file overwrite — agent must use serve_preset/serve_model instead
     ("DELETE", "/api/cookbook/state"),
@@ -2461,6 +2484,52 @@ _APP_API_BLOCKLIST_METHOD_PATH = (
     ("PUT",    "/api/calendar/events"),
     ("DELETE", "/api/calendar/events"),
 )
+
+
+# An agent's own settings hold its tool allowlist, and the approve routes answer
+# the prompts that hold back its writes and sends. A turn must reach neither,
+# or it could lift its own limits. Talking to an agent's thread stays allowed.
+_APP_API_AGENT_CONTROL = re.compile(r"/api/agents(?:/[^/]+)?|/api/agents/(?:.+/)?approve(?:/.*)?")
+
+
+def _matches_app_api_prefix(path: str, prefix: str) -> bool:
+    """Case-insensitive prefix match that only ends on a path segment."""
+    path = path.rstrip("/").lower()
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _app_api_blocked(method: str, path: str) -> bool:
+    """True when app_api must neither list nor call this route."""
+    if any(_matches_app_api_prefix(path, p) for p in _APP_API_BLOCKLIST_PREFIXES):
+        return True
+    if any(method == m and _matches_app_api_prefix(path, p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
+        return True
+    return method != "GET" and bool(_APP_API_AGENT_CONTROL.fullmatch(path.rstrip("/").lower()))
+
+
+def _canonical_app_api_path(raw: Any) -> Optional[str]:
+    """The path the server will route on, or None when it can't be trusted.
+
+    The blocklist is only as good as its agreement with the router. The HTTP
+    client folds dot segments and the server percent-decodes, so
+    ``/x/../api/shell/exec`` and ``/api/%73hell/exec`` both arrive at the
+    blocked route. Decode fully first, check that form, and send that form.
+    """
+    from urllib.parse import unquote
+
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    path = raw.strip()
+    for _ in range(3):
+        path = unquote(path)
+    if unquote(path) != path:
+        return None  # still encoded: would be checked as one route and served as another
+    if any(ch in "?#\\" or ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return None
+    segments = [s for s in path.split("/") if s]
+    if any(s in (".", "..") for s in segments):
+        return None
+    return "/" + "/".join(segments)
 
 
 async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
@@ -2506,12 +2575,10 @@ async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
         for path, methods in (data.get("paths") or {}).items():
             if not isinstance(methods, dict):
                 continue
-            if any(path.startswith(p) for p in _APP_API_BLOCKLIST_PREFIXES):
-                continue
             for method, op in methods.items():
                 if method.lower() not in ("get", "post", "put", "patch", "delete"):
                     continue
-                if any(method.upper() == m and path.startswith(p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
+                if _app_api_blocked(method.upper(), path):
                     continue
                 summary = (op or {}).get("summary") or (op or {}).get("description") or ""
                 if isinstance(summary, str):
@@ -2533,40 +2600,49 @@ async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
         return {"output": "\n".join(lines), "endpoints": rows, "exit_code": 0}
 
     # action == "call"
-    path = args.get("path") or ""
-    if not path:
+    if not args.get("path"):
         return {"error": "path is required (e.g. '/api/cookbook/gpus')", "exit_code": 1}
-    if not path.startswith("/"):
-        path = "/" + path
-    if any(path.startswith(p) for p in _APP_API_BLOCKLIST_PREFIXES):
+    # Models often write the query into the path. Split it off before decoding.
+    raw_path, _, raw_query = str(args["path"]).partition("?")
+    path = _canonical_app_api_path(raw_path)
+    if path is None:
+        return {"error": f"Invalid app_api path: {args['path']}. Use a plain path with no '..' or encoded separators, and put query parameters in `query`.", "exit_code": 1}
+    if any(_matches_app_api_prefix(path, p) for p in _APP_API_BLOCKLIST_PREFIXES):
         return {"error": f"Path blocked for safety: {path}. Sensitive endpoints are off-limits via app_api.", "exit_code": 1}
 
-    method = (args.get("method") or "GET").upper()
+    method = str(args.get("method") or "GET").strip().upper()
     if method not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
         return {"error": f"Unsupported method: {method}", "exit_code": 1}
-    if any(method == m and path.startswith(p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
-        if "/api/email/accounts" in path:
+    if _app_api_blocked(method, path):
+        lowered = path.lower()
+        if lowered.startswith(("/api/tools", "/api/mcp", "/api/desktop", "/api/cerberus/desktop",
+                               "/api/cerberus/setup", "/api/gateway", "/api/agents", "/api/cookbook/ssh-key")):
+            return {"error": f"{method} {path} can't be called from chat: it changes what the agent is allowed to do or answers its approval prompts. Ask the user to do it in the app.", "exit_code": 1}
+        if "/api/email/accounts" in lowered:
             return {"error": "Don't use /api/email/accounts via app_api — it is owner-filtered in tool context and may return empty. Use the `list_email_accounts` email tool, then pass `account` to list_emails/read_email.", "exit_code": 1}
-        if "/api/cookbook/packages/install" in path:
+        if "/api/cookbook/packages/install" in lowered:
             return {"error": "Don't POST /api/cookbook/packages/install via app_api — package installation is host code execution. Use the dedicated Cookbook dependency UI/flow instead.", "exit_code": 1}
-        if "/api/cookbook/rebuild-engine" in path:
+        if "/api/cookbook/rebuild-engine" in lowered:
             return {"error": "Don't POST /api/cookbook/rebuild-engine via app_api — engine rebuild mutates local or remote host state. Use the dedicated Cookbook UI/flow instead.", "exit_code": 1}
-        if "/api/cookbook/kill-pid" in path:
+        if "/api/cookbook/kill-pid" in lowered:
             return {"error": "Don't POST /api/cookbook/kill-pid via app_api — process signalling is host control. Use the dedicated Cookbook stop/diagnostic flow instead.", "exit_code": 1}
-        if "/api/model/download" in path:
+        if "/api/model/download" in lowered:
             return {"error": "Don't POST /api/model/download directly — use the `download_model` tool (it resolves the server name, sets the venv env_prefix, and registers the task so it shows in the UI).", "exit_code": 1}
-        if "/api/model/serve" in path:
+        if "/api/model/serve" in lowered:
             return {"error": "Don't POST /api/model/serve directly — use the `serve_model` or `serve_preset` tool (handles host resolution, env_prefix, and cookbook tracking).", "exit_code": 1}
-        if "/api/research/start" in path:
+        if "/api/research/start" in lowered:
             return {"error": "Don't POST /api/research/start directly — use the `trigger_research` tool (it surfaces the session in the Deep Research sidebar).", "exit_code": 1}
-        if "/api/notes" in path:
+        if "/api/notes" in lowered:
             return {"error": "Don't hit /api/notes via app_api — use the `manage_notes` tool. It accepts natural-language due_date ('11pm today', 'tomorrow at 9am'), fires reminders from the due_date itself (no separate calendar event), and uses the caller's timezone. The raw endpoint requires ISO-UTC + a separate calendar event, both of which the agent tends to get wrong.", "exit_code": 1}
-        if "/api/calendar/events" in path:
+        if "/api/calendar/events" in lowered:
             return {"error": "Don't hit /api/calendar/events via app_api — use the `manage_calendar` tool. It handles tz-aware natural-language datetimes and reminder_minutes correctly. If the user wants a note + reminder, prefer `manage_notes` with due_date — it bundles both.", "exit_code": 1}
         return {"error": f"{method} {path} is blocked — it overwrites the whole cookbook state file. Use list_serve_presets / serve_preset / serve_model instead.", "exit_code": 1}
 
     body = args.get("body")
     query = args.get("query") or None
+    if raw_query:
+        from urllib.parse import parse_qsl
+        query = {**dict(parse_qsl(raw_query, keep_blank_values=True)), **(query if isinstance(query, dict) else {})}
     # Pass owner so the backend impersonates the user — without this,
     # POSTs (notes, calendar, todos, ...) get owner="internal-tool"
     # and the user that asked for them can't see the result.

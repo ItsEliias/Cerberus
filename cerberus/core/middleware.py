@@ -29,6 +29,12 @@ def is_internal_tool_request(request: Request) -> bool:
     return bool(hdr) and secrets.compare_digest(hdr.encode(), INTERNAL_TOOL_TOKEN.encode())
 
 
+def reject_internal_tool_request(request: Request) -> None:
+    """Refuse a route to the agent's loopback: its effect is a person's to decide."""
+    if is_internal_tool_request(request):
+        raise HTTPException(403, "This can't be done from chat. Use the app.")
+
+
 def is_cors_preflight(method: str, headers) -> bool:
     """True for a genuine CORS preflight: an OPTIONS request carrying the
     Access-Control-Request-Method header. Such requests are credential-less by
