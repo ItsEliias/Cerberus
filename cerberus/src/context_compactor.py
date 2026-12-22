@@ -248,14 +248,18 @@ def trim_for_context(messages: List[Dict], context_length: int, reserve_tokens: 
     essential_system = system_msgs[:1] if system_msgs else []
     extra_system = system_msgs[1:]
 
+    # estimate_tokens() adds up per message, so keep running totals: counting the
+    # whole list again for every message considered is quadratic in chat length.
+    convo_tokens = estimate_tokens(convo_msgs)
+
     # Try dropping extra system messages one by one (from the end)
-    trimmed = essential_system + convo_msgs
-    if estimate_tokens(trimmed) <= budget:
+    used = estimate_tokens(essential_system) + convo_tokens
+    if used <= budget:
         # Dropping extras was enough — try adding back some
         result = list(essential_system)
         for msg in extra_system:
-            candidate = result + [msg] + convo_msgs
-            if estimate_tokens(candidate) <= budget:
+            used += estimate_tokens([msg])
+            if used <= budget:
                 result.append(msg)
             else:
                 break
@@ -266,8 +270,7 @@ def trim_for_context(messages: List[Dict], context_length: int, reserve_tokens: 
         sys_text = essential_system[0].get("content", "")
         if len(sys_text) > 2000:
             essential_system[0] = {"role": "system", "content": sys_text[:2000] + "\n[System prompt truncated for context limits]"}
-            trimmed = essential_system + convo_msgs
-            if estimate_tokens(trimmed) <= budget:
+            if estimate_tokens(essential_system) + convo_tokens <= budget:
                 return _sanitize_tool_messages(essential_system + protected_msgs + convo_msgs)
 
     # Still too big — drop older conversation turns BUT always keep the current
@@ -278,17 +281,23 @@ def trim_for_context(messages: List[Dict], context_length: int, reserve_tokens: 
     PROTECT_RECENT = 10
     current_msg = convo_msgs[-1:] if convo_msgs else []
     prior_convo = convo_msgs[:-1] if convo_msgs else []
+    used = estimate_tokens(essential_system) + convo_tokens
+
+    def _drop_oldest(msgs):
+        """``msgs`` without as many of the oldest as it takes to fit."""
+        nonlocal used
+        first = 0
+        while first < len(msgs) and used > budget:
+            used -= estimate_tokens([msgs[first]])
+            first += 1
+        return msgs[first:]
+
     if len(prior_convo) >= PROTECT_RECENT:
         old_msgs = prior_convo[:-(PROTECT_RECENT - 1)]
         recent_msgs = prior_convo[-(PROTECT_RECENT - 1):] + current_msg
-        while old_msgs and estimate_tokens(essential_system + old_msgs + recent_msgs) > budget:
-            old_msgs.pop(0)
-        convo_msgs = old_msgs + recent_msgs
+        convo_msgs = _drop_oldest(old_msgs) + recent_msgs
     else:
-        convo_msgs = prior_convo + current_msg
-        while prior_convo and estimate_tokens(essential_system + prior_convo + current_msg) > budget:
-            prior_convo.pop(0)
-        convo_msgs = prior_convo + current_msg
+        convo_msgs = _drop_oldest(prior_convo) + current_msg
 
     # If the current message itself is too large, shrink only that message.
     if current_msg and estimate_tokens(essential_system + protected_msgs + convo_msgs) > budget:

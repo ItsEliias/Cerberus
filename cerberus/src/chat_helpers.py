@@ -174,6 +174,12 @@ def model_supports_vision(model_name: str, endpoint_url: str = "") -> bool:
     return is_vision_model(model_name)
 
 
+def check_message_length(message: str) -> None:
+    """Refuse a message over the length limit (400)."""
+    if len(message.strip()) > 50000:
+        raise HTTPException(status_code=400, detail="Message exceeds maximum length")
+
+
 def validate_message(message: str) -> str:
     """Validate message input."""
     if not message:
@@ -183,8 +189,7 @@ def validate_message(message: str) -> str:
     if len(message) == 0:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
-    if len(message) > 50000:
-        raise HTTPException(status_code=400, detail="Message exceeds maximum length")
+    check_message_length(message)
 
     return message
 
