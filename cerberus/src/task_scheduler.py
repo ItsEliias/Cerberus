@@ -236,6 +236,14 @@ def _digest_windows(now):
     ]
 
 
+def _check_task_model(db, owner, endpoint_url) -> None:
+    """Hold a scheduled run to its owner's limits, as a chat would be."""
+    from src.endpoint_resolver import endpoint_url_denial
+    denial = endpoint_url_denial(db, endpoint_url, owner)
+    if denial:
+        raise RuntimeError(denial)
+
+
 class TaskScheduler:
     def __init__(self, session_manager):
         self._session_manager = session_manager
@@ -1300,6 +1308,7 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured")
+        _check_task_model(db, task.owner, endpoint_url)
         # Record the resolved model so _execute_task_locked can persist it on
         # the run (tasks rarely pin a model, so this is the only record of
         # which model actually produced the output).
@@ -1601,18 +1610,13 @@ class TaskScheduler:
         # Resolve headers from the endpoint's API key
         headers = {}
         try:
-            from core.database import SessionLocal, ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
+            from core.database import SessionLocal
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             db2 = SessionLocal()
             try:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db2, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
             finally:
                 db2.close()
         except Exception:
@@ -1725,23 +1729,17 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured for research")
+        _check_task_model(db, task.owner, endpoint_url)
         # Record the resolved model for the run record (see _execute_task_locked).
         self._last_run_model = model
 
         # Resolve headers
         try:
-            from core.database import ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
-            db2 = db
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             if not headers_from_resolver:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
         except Exception:
             pass
 
