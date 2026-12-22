@@ -299,7 +299,7 @@ function _buildApprovalCard(it) {
   const tool = String(it.tool || '');
   const preview = String(it.preview || '');
   return `
-    <div class="cc-gw-approval-card" data-id="${_esc(rid)}">
+    <div class="cc-gw-approval-card" data-id="${_esc(rid)}" data-origin="${_esc(String(it.origin || ''))}" data-agent="${_esc(String(it.agent_id || ''))}">
       <div class="cc-gw-approval-tool">// ${_esc(tool)}</div>
       <div class="cc-gw-approval-preview">${_esc(preview)}</div>
       <div class="cc-gw-approval-actions">
@@ -320,6 +320,17 @@ function _onApprovalClick(root, e) {
   _decideApproval(root, id, action);
 }
 
+// Chat, task and skill actions, agent threads and gateway sessions each have
+// their own endpoint, because each checks different things before running.
+export function _approvalUrl(id, origin, agentId) {
+  const rid = encodeURIComponent(id);
+  if (origin === 'agent' && agentId) {
+    return `${BASE}/api/agents/${encodeURIComponent(agentId)}/thread/approve/${rid}`;
+  }
+  if (origin && origin !== 'gateway') return `${BASE}/api/approvals/${rid}`;
+  return `${BASE}/api/gateway/approve/${rid}`;
+}
+
 async function _decideApproval(root, id, action) {
   const card = root.querySelector(`.cc-gw-approval-card[data-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
   if (!card) return;
@@ -330,7 +341,7 @@ async function _decideApproval(root, id, action) {
   if (stateEl) { stateEl.hidden = false; stateEl.textContent = '// WAITING…'; stateEl.className = 'cc-gw-approval-state'; }
 
   const method = action === 'approve' ? 'PATCH' : 'DELETE';
-  const url = `${BASE}/api/gateway/approve/${encodeURIComponent(id)}`;
+  const url = _approvalUrl(id, card.dataset.origin, card.dataset.agent);
 
   try {
     const r = await fetch(url, { method, credentials: 'same-origin' });

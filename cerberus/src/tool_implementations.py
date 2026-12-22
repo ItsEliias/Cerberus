@@ -2234,6 +2234,8 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/admin",          # admin one-shots (wipe etc.)
     "/api/shell",          # host shell execution must stay behind named command tooling
     "/api/backup/restore", # destructive restore
+    "/api/approvals",      # only the user decides on held actions
+    "/api/gateway/approve",
 )
 
 # (method, prefix) pairs to refuse specifically. Used for endpoints
