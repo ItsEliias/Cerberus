@@ -47,7 +47,11 @@ jobs:
         name: Answers a search as JSON and has current certificates
         run: |
           curl -fsS 'http://127.0.0.1:8080/search?q=cerberus&format=json' | jq -e '.query == "cerberus" and (.results | type) == "array"'
-          docker compose exec -T searxng python -c 'import certifi; print(certifi.__version__); assert certifi.__version__ >= "2026.10.19"'
+          docker compose exec -T searxng /usr/local/searxng/.venv/bin/python -c '
+          import certifi
+          print(certifi.__version__)
+          assert certifi.__version__ >= "2026.10.19"
+          assert "emSign ECC Root CA - G3" not in open(certifi.where(), encoding="utf-8").read()'
       - name: Start from scratch
         run: |
           docker compose down -v
