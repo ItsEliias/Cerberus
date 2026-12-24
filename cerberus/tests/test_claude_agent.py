@@ -30,7 +30,7 @@ from src.agent_tools.sandbox_backend import SandboxUnavailableError
 from src.claude_subscription import CLAUDE_SUBSCRIPTION_SENTINEL_URL as SENTINEL
 from src.prompt_security import untrusted_context_message
 
-OWNER = "cody"
+OWNER = "eliias"
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +92,7 @@ def test_without_accounts_only_this_computer_counts():
     assert ca.allowed_for(proxied, _chat()) is False
 
 
-@pytest.mark.parametrize("content", ["{", "[]", '{"enabled": true}', '{"enabled": "yes", "owner": "cody"}'])
+@pytest.mark.parametrize("content", ["{", "[]", '{"enabled": true}', '{"enabled": "yes", "owner": "eliias"}'])
 def test_a_damaged_config_counts_as_off(content):
     with open(ca.CLAUDE_AGENT_FILE, "w") as f:
         f.write(content)

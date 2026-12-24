@@ -154,6 +154,7 @@ def test_docker_install(mac):
     log = mac.log
     order = ["compose stop cerberus", "build -t cerberus/agent-sandbox", "opensandbox-server", "compose build", "claude auth login"]
     assert sorted(order, key=log.index) == order
+    assert "orphans" not in log  # it would delete an old install's document search data
     assert (mac.repo / ".env").read_text().count("SANDBOX_PUBLISH_HOST=127.0.0.1") == 1
 
 
