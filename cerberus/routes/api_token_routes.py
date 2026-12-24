@@ -4,10 +4,10 @@ import secrets
 import uuid
 
 import bcrypt
-from fastapi import APIRouter, HTTPException, Request, Form
+from fastapi import APIRouter, Depends, HTTPException, Request, Form
 
 from core.database import get_db_session, ApiToken
-from core.middleware import require_admin
+from core.middleware import reject_internal_tool_request, require_admin
 from src.auth_helpers import get_current_user
 
 MAX_NAME_LEN = 100
@@ -73,7 +73,8 @@ def _normalize_scopes(scopes: str | list[str] | None = None, profile: str | None
 
 
 def setup_api_token_routes() -> APIRouter:
-    router = APIRouter(prefix="/api", tags=["api_tokens"])
+    router = APIRouter(prefix="/api", tags=["api_tokens"],
+                       dependencies=[Depends(reject_internal_tool_request)])
 
     @router.get("/tokens")
     def list_tokens(request: Request):
@@ -158,10 +159,17 @@ def setup_api_token_routes() -> APIRouter:
             payload = await request.json()
         except Exception:
             payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
         with get_db_session() as db:
             token = db.query(ApiToken).filter(ApiToken.id == token_id).first()
             if not token:
                 raise HTTPException(404, "Token not found")
+            # A token acts for its owner, so only the owner may widen it.
+            # Deleting stays open to every admin: that can only take access away.
+            current_user = get_current_user(request)
+            if current_user and token.owner and token.owner != current_user:
+                raise HTTPException(403, "Not your token")
             if isinstance(payload.get("name"), str) and payload["name"].strip():
                 token.name = payload["name"].strip()[:MAX_NAME_LEN]
             # Only touch scopes when the caller actually sent them. A partial

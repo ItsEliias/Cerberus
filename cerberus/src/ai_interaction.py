@@ -155,6 +155,18 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
         db.close()
 
 
+def _resolve_model_for_user(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Dict]:
+    """``_resolve_model`` for a model the user or the agent picked: also
+    raises ValueError when the owner's account may not use it."""
+    from src.model_policy import model_denial
+
+    url, model, headers = _resolve_model(spec, owner=owner)
+    denial = model_denial(owner, model)
+    if denial:
+        raise ValueError(denial)
+    return url, model, headers
+
+
 # ---------------------------------------------------------------------------
 # Tool implementations
 # ---------------------------------------------------------------------------
@@ -178,7 +190,7 @@ async def do_chat_with_model(content: str, session_id: Optional[str] = None, own
         return {"error": "No message provided (line 2+ is the message)"}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -231,7 +243,7 @@ async def do_ask_teacher(content: str, session_id: Optional[str] = None, owner: 
             return {"error": "No teacher model configured. Specify a model name or set teacher_model in settings."}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -277,7 +289,7 @@ async def do_second_opinion(content: str, session_id: Optional[str] = None, owne
     focus = lines[1].strip() if len(lines) > 1 else ""
 
     try:
-        reviewer_url, reviewer_model, reviewer_headers = _resolve_model(model_spec, owner=owner)
+        reviewer_url, reviewer_model, reviewer_headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -418,7 +430,7 @@ async def do_create_session(content: str, session_id: Optional[str] = None, owne
         return {"error": "Session name cannot be empty"}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -568,6 +580,11 @@ async def do_send_to_session(content: str, session_id: Optional[str] = None, own
     if not message:
         return {"error": "No message provided"}
 
+    from src.model_policy import model_denial
+    denial = model_denial(owner, sess.model)
+    if denial:
+        return {"error": denial}
+
     try:
         # Build context from session history
         context = sess.get_context_messages()
@@ -658,7 +675,7 @@ async def do_pipeline(content: str, session_id: Optional[str] = None, owner: Opt
         if not model_spec or not instruction:
             return {"error": f"Step {i + 1}: both 'model' and 'instruction' are required"}
         try:
-            url, model, headers = _resolve_model(model_spec, owner=owner)
+            url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
             resolved.append((url, model, headers, instruction))
         except ValueError as e:
             return {"error": f"Step {i + 1}: {e}"}
@@ -1361,7 +1378,7 @@ async def do_ui_control(content: str, session_id: Optional[str] = None, owner: O
 
         # Resolve the model to validate it exists
         try:
-            url, model_id, headers = _resolve_model(model_spec, owner=owner)
+            url, model_id, headers = _resolve_model_for_user(model_spec, owner=owner)
         except ValueError as e:
             return {"error": str(e)}
 

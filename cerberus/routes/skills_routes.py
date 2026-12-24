@@ -1403,6 +1403,20 @@ def setup_skills_routes(skills_manager: SkillsManager) -> APIRouter:
             model = model or ((body.get("model") or "").strip() or None)
             if headers is None and isinstance(body.get("headers"), dict):
                 headers = body.get("headers")
+            from core.database import SessionLocal
+            from src.endpoint_resolver import build_headers, endpoint_url_denial, find_registered_endpoint
+            from src.model_policy import require_model_allowed
+            require_model_allowed(user, model, getattr(request.app.state, "auth_manager", None))
+            db = SessionLocal()
+            try:
+                denial = endpoint_url_denial(db, url, user)
+                if denial:
+                    raise HTTPException(403, denial)
+                ep = find_registered_endpoint(db, url, user) if url else None
+                if ep is not None and not headers:
+                    headers = build_headers(ep.api_key, ep.base_url)
+            finally:
+                db.close()
         if not url or not model:
             raise HTTPException(400, "No model configured — set a Default or Utility model in Settings.")
 

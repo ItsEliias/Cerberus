@@ -89,6 +89,11 @@ async def _run_followup(rec: dict) -> bool:
         logger.info("bg-followup: session %s gone for job %s — skipping", rec.get("session_id"), rec.get("id"))
         return True
 
+    from src.auth_helpers import owner_account_gone
+    if owner_account_gone(getattr(sess, "owner", None)):
+        logger.info("bg-followup: owner of session %s has no account — skipping", sess.id)
+        return True
+
     # Don't write into a session that's mid-stream. The followup appends to
     # history + save_sessions(); a concurrent live turn does the same, and with
     # no per-session lock the two interleave (reordered/clobbered messages).

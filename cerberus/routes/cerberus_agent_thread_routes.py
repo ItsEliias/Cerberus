@@ -673,6 +673,8 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request: Request, body: SendMessageBody,
     ) -> StreamingResponse:
         owner = require_user(request)
+        from routes.chat_helpers import enforce_agent_privileges
+        _privilege_blocked = enforce_agent_privileges(request)
         text = (body.message or "").strip()
         if not text:
             raise HTTPException(400, "Message is required")
@@ -734,6 +736,7 @@ def setup_agent_thread_routes() -> APIRouter:
         )
         from src.tool_policy import build_effective_tool_policy
         _tool_policy = build_effective_tool_policy(
+            disabled_tools=_privilege_blocked,
             agent_allowlist=_agent_allowlist,
             last_user_message=text,
             approval_gated_tools=_approval_gated,

@@ -449,6 +449,9 @@ def setup_research_routes(research_handler, session_manager=None) -> APIRouter:
             if body.model:
                 ep_model = body.model
 
+        from src.model_policy import require_model_allowed
+        require_model_allowed(user, ep_model, getattr(request.app.state, "auth_manager", None))
+
         # max_rounds=0 → "Auto", let AI decide; pass 20 as the safety cap.
         effective_max_rounds = body.max_rounds if body.max_rounds > 0 else 20
         research_handler.start_research(

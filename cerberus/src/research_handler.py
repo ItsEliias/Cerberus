@@ -237,6 +237,17 @@ class ResearchHandler:
                 changed += 1
         return changed
 
+    def cancel_owner(self, owner: str) -> int:
+        """Cancel every research task still running for ``owner``."""
+        key = str(owner or "").strip().lower()
+        if not key:
+            return 0
+        return sum(
+            self.cancel_research(sid)
+            for sid, entry in list(self._active_tasks.items())
+            if isinstance(entry, dict) and str(entry.get("owner", "")).strip().lower() == key
+        )
+
     def start_research(
         self,
         session_id: str,

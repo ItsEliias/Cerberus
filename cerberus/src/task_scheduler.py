@@ -267,6 +267,18 @@ def _checkin_calendar_events(db, owner, start, end):
     return q.order_by(CalendarEvent.dtstart).all()
 
 
+def _check_task_model(db, owner, endpoint_url, model) -> None:
+    """Hold a scheduled run to its owner's limits, as a chat would be.
+
+    Checked at run time because the task row, or the limits, may have changed
+    since the task was saved."""
+    from src.endpoint_resolver import endpoint_url_denial
+    from src.model_policy import model_denial
+    denial = endpoint_url_denial(db, endpoint_url, owner) or model_denial(owner, model)
+    if denial:
+        raise RuntimeError(denial)
+
+
 class TaskScheduler:
     def __init__(self, session_manager):
         self._session_manager = session_manager
@@ -593,7 +605,8 @@ class TaskScheduler:
             for r in note_q.all():
                 if r[0]:
                     owners.add(r[0])
-            return sorted(owners)
+            from src.auth_helpers import owner_account_gone
+            return sorted(o for o in owners if not owner_account_gone(o))
         except Exception:
             return []
         finally:
@@ -632,6 +645,7 @@ class TaskScheduler:
         db = SessionLocal()
         try:
             now = _utcnow()
+            from src.auth_helpers import owner_account_gone
             async with self._executing_lock:
                 # Snapshot under the lock so we don't race with mid-iteration adds.
                 executing_snapshot = set(self._executing)
@@ -642,8 +656,9 @@ class TaskScheduler:
                     ScheduledTask.id.notin_(executing_snapshot) if executing_snapshot else True,
                 ).all()
                 to_dispatch = []
+                gone = {o for o in {t.owner for t in due} if owner_account_gone(o)}
                 for task in due:
-                    if task.id in self._executing:
+                    if task.id in self._executing or task.owner in gone:
                         continue
                     self._executing.add(task.id)
                     to_dispatch.append(task.id)
@@ -703,7 +718,16 @@ class TaskScheduler:
 
         db = SessionLocal()
         try:
+            from src.auth_helpers import owner_account_gone
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
+            if task and owner_account_gone(task.owner):
+                stale = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if stale and stale.status == "queued":
+                    stale.status = "skipped"
+                    stale.finished_at = _utcnow()
+                    stale.error = "The task's owner no longer has an account"
+                    db.commit()
+                return
             if not task or task.status != "active":
                 # Task was paused/deleted while queued — record that outcome
                 # so the run row doesn't sit as "queued" forever.
@@ -1399,6 +1423,7 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured")
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model so _execute_task_locked can persist it on
         # the run (tasks rarely pin a model, so this is the only record of
         # which model actually produced the output).
@@ -1708,18 +1733,13 @@ class TaskScheduler:
         # Resolve headers from the endpoint's API key
         headers = {}
         try:
-            from core.database import SessionLocal, ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
+            from core.database import SessionLocal
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             db2 = SessionLocal()
             try:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db2, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
             finally:
                 db2.close()
         except Exception:
@@ -1860,23 +1880,17 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured for research")
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model for the run record (see _execute_task_locked).
         self._last_run_model = model
 
         # Resolve headers
         try:
-            from core.database import ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
-            db2 = db
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             if not headers_from_resolver:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
         except Exception:
             pass
 

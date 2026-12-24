@@ -2,11 +2,14 @@
 # Shared middleware, decorators, and request helpers
 
 import os
+import re
 import secrets
 
 from fastapi import HTTPException, Request
+from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
+from starlette.routing import get_route_path
 
 
 # Per-process token that lets the in-app tool layer hit admin-gated
@@ -36,12 +39,65 @@ def reject_internal_tool_request(request: Request) -> None:
 
 
 def is_cors_preflight(method: str, headers) -> bool:
-    """True for a genuine CORS preflight: an OPTIONS request carrying the
-    Access-Control-Request-Method header. Such requests are credential-less by
+    """True for a genuine CORS preflight: an OPTIONS request carrying the Origin
+    and Access-Control-Request-Method headers. CORSMiddleware answers exactly
+    those itself, so nothing without both may skip auth. Such requests are credential-less by
     design and must reach CORSMiddleware to be answered -- gating them on auth
     401s the preflight and breaks every cross-origin browser/WebView client.
     Pure so it can be unit-tested without standing up the app."""
-    return method == "OPTIONS" and "access-control-request-method" in headers
+    return method == "OPTIONS" and "origin" in headers and "access-control-request-method" in headers
+
+
+_WEBHOOK_TRIGGER_RE = re.compile(r"^/api/tasks/[^/]+/webhook/[^/]+/?$")
+
+
+def is_cross_site_write(method: str, path: str, headers, allowed_origins=()) -> bool:
+    """True when another website made the browser send a state-changing request.
+
+    Browsers set Sec-Fetch-Site themselves; pages cannot forge it. Requests
+    without it (curl, integrations, older browsers) are not judged here. Not
+    counted: origins the operator allowed, bearer-token clients (a page needs
+    the token and a CORS preflight to be one), and task webhooks, whose URL is
+    itself the secret.
+    """
+    if method in ("GET", "HEAD", "OPTIONS") or headers.get("sec-fetch-site") != "cross-site":
+        return False
+    allowed = {str(o).strip().rstrip("/") for o in allowed_origins}
+    if "*" in allowed or headers.get("origin", "") in allowed - {""}:
+        return False
+    if headers.get("authorization", "").startswith("Bearer ody_"):
+        return False
+    return not _WEBHOOK_TRIGGER_RE.match(path)
+
+
+class RejectCrossSiteWrites:
+    """Refuse state-changing requests that another website sent.
+
+    This matters most with AUTH_ENABLED=false, where no session cookie stands
+    between a web page and the API on localhost.
+    """
+
+    def __init__(self, app, allowed_origins=()):
+        self.app = app
+        self.allowed_origins = tuple(allowed_origins)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and is_cross_site_write(
+            scope["method"], get_application_route_path(scope), Headers(scope=scope), self.allowed_origins
+        ):
+            message = "Cross-site request rejected"
+            await JSONResponse({"error": message, "detail": message}, status_code=403)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+def get_application_route_path(scope) -> str:
+    """The path Starlette matches routes on, without a mount prefix.
+
+    Under an ASGI ``root_path`` the request URL carries the prefix, so access
+    rules written for "/api/..." would not see the same path the router does.
+    """
+    return get_route_path(scope)
 
 
 def require_admin(request: Request):

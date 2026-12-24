@@ -175,6 +175,14 @@ def setup_assistant_routes(task_scheduler) -> APIRouter:
                 crew_db.personality = payload.personality
             if payload.model is not None:
                 crew_db.model = payload.model or None
+            if payload.endpoint_url:
+                from src.endpoint_resolver import endpoint_url_denial
+                denial = endpoint_url_denial(db, payload.endpoint_url, owner)
+                if denial:
+                    raise HTTPException(403, denial)
+            if payload.model:
+                from src.model_policy import require_model_allowed
+                require_model_allowed(owner, payload.model, getattr(request.app.state, "auth_manager", None))
             if payload.endpoint_url is not None:
                 crew_db.endpoint_url = payload.endpoint_url or None
             if payload.timezone is not None:
