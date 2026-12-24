@@ -206,7 +206,9 @@ class AgentSandbox:
         try:
             result = await asyncio.wait_for(
                 self._sandbox.commands.run(
-                    command,
+                    # Output and errors arrive as two streams, in either order.
+                    # As one, they read the way they would in a terminal.
+                    f"exec 2>&1\n{command}",
                     opts=RunCommandOpts(
                         working_directory=self._workdir, timeout=timedelta(seconds=timeout_s),
                     ),
