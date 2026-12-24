@@ -976,6 +976,9 @@ def _patch_create_deps(monkeypatch, db):
     monkeypatch.setattr(model_routes, "_load_settings", lambda: {"default_endpoint_id": "exists"})
     monkeypatch.setattr(endpoint_resolver, "resolve_url", lambda u: u)
     monkeypatch.setattr(auth_helpers, "get_current_user", lambda req: None)
+    # Test hostnames like "host" don't resolve in CI; the SSRF guard itself is
+    # covered by the *_rejects_unsafe_url tests below.
+    monkeypatch.setattr(model_routes, "check_outbound_url", lambda *a, **k: (True, "ok"))
 
 
 def test_list_model_endpoints_returns_key_fingerprint(monkeypatch):
@@ -1592,3 +1595,55 @@ def test_manual_refresh_timeout_keeps_cached_models_and_warns(monkeypatch):
     assert db.commits == 0
     assert response.headers["X-Model-Refresh-Status"] == "failed"
     assert "kept cached models" in response.headers["X-Model-Refresh-Warning"]
+
+
+# --- SSRF guard on user-supplied model endpoint URLs (ported from odysseus 0dbf457) ---
+
+def test_create_endpoint_rejects_metadata_url(monkeypatch):
+    # The guard runs before any DB or owner lookup, so nothing else is patched;
+    # touching the DB would mean the URL got through.
+    def _db_reached():
+        raise AssertionError("unsafe URL reached the database")
+
+    monkeypatch.setattr(model_routes, "SessionLocal", _db_reached)
+    monkeypatch.setattr(model_routes, "require_admin", lambda request: None)
+    monkeypatch.setattr(endpoint_resolver, "resolve_url", lambda u: u, raising=False)
+    monkeypatch.setattr(model_routes, "_rewrite_loopback_for_docker", lambda b, **k: b)
+    create = _get_route("/api/model-endpoints", "POST")
+
+    with pytest.raises(HTTPException) as exc:
+        create(
+            _PinnedFakeRequest(),
+            base_url="http://169.254.169.254/latest/meta-data",
+            **_create_form_kwargs(),
+        )
+    assert exc.value.status_code == 400
+    assert "Rejected endpoint URL" in exc.value.detail
+
+
+def test_test_endpoint_rejects_non_http_scheme(monkeypatch):
+    router = model_routes.setup_model_routes(model_discovery=None)
+    monkeypatch.setattr(model_routes, "require_admin", lambda request: None)
+    monkeypatch.setattr(endpoint_resolver, "resolve_url", lambda u: u, raising=False)
+    monkeypatch.setattr(model_routes, "_rewrite_loopback_for_docker", lambda b, **k: b)
+    monkeypatch.setattr(
+        model_routes, "_probe_endpoint",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not probe a rejected URL")),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        _route_endpoint(router, "/api/model-endpoints/test", "POST")(
+            _route_request(),
+            base_url="file:///etc/passwd",
+            api_key="",
+            endpoint_kind="auto",
+        )
+    assert exc.value.status_code == 400
+
+
+def test_endpoint_guard_allows_lan_by_default_and_blocks_in_strict_mode(monkeypatch):
+    monkeypatch.delenv("MODELENDPOINT_BLOCK_PRIVATE_IPS", raising=False)
+    model_routes._reject_unsafe_endpoint_url("http://192.168.1.20:11434/v1")
+    monkeypatch.setenv("MODELENDPOINT_BLOCK_PRIVATE_IPS", "true")
+    with pytest.raises(HTTPException):
+        model_routes._reject_unsafe_endpoint_url("http://192.168.1.20:11434/v1")
