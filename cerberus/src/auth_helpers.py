@@ -34,6 +34,15 @@ def effective_user(request: Request) -> Optional[str]:
     return get_current_user(request)
 
 
+def owner_account_gone(owner: Optional[str]) -> bool:
+    """True when background work for ``owner`` must not run any more, because
+    the account was deleted. Always False with auth switched off."""
+    if not owner or _auth_disabled():
+        return False
+    from core.auth import AuthManager
+    return AuthManager().account_gone(owner)
+
+
 def _is_api_token_request(request: Request) -> bool:
     """Return True when middleware authenticated a bearer API token."""
     return bool(getattr(request.state, "api_token", False))

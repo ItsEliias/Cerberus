@@ -44,3 +44,23 @@ class TestEmbeddingClient:
 
         headers = mock_httpx.return_value.post.call_args.kwargs["headers"]
         assert "Authorization" not in headers
+
+
+def test_saved_endpoint_is_not_sent_the_key_of_another_host(monkeypatch):
+    from src import embeddings
+
+    monkeypatch.setattr(embeddings, "_http_embed_down", True)  # skip the network probe
+    monkeypatch.setattr(embeddings, "FastEmbedClient", MagicMock())
+    monkeypatch.setenv("EMBEDDING_MODEL", "m")
+
+    def key_after(saved, env_url="https://embed.example/v1/embeddings"):
+        monkeypatch.setenv("EMBEDDING_URL", env_url)
+        monkeypatch.setenv("EMBEDDING_API_KEY", "sk-env")
+        monkeypatch.setattr(embeddings, "_load_persisted_endpoint", lambda: saved)
+        embeddings.get_embedding_client()
+        return embeddings.EmbeddingClient().api_key
+
+    assert key_after({"url": "http://192.168.1.9:8000/v1/embeddings"}) is None
+    assert key_after({"url": "http://embed.example/v1/embeddings"}) is None  # https to http
+    assert key_after({"url": "https://embed.example/v2/embeddings"}) == "sk-env"
+    assert key_after({"url": "http://localhost:8000/v1"}, env_url="") == "sk-env"  # key only, no URL beside it

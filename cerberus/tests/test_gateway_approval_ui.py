@@ -82,7 +82,28 @@ class _FakeDbSession:
 
 
 @pytest.fixture
-def gateway_session(monkeypatch):
+def approvals_db(monkeypatch, tmp_path):
+    """Real session rows for the owner check on the approvals list."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    import core.database as cdb
+
+    engine = create_engine(f"sqlite:///{tmp_path}/approvals.db")
+    cdb.Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(cdb, "SessionLocal", factory)
+
+    def add(sid, owner):
+        with factory() as db:
+            db.add(cdb.Session(id=sid, name=sid, owner=owner, endpoint_url="http://x", model="m"))
+            db.commit()
+
+    return add
+
+
+@pytest.fixture
+def gateway_session(monkeypatch, approvals_db):
     """Patch the routes module's `SessionLocal` so the approve endpoint's
     `_verify_gateway_pending` closure sees a fake gateway-owned Session row
     instead of querying the (per-connection :memory:) DB. The conftest's
@@ -90,6 +111,7 @@ def gateway_session(monkeypatch):
     invisible to a separate SessionLocal() in the route — patching is the
     surgical alternative."""
     sid = "gw-sess-" + uuid.uuid4().hex[:8]
+    approvals_db(sid, "owner")
     monkeypatch.setattr(
         gw_approve, "SessionLocal", lambda: _FakeDbSession(sid)
     )
@@ -148,6 +170,17 @@ def _store_gateway_pending(thread_id, tool="manage_calendar", preview="create_ev
         tool_args={"content": json.dumps({"action": "create_event", "title": "Standup"})},
         preview=preview,
     )
+
+
+def test_approvals_of_other_accounts_are_not_listed(approvals_client, gateway_session, approvals_db):
+    approvals_db("gw-sess-other", "someone-else")
+    _store_gateway_pending("gw-sess-other", preview="to=bank@x private")
+    _store_gateway_pending("gone-session", preview="no session row")
+    mine = _store_gateway_pending(gateway_session)
+
+    listed = approvals_client.get("/api/gateway/approvals").json()["pending"]
+    assert [p["request_id"] for p in listed] == [mine]
+    assert approvals_client.get("/api/gateway/status").json()["pending_approvals"] == 1
 
 
 # ---------------------------------------------------------------------------

@@ -123,7 +123,9 @@ async def _call_bridge(perms: Dict[str, Any], payload: Dict[str, Any]) -> Dict[s
         return {"ok": False, "message": "Bridge URL or token not configured."}
     try:
         import httpx
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        # trust_env=False: the token must not pass through a proxy that
+        # happens to be set in the environment.
+        async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
             res = await client.post(
                 f"{url}/command",
                 json=payload,

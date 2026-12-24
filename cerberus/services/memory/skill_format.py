@@ -249,7 +249,7 @@ def parse_body(body: str) -> Dict[str, Any]:
 
     sections: List[tuple[Optional[str], List[str]]] = [(None, [])]
     for line in body.splitlines():
-        m = re.match(r"^##\s+(.*?)\s*$", line)
+        m = re.match(r"^##\s+(.*)$", line)
         if m:
             heading = m.group(1).strip().lower()
             key = _HEADING_TO_KEY.get(heading)

@@ -2,21 +2,21 @@
 vault_routes.py
 
 Vaultwarden / Bitwarden CLI integration — config and unlock endpoints.
-Stores the BW_SESSION key in data/vault.json with restrictive permissions.
+Stores the BW_SESSION key encrypted in data/vault.json, readable by the owner only.
 """
 
-import json
 import logging
 import os
 import shutil
 import asyncio
 from pathlib import Path
 from datetime import datetime
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from core.middleware import require_admin
-from core.platform_compat import IS_WINDOWS, safe_chmod, which_tool
+from core.middleware import reject_internal_tool_request, require_admin
+from core.platform_compat import IS_WINDOWS, which_tool
+from src import vault_store
 from src.constants import VAULT_FILE as _VAULT_FILE
 
 logger = logging.getLogger(__name__)
@@ -60,21 +60,11 @@ def _find_bw() -> str:
 
 
 def _load_config() -> dict:
-    if VAULT_FILE.exists():
-        try:
-            data = json.loads(VAULT_FILE.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except Exception:
-            pass
-    return {}
+    return vault_store.load(str(VAULT_FILE))
 
 
 def _save_config(cfg: dict):
-    VAULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    VAULT_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    # POSIX: restrict the BW_SESSION store to 0o600. Windows: no-op (profile dir
-    # is ACL-restricted already).
-    safe_chmod(str(VAULT_FILE), 0o600)
+    vault_store.save(str(VAULT_FILE), cfg)
 
 
 async def _run_bw(args: list, session: str = None, input_text: str = None,
@@ -124,7 +114,8 @@ class VaultLoginRequest(BaseModel):
 
 
 def setup_vault_routes():
-    router = APIRouter(prefix="/api/vault", tags=["vault"])
+    router = APIRouter(prefix="/api/vault", tags=["vault"],
+                       dependencies=[Depends(reject_internal_tool_request)])
 
     @router.get("/config")
     async def get_config(request: Request):

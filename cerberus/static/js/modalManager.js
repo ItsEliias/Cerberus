@@ -359,9 +359,11 @@ function _renderDock() {
       : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${meta.icon}"/></svg>`;
     chip.innerHTML = `
       ${iconHtml}
-      <span class="minimized-dock-label">${meta.label}</span>
+      <span class="minimized-dock-label"></span>
       <span class="minimized-dock-x" title="Close">×</span>
     `;
+    // Labels carry document titles and mail subjects, so set them as text.
+    chip.querySelector('.minimized-dock-label').textContent = meta.label;
     chip.addEventListener('click', (e) => {
       if (chip._wasDragging) { chip._wasDragging = false; return; }
       if (e.target.classList.contains('minimized-dock-x')) {

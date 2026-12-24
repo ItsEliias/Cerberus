@@ -97,6 +97,8 @@ def test_email_html_sanitizer_runs_to_fixpoint():
     source = _HELPER.read_text(encoding="utf-8")
 
     assert "function _sanitizeHtmlOnce(html)" in source
-    assert "for (let i = 0; i < 4; i++)" in source
+    assert "for (let i = 0; i < 6; i++)" in source
     assert "const next = _sanitizeHtmlOnce(out);" in source
-    assert "if (next === out) break;" in source
+    # Only a settled result is returned as HTML; anything else becomes text.
+    assert "if (next === out) return out;" in source
+    assert "return _esc(String(html ?? ''))" in source

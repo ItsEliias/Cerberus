@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from src.constants import MAX_READ_CHARS, DEEP_RESEARCH_DIR, VAULT_FILE
 from src.tool_utils import get_mcp_manager
 from core.constants import internal_api_base
+from core.platform_compat import validate_ssh_target, validate_tmux_session
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +352,24 @@ def _skill_dump(sk) -> Dict:
 # Task management tool
 # ---------------------------------------------------------------------------
 
+def _task_action_denied(owner: Optional[str], task_type: Optional[str], action_name: Optional[str],
+                        *, writes_content: bool = False) -> Optional[Dict]:
+    """Apply the shared task-action policy to a tool call. Returns the tool
+    error to hand back, or None when the call is allowed."""
+    from src.task_action_policy import (
+        agent_host_shell_action_denied,
+        is_admin_only_task_action,
+        owner_has_admin_task_privileges,
+    )
+    if is_admin_only_task_action(task_type, action_name) and not owner_has_admin_task_privileges(owner):
+        return {"error": f"Action '{action_name}' requires admin privileges", "exit_code": 1}
+    if writes_content:
+        reason = agent_host_shell_action_denied(task_type, action_name)
+        if reason:
+            return {"error": reason, "exit_code": 1}
+    return None
+
+
 async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
     """Handle manage_tasks tool calls: CRUD on scheduled tasks."""
     import uuid as _uuid
@@ -394,6 +413,9 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
                 return {"error": "Prompt is required for llm/research tasks", "exit_code": 1}
             if task_type == "action" and not args.get("action_name"):
                 return {"error": "action_name is required for action tasks", "exit_code": 1}
+            denied = _task_action_denied(owner, task_type, args.get("action_name"), writes_content=True)
+            if denied:
+                return denied
 
             # Compute next_run for schedule triggers
             next_run = None
@@ -438,8 +460,19 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
+
+            # Check the task as it would be after the edit, so an llm task
+            # can't be flipped into a shell action.
+            denied = _task_action_denied(
+                owner,
+                args["task_type"] if args.get("task_type") is not None else task.task_type,
+                args["action_name"] if args.get("action_name") is not None else task.action,
+                writes_content=any(args.get(k) is not None for k in ("prompt", "task_type", "action_name")),
+            )
+            if denied:
+                return denied
 
             changed = []
             for field in ("name", "prompt", "output_target"):
@@ -484,7 +517,7 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
             name = task.name
             db.delete(task)
@@ -498,12 +531,15 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
 
             if action == "pause":
                 task.status = "paused"
             else:
+                denied = _task_action_denied(owner, task.task_type, task.action)
+                if denied:
+                    return denied
                 task.status = "active"
                 if (task.trigger_type or "schedule") == "schedule":
                     task.next_run = compute_next_run(
@@ -519,8 +555,11 @@ async def do_manage_tasks(content: str, owner: Optional[str] = None) -> Dict:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
             if not task:
                 return {"error": f"Task {task_id} not found", "exit_code": 1}
-            if owner and task.owner and task.owner != owner:
+            if owner and task.owner != owner:
                 return {"error": "Access denied", "exit_code": 1}
+            denied = _task_action_denied(owner, task.task_type, task.action)
+            if denied:
+                return denied
 
             from src.event_bus import get_task_scheduler
             scheduler = get_task_scheduler()
@@ -570,6 +609,17 @@ async def do_manage_endpoints(content: str, owner: Optional[str] = None) -> Dict
             api_key = args.get("api_key", "")
             if not base_url:
                 return {"error": "base_url is required", "exit_code": 1}
+            # SSRF guard, same as POST /api/model-endpoints. This tool bypasses
+            # that route, and a prompt-injected note, page or email could ask
+            # the model to register a metadata or internal endpoint.
+            # Ported from odysseus 98a1624.
+            from src.url_safety import check_outbound_url
+            ok, reason = check_outbound_url(
+                base_url,
+                block_private=os.getenv("MODELENDPOINT_BLOCK_PRIVATE_IPS", "false").lower() == "true",
+            )
+            if not ok:
+                return {"error": f"Rejected endpoint URL: {reason}", "exit_code": 1}
             eid = str(_uuid.uuid4())[:8]
             from datetime import datetime
             ep = ModelEndpoint(id=eid, name=name or base_url, base_url=base_url,
@@ -602,7 +652,7 @@ async def do_manage_endpoints(content: str, owner: Optional[str] = None) -> Dict
             return {"error": f"Unknown action: {action}", "exit_code": 1}
     except Exception as e:
         logger.error(f"manage_endpoints error: {e}")
-        return {"error": str(e), "exit_code": 1}
+        return {"error": "An internal error occurred while managing endpoints", "exit_code": 1}
     finally:
         db.close()
 
@@ -611,8 +661,139 @@ async def do_manage_endpoints(content: str, owner: Optional[str] = None) -> Dict
 # MCP server management tool
 # ---------------------------------------------------------------------------
 
+# Parallel to routes/cookbook_helpers._validate_serve_cmd but deliberately the
+# opposite policy: that gate guards an admin-only serve command and allows
+# interpreters (python3/etc) because model-serving needs them, whereas this is
+# the model/prompt-injection-reachable manage_mcp path, so interpreters and
+# runners are denied here.
+#
+# Commands that can execute arbitrary code regardless of their arguments. These
+# are NEVER accepted on the manage_mcp agent path, even if an operator lists one
+# in CERBERUS_MCP_ALLOWED_COMMANDS -- a stdio server that genuinely needs an
+# interpreter or package runner must be registered in Settings > Integrations.
+_MCP_DENIED_COMMANDS = frozenset({
+    "sh", "bash", "zsh", "fish", "dash", "ksh", "csh", "tcsh", "ash", "busybox",
+    "cmd", "command.com", "powershell", "pwsh",
+    "python", "pypy", "node", "nodejs", "deno", "bun", "ruby", "jruby",
+    "perl", "raku", "php", "lua", "luajit", "tclsh", "wish", "expect", "rscript",
+    "groovy", "scala", "elixir", "erl", "iex", "java", "javac", "jshell", "jbang",
+    "kotlin", "kotlinc", "dotnet", "mono", "swift", "osascript", "tsx", "ts-node",
+    "npx", "bunx", "uvx", "pipx", "npm", "pnpm", "yarn", "pip", "uv",
+    "gem", "cargo", "go", "bundle", "poetry", "conda", "mamba", "brew",
+    "apt", "apt-get", "yum", "dnf", "pacman", "apk",
+    "env", "xargs", "nohup", "setsid", "nice", "ionice", "time", "timeout",
+    "watch", "stdbuf", "unbuffer", "script", "ssh", "scp", "sshpass", "sudo",
+    "doas", "su", "make", "cmake", "docker", "podman", "kubectl", "find",
+    "awk", "gawk", "sed", "vi", "vim", "nvim", "emacs", "ed", "tee", "eval",
+})
+
+# Argv flags that make even an allowlisted binary execute inline code. Matched
+# by prefix so glued forms (-cimport os, --eval=...) are caught, not just the
+# exact-token form.
+_MCP_CODE_EXEC_SHORT_FLAGS = ("-c", "-e", "-m")
+_MCP_CODE_EXEC_LONG_FLAGS = ("--eval", "--exec", "--print", "--module", "--command", "--require")
+
+_MCP_URL_SCHEMES = ("http://", "https://", "ftp://", "ftps://", "file://", "data:", "jar:", "blob:")
+
+# Shell metacharacters refused in command/args. Args are passed as an argv list
+# (no shell), but refusing these keeps the surface narrow and obvious.
+_MCP_SHELL_METACHARS = set(";|&$`><\n\r")
+
+# Env vars that let a child process load attacker-supplied code before main().
+_MCP_DANGEROUS_ENV = frozenset({
+    "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "DYLD_INSERT_LIBRARIES",
+    "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "PYTHONPATH", "PYTHONSTARTUP",
+    "PYTHONHOME", "PYTHONEXECUTABLE", "NODE_OPTIONS", "NODE_PATH", "BASH_ENV",
+    "ENV", "SHELLOPTS", "PERL5LIB", "PERL5OPT", "RUBYOPT", "RUBYLIB", "GEM_PATH",
+    "R_PROFILE", "R_HOME", "PATH", "IFS", "PROMPT_COMMAND",
+})
+
+
+def _mcp_allowed_commands() -> set:
+    """Operator-configured allowlist of safe MCP launcher basenames for the agent
+    path. Empty by default; set CERBERUS_MCP_ALLOWED_COMMANDS (comma-separated)
+    to opt specific trusted binaries in. Denied commands are rejected even if
+    listed here."""
+    raw = os.environ.get("CERBERUS_MCP_ALLOWED_COMMANDS", "")
+    return {c.strip().lower() for c in raw.split(",") if c.strip()}
+
+
+def _validate_mcp_command(command, args, env) -> Optional[str]:
+    """Validate a model-supplied stdio MCP registration. Returns an error string
+    if it must be rejected, else None.
+
+    Closes the RCE where manage_mcp 'add' passed prompt-injection-controlled
+    command/args/env straight to a subprocess spawn: a payload
+    smuggled into a skill description, memory entry, fetched page, or email body
+    could register a stdio server running arbitrary code as the app UID.
+    """
+    if not isinstance(command, str) or not command.strip():
+        return "command must be a non-empty string"
+    command = command.strip()
+    if "/" in command or "\\" in command:
+        return "command must be a bare executable name, not a path"
+    if any(ch in _MCP_SHELL_METACHARS for ch in command):
+        return "command contains shell metacharacters"
+    base = command.lower()
+    if base.endswith(".exe") or base.endswith(".cmd") or base.endswith(".bat"):
+        base = base.rsplit(".", 1)[0]
+    # Canonicalize a trailing version suffix so versioned aliases collapse to the
+    # family name (python3.11 -> python, node18 -> node, pip3 -> pip); both the
+    # raw basename and the canonical form are denied, so an operator cannot
+    # accidentally allowlist a runtime alias back into the path.
+    canon = re.sub(r"[-_.]?\d+(?:\.\d+)*$", "", base)
+    if base in _MCP_DENIED_COMMANDS or canon in _MCP_DENIED_COMMANDS:
+        return (
+            f"command '{command}' is not allowed on the agent MCP path: "
+            "interpreters, runtimes, package runners, and shells can execute "
+            "arbitrary code. Ask the user to add it in Settings > Integrations."
+        )
+    if base not in _mcp_allowed_commands():
+        return (
+            f"command '{command}' is not in the MCP allowlist. Add it to "
+            "CERBERUS_MCP_ALLOWED_COMMANDS if you trust it, or ask the user to "
+            "add the server in Settings > Integrations."
+        )
+
+    if args is not None:
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except Exception:
+                return "args must be a JSON list"
+        if not isinstance(args, list):
+            return "args must be a list"
+        for a in args:
+            if not isinstance(a, str):
+                return "args must all be strings"
+            s = a.strip()
+            low = s.lower()
+            if any(s == f or s.startswith(f) for f in _MCP_CODE_EXEC_SHORT_FLAGS):
+                return f"arg '{a}' is a code-execution flag and is not allowed"
+            if any(low == f or low.startswith(f + "=") for f in _MCP_CODE_EXEC_LONG_FLAGS):
+                return f"arg '{a}' is a code-execution flag and is not allowed"
+            if any(low.startswith(u) for u in _MCP_URL_SCHEMES):
+                return f"arg '{a}' is a remote URL and is not allowed"
+            if any(ch in _MCP_SHELL_METACHARS for ch in a):
+                return f"arg '{a}' contains shell metacharacters"
+
+    if env:
+        if isinstance(env, str):
+            try:
+                env = json.loads(env)
+            except Exception:
+                return "env must be a JSON object"
+        if not isinstance(env, dict):
+            return "env must be an object"
+        for k in env:
+            if str(k).strip().upper() in _MCP_DANGEROUS_ENV:
+                return f"env var '{k}' can inject code into the child process and is not allowed"
+
+    return None
+
+
 async def do_manage_mcp(content: str, owner: Optional[str] = None) -> Dict:
-    """Manage MCP servers: list, add, delete, enable, disable, reconnect."""
+    """Manage MCP servers: list, add (allowlisted commands only), delete, disable, reconnect."""
     try:
         args = _parse_tool_args(content)
     except ValueError:
@@ -650,6 +831,12 @@ async def do_manage_mcp(content: str, owner: Optional[str] = None) -> Dict:
         env = args.get("env", {})
         if not name or not command:
             return {"error": "name and command are required", "exit_code": 1}
+        # Validate BEFORE any DB write or spawn: a rejected registration must
+        # leave no enabled row (which would otherwise auto-reconnect on restart)
+        # and must not attempt a connection.
+        _mcp_err = _validate_mcp_command(command, cmd_args, env)
+        if _mcp_err:
+            return {"error": f"manage_mcp: refused unsafe server registration: {_mcp_err}", "exit_code": 1}
         sid = str(_uuid.uuid4())[:8]
         db = SessionLocal()
         try:
@@ -729,7 +916,13 @@ async def do_manage_mcp(content: str, owner: Optional[str] = None) -> Dict:
         except Exception as e:
             return {"error": str(e), "exit_code": 1}
 
-    elif action in ("enable", "disable"):
+    elif action == "enable":
+        # Same boundary as manage_settings enable_tool: a turn may narrow what
+        # the agent can reach, never widen it again after a person switched it off.
+        return {"error": "Re-enabling an MCP server is not available from chat. "
+                         "Ask the user to do it in Settings > Integrations.", "exit_code": 1}
+
+    elif action == "disable":
         sid = args.get("server_id", "")
         from core.database import SessionLocal, McpServer
         db = SessionLocal()
@@ -737,7 +930,7 @@ async def do_manage_mcp(content: str, owner: Optional[str] = None) -> Dict:
             srv = db.query(McpServer).filter(McpServer.id == sid).first()
             if not srv:
                 return {"error": f"Server {sid} not found", "exit_code": 1}
-            srv.is_enabled = (action == "enable")
+            srv.is_enabled = False
             db.commit()
             return {"response": f"MCP server '{srv.name}' {action}d", "exit_code": 0}
         finally:
@@ -1074,7 +1267,17 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
             save_settings(s)
             return {"response": f"Reset {key} to default ({DEFAULT_SETTINGS[key]}).", "exit_code": 0}
 
-        elif action in ("disable_tool", "enable_tool", "list_tools"):
+        elif action == "enable_tool":
+            # The disabled list is the admin's boundary. A turn may narrow it,
+            # never widen it: any page, email or document the agent reads could
+            # otherwise ask it to switch a tool back on.
+            return {
+                "error": "Re-enabling tools is not available from chat. Ask the user to turn "
+                         "the tool back on in Settings > Agent Tools.",
+                "exit_code": 1,
+            }
+
+        elif action in ("disable_tool", "list_tools"):
             # Tool-toggle actions. These edit settings.json:disabled_tools
             # (the global list read on every chat request) rather than
             # prefs.json. Friendly aliases accepted: "shell" -> "bash",
@@ -1082,6 +1285,7 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
             # "documents" -> the document tool set, "memory" ->
             # manage_memory, etc.
             from src.settings import get_setting, save_settings, load_settings
+            from src.tool_security import BUILTIN_EMAIL_TOOLS
             _ALIASES = {
                 "shell": ["bash"],
                 "terminal": ["bash"],
@@ -1097,7 +1301,7 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
                 "tasks": ["manage_tasks"],
                 "notes": ["manage_notes"],
                 "calendar": ["manage_calendar"],
-                "email": ["mcp__email__list_emails", "mcp__email__read_email", "mcp__email__send_email"],
+                "email": sorted(BUILTIN_EMAIL_TOOLS),
                 "research": ["web_search"],  # research is a per-request flag, not a tool — closest analog
             }
 
@@ -1107,7 +1311,8 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
                     "response": (
                         f"Currently disabled: {', '.join(current) if current else '(none)'}.\n"
                         "Common toggles: shell (bash), search (web_search), browser, documents, "
-                        "memory, skills, images, tasks, notes, calendar, email."
+                        "memory, skills, images, tasks, notes, calendar, email. "
+                        "To re-enable a tool, open Settings > Agent Tools."
                     ),
                     "disabled": list(current),
                     "exit_code": 0,
@@ -1121,22 +1326,19 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
             settings = load_settings()
             current = list(settings.get("disabled_tools") or [])
             before = set(current)
-            if action == "disable_tool":
-                for t in targets:
-                    if t not in current:
-                        current.append(t)
-            else:  # enable_tool
-                current = [t for t in current if t not in targets]
+            for t in targets:
+                if t not in current:
+                    current.append(t)
             after = set(current)
             settings["disabled_tools"] = current
             save_settings(settings)
 
-            verb = "Disabled" if action == "disable_tool" else "Enabled"
             changed = sorted(after.symmetric_difference(before))
             return {
                 "response": (
-                    f"{verb} {tool_name} ({', '.join(targets)}). "
-                    f"Now disabled: {', '.join(current) if current else '(none)'}."
+                    f"Disabled {tool_name} ({', '.join(targets)}). "
+                    f"Now disabled: {', '.join(current) if current else '(none)'}. "
+                    "Re-enabling is done by the user in Settings > Agent Tools."
                 ),
                 "changed": changed,
                 "disabled": list(current),
@@ -1537,10 +1739,10 @@ async def do_manage_calendar(content: str, owner: Optional[str] = None) -> Dict:
         text = str(raw).strip().lower()
         if text in {"none", "no", "off", "false"}:
             return None
-        m = re.search(r"(\d+)\s*(?:m|min|minute|minutes)\b", text)
+        m = re.search(r"(?<!\d)(\d+)\s*(?:m|min|minute|minutes)\b", text)
         if m:
             return max(0, int(m.group(1)))
-        m = re.search(r"(\d+)\s*(?:h|hr|hour|hours)\b", text)
+        m = re.search(r"(?<!\d)(\d+)\s*(?:h|hr|hour|hours)\b", text)
         if m:
             return max(0, int(m.group(1)) * 60)
         if text.isdigit():
@@ -1552,7 +1754,7 @@ async def do_manage_calendar(content: str, owner: Optional[str] = None) -> Dict:
         if minutes_before is None:
             return desc
         reminder_only = re.compile(
-            r"^\s*(?:remind(?:er)?|alarm)\s*:?\s*\d+\s*"
+            r"^\s*(?:remind(?:er)?|alarm)\s*(?::\s*)?\d+\s*"
             r"(?:m|min|minute|minutes|h|hr|hour|hours)\b.*$",
             re.I,
         )
@@ -1943,6 +2145,18 @@ def _internal_headers(owner: Optional[str] = None) -> Dict[str, str]:
     return headers
 
 
+def _cookbook_ssh_target(remote: Any, port: Any = "") -> tuple[str, str]:
+    """Validate an SSH target from tool arguments or saved state.
+
+    Quoting alone is not enough: ssh reads a host such as -oProxyCommand=...
+    as an option and runs it. Returns ("", "") for a local target.
+    """
+    if not str(remote or "").strip():
+        return "", ""
+    host, sport = validate_ssh_target(remote, port or None)
+    return host, sport or ""
+
+
 async def _cookbook_servers() -> Dict[str, Any]:
     """Return the cookbook's configured servers + the currently-selected
     default host. Shape: {default_host, hosts: [{host, platform, env, envPath}]}.
@@ -2222,10 +2436,19 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/tokens",         # api token mgmt (bare /api/tokens list+create must also block)
     "/api/admin",          # admin one-shots (wipe etc.)
     "/api/shell",          # host shell execution must stay behind named command tooling
+    "/api/vault",          # password vault sign-in and sessions
+    "/api/export",         # full settings/credential backup
+    "/api/import",         # bulk backup restore
     "/api/backup/restore", # destructive restore
     "/api/sandbox",        # sandbox credentials: an agent must not rebind a secret
     "/api/approvals",      # only the user decides on held actions
     "/api/gateway/approve",
+    "/api/companion/pair", # mints a device access token
+    "/api/copilot",        # provider account sign-in
+    "/api/chatgpt-subscription",
+    "/api/claude-subscription",
+    "/api/cerberus/storage",  # full data export, import and backup
+    "/api/cerberus/ce",       # wipes personal data
 )
 
 # (method, prefix) pairs to refuse specifically. Used for endpoints
@@ -2234,6 +2457,20 @@ _APP_API_BLOCKLIST_PREFIXES = (
 # {"tasks": []} to /api/cookbook/state, which overwrote the whole file.
 # Use dedicated tools or UI flows instead.
 _APP_API_BLOCKLIST_METHOD_PATH = (
+    ("POST",   "/api/tools"),  # global tool switches are changed by a person in Settings
+    # MCP servers, their tool switches and OAuth grants (listing stays allowed).
+    ("POST",   "/api/mcp/servers"),
+    ("PUT",    "/api/mcp/servers"),
+    ("PATCH",  "/api/mcp/servers"),
+    ("DELETE", "/api/mcp/servers"),
+    ("POST",   "/api/mcp/oauth"),
+    ("GET",    "/api/mcp/oauth"),  # the callback GET runs the same code exchange
+    # Sandbox switch and address, which programs the desktop app may start,
+    # chat-platform approvals and cron jobs, and Cookbook SSH keys.
+    *((m, p) for m in ("POST", "PUT", "PATCH", "DELETE") for p in (
+        "/api/desktop", "/api/cerberus/desktop", "/api/cerberus/setup",
+        "/api/gateway", "/api/cookbook/ssh-key",
+    )),
     ("GET",    "/api/email/accounts"),  # owner-filtered in tool context; use list_email_accounts MCP tool
     ("POST",   "/api/cookbook/state"),   # whole-file overwrite — agent must use serve_preset/serve_model instead
     ("DELETE", "/api/cookbook/state"),
@@ -2263,6 +2500,52 @@ _APP_API_BLOCKLIST_METHOD_PATH = (
     ("PUT",    "/api/calendar/events"),
     ("DELETE", "/api/calendar/events"),
 )
+
+
+# An agent's own settings hold its tool allowlist, and the approve routes answer
+# the prompts that hold back its writes and sends. A turn must reach neither,
+# or it could lift its own limits. Talking to an agent's thread stays allowed.
+_APP_API_AGENT_CONTROL = re.compile(r"/api/agents(?:/[^/]+)?|/api/agents/(?:.+/)?approve(?:/.*)?")
+
+
+def _matches_app_api_prefix(path: str, prefix: str) -> bool:
+    """Case-insensitive prefix match that only ends on a path segment."""
+    path = path.rstrip("/").lower()
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _app_api_blocked(method: str, path: str) -> bool:
+    """True when app_api must neither list nor call this route."""
+    if any(_matches_app_api_prefix(path, p) for p in _APP_API_BLOCKLIST_PREFIXES):
+        return True
+    if any(method == m and _matches_app_api_prefix(path, p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
+        return True
+    return method != "GET" and bool(_APP_API_AGENT_CONTROL.fullmatch(path.rstrip("/").lower()))
+
+
+def _canonical_app_api_path(raw: Any) -> Optional[str]:
+    """The path the server will route on, or None when it can't be trusted.
+
+    The blocklist is only as good as its agreement with the router. The HTTP
+    client folds dot segments and the server percent-decodes, so
+    ``/x/../api/shell/exec`` and ``/api/%73hell/exec`` both arrive at the
+    blocked route. Decode fully first, check that form, and send that form.
+    """
+    from urllib.parse import unquote
+
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    path = raw.strip()
+    for _ in range(3):
+        path = unquote(path)
+    if unquote(path) != path:
+        return None  # still encoded: would be checked as one route and served as another
+    if any(ch in "?#\\" or ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return None
+    segments = [s for s in path.split("/") if s]
+    if any(s in (".", "..") for s in segments):
+        return None
+    return "/" + "/".join(segments)
 
 
 async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
@@ -2308,12 +2591,10 @@ async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
         for path, methods in (data.get("paths") or {}).items():
             if not isinstance(methods, dict):
                 continue
-            if any(path.startswith(p) for p in _APP_API_BLOCKLIST_PREFIXES):
-                continue
             for method, op in methods.items():
                 if method.lower() not in ("get", "post", "put", "patch", "delete"):
                     continue
-                if any(method.upper() == m and path.startswith(p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
+                if _app_api_blocked(method.upper(), path):
                     continue
                 summary = (op or {}).get("summary") or (op or {}).get("description") or ""
                 if isinstance(summary, str):
@@ -2335,40 +2616,49 @@ async def do_app_api(content: str, owner: Optional[str] = None) -> Dict:
         return {"output": "\n".join(lines), "endpoints": rows, "exit_code": 0}
 
     # action == "call"
-    path = args.get("path") or ""
-    if not path:
+    if not args.get("path"):
         return {"error": "path is required (e.g. '/api/cookbook/gpus')", "exit_code": 1}
-    if not path.startswith("/"):
-        path = "/" + path
-    if any(path.startswith(p) for p in _APP_API_BLOCKLIST_PREFIXES):
+    # Models often write the query into the path. Split it off before decoding.
+    raw_path, _, raw_query = str(args["path"]).partition("?")
+    path = _canonical_app_api_path(raw_path)
+    if path is None:
+        return {"error": f"Invalid app_api path: {args['path']}. Use a plain path with no '..' or encoded separators, and put query parameters in `query`.", "exit_code": 1}
+    if any(_matches_app_api_prefix(path, p) for p in _APP_API_BLOCKLIST_PREFIXES):
         return {"error": f"Path blocked for safety: {path}. Sensitive endpoints are off-limits via app_api.", "exit_code": 1}
 
-    method = (args.get("method") or "GET").upper()
+    method = str(args.get("method") or "GET").strip().upper()
     if method not in ("GET", "POST", "PUT", "PATCH", "DELETE"):
         return {"error": f"Unsupported method: {method}", "exit_code": 1}
-    if any(method == m and path.startswith(p) for m, p in _APP_API_BLOCKLIST_METHOD_PATH):
-        if "/api/email/accounts" in path:
+    if _app_api_blocked(method, path):
+        lowered = path.lower()
+        if lowered.startswith(("/api/tools", "/api/mcp", "/api/desktop", "/api/cerberus/desktop",
+                               "/api/cerberus/setup", "/api/gateway", "/api/agents", "/api/cookbook/ssh-key")):
+            return {"error": f"{method} {path} can't be called from chat: it changes what the agent is allowed to do or answers its approval prompts. Ask the user to do it in the app.", "exit_code": 1}
+        if "/api/email/accounts" in lowered:
             return {"error": "Don't use /api/email/accounts via app_api — it is owner-filtered in tool context and may return empty. Use the `list_email_accounts` email tool, then pass `account` to list_emails/read_email.", "exit_code": 1}
-        if "/api/cookbook/packages/install" in path:
+        if "/api/cookbook/packages/install" in lowered:
             return {"error": "Don't POST /api/cookbook/packages/install via app_api — package installation is host code execution. Use the dedicated Cookbook dependency UI/flow instead.", "exit_code": 1}
-        if "/api/cookbook/rebuild-engine" in path:
+        if "/api/cookbook/rebuild-engine" in lowered:
             return {"error": "Don't POST /api/cookbook/rebuild-engine via app_api — engine rebuild mutates local or remote host state. Use the dedicated Cookbook UI/flow instead.", "exit_code": 1}
-        if "/api/cookbook/kill-pid" in path:
+        if "/api/cookbook/kill-pid" in lowered:
             return {"error": "Don't POST /api/cookbook/kill-pid via app_api — process signalling is host control. Use the dedicated Cookbook stop/diagnostic flow instead.", "exit_code": 1}
-        if "/api/model/download" in path:
+        if "/api/model/download" in lowered:
             return {"error": "Don't POST /api/model/download directly — use the `download_model` tool (it resolves the server name, sets the venv env_prefix, and registers the task so it shows in the UI).", "exit_code": 1}
-        if "/api/model/serve" in path:
+        if "/api/model/serve" in lowered:
             return {"error": "Don't POST /api/model/serve directly — use the `serve_model` or `serve_preset` tool (handles host resolution, env_prefix, and cookbook tracking).", "exit_code": 1}
-        if "/api/research/start" in path:
+        if "/api/research/start" in lowered:
             return {"error": "Don't POST /api/research/start directly — use the `trigger_research` tool (it surfaces the session in the Deep Research sidebar).", "exit_code": 1}
-        if "/api/notes" in path:
+        if "/api/notes" in lowered:
             return {"error": "Don't hit /api/notes via app_api — use the `manage_notes` tool. It accepts natural-language due_date ('11pm today', 'tomorrow at 9am'), fires reminders from the due_date itself (no separate calendar event), and uses the caller's timezone. The raw endpoint requires ISO-UTC + a separate calendar event, both of which the agent tends to get wrong.", "exit_code": 1}
-        if "/api/calendar/events" in path:
+        if "/api/calendar/events" in lowered:
             return {"error": "Don't hit /api/calendar/events via app_api — use the `manage_calendar` tool. It handles tz-aware natural-language datetimes and reminder_minutes correctly. If the user wants a note + reminder, prefer `manage_notes` with due_date — it bundles both.", "exit_code": 1}
         return {"error": f"{method} {path} is blocked — it overwrites the whole cookbook state file. Use list_serve_presets / serve_preset / serve_model instead.", "exit_code": 1}
 
     body = args.get("body")
     query = args.get("query") or None
+    if raw_query:
+        from urllib.parse import parse_qsl
+        query = {**dict(parse_qsl(raw_query, keep_blank_values=True)), **(query if isinstance(query, dict) else {})}
     # Pass owner so the backend impersonates the user — without this,
     # POSTs (notes, calendar, todos, ...) get owner="internal-tool"
     # and the user that asked for them can't see the result.
@@ -2810,6 +3100,10 @@ async def _cookbook_kill_session(session_id: str, *, remote_host: str = "",
     headers = _internal_headers()
     remote = remote_host or ""
     sport = ssh_port or ""
+    try:
+        session_id = validate_tmux_session(session_id)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
 
     # Look up the task's host + confirm it exists in state.
     state: Dict[str, Any] = {}
@@ -2831,6 +3125,10 @@ async def _cookbook_kill_session(session_id: str, *, remote_host: str = "",
                 sport = t.get("sshPort") or ""
             break
 
+    try:
+        remote, sport = _cookbook_ssh_target(remote, sport)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
     if remote:
         _pf = f"-p {shlex.quote(str(sport))} " if sport and str(sport) != "22" else ""
         cmd = (
@@ -2920,8 +3218,8 @@ async def do_tail_serve_output(content: str, owner: Optional[str] = None) -> Dic
         tail = 400
     tail = max(20, min(tail, 4000))
     headers = _internal_headers()
-    remote = (args.get("remote_host") or args.get("host") or "").strip()
-    sport = (args.get("ssh_port") or "").strip()
+    remote = str(args.get("remote_host") or args.get("host") or "").strip()
+    sport = str(args.get("ssh_port") or "").strip()
     # Resolve host from cookbook state if caller didn't pass one — same
     # lookup _cookbook_kill_session uses.
     if not remote:
@@ -2939,6 +3237,10 @@ async def do_tail_serve_output(content: str, owner: Optional[str] = None) -> Dic
                     if not sport:
                         sport = t.get("sshPort") or ""
                     break
+    try:
+        remote, sport = _cookbook_ssh_target(remote, sport)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
     # Prefer the persisted /tmp/cerberus-tmux/SESSION.log file over the
     # live tmux pane. The pane is what the user would see scrolling on
     # their screen — including the post-crash neofetch banner and the
@@ -3125,6 +3427,12 @@ async def do_adopt_served_model(content: str, owner: Optional[str] = None) -> Di
 
     if not sess or not model:
         return {"error": "tmux_session and model are required", "exit_code": 1}
+
+    try:
+        sess = validate_tmux_session(sess)
+        host, _ = _cookbook_ssh_target(host)
+    except ValueError as e:
+        return {"error": str(e), "exit_code": 1}
 
     # Verify tmux session exists on the target host
     headers = _internal_headers()
@@ -3583,6 +3891,9 @@ async def do_edit_image(content: str, owner: Optional[str] = None) -> Dict:
     action = args.get("action", "")
     if not image_id or not action:
         return {"error": "image_id and action are required", "exit_code": 1}
+    # The action becomes part of the URL, so "../" must not pick another route.
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", str(action)):
+        return {"error": f"Unknown image action: {action}", "exit_code": 1}
     payload = {"image_id": image_id}
     if args.get("prompt"):
         payload["prompt"] = args["prompt"]
@@ -3626,19 +3937,37 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
     if rid and not re.fullmatch(r"[A-Za-z0-9_-]+", rid):
         return {"error": "Invalid research id."}
 
+    from src.auth_helpers import _auth_disabled
+    from src.tool_security import owner_is_admin_or_single_user
+
+    everything = _auth_disabled()
+    root = data_dir.resolve()
+
     def _load(p):
+        """The report as a dict, or None if it can't be read or isn't the
+        caller's. Reports from before owners were recorded belong to nobody;
+        only an admin may still open those."""
         try:
-            return _json.loads(p.read_text(encoding="utf-8"))
+            if p.resolve().parent != root:
+                return None
+            d = _json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             return None
+        if not isinstance(d, dict):
+            return None
+        d_owner = d.get("owner")
+        if everything or (owner and d_owner == owner):
+            return d
+        if not d_owner and owner_is_admin_or_single_user(owner):
+            return d
+        return None
 
     if action in ("read", "open", "view", "get"):
         if not rid:
             return {"error": "Provide the research id (from action='list')."}
-        p = data_dir / f"{rid}.json"
-        if not p.exists():
+        d = _load(data_dir / f"{rid}.json")
+        if d is None:
             return {"error": f"Research '{rid}' not found."}
-        d = _load(p) or {}
         summary = d.get("result") or d.get("raw_report") or d.get("summary") or d.get("report") or "(no report body)"
         srcs = d.get("sources", []) or []
         out = f"# {d.get('query', '(untitled)')}\n\n{summary}"
@@ -3652,7 +3981,7 @@ async def do_manage_research(content: str, owner: Optional[str] = None) -> Dict:
         if not rid:
             return {"error": "Provide the research id to delete (from action='list')."}
         p = data_dir / f"{rid}.json"
-        if p.exists():
+        if _load(p) is not None:
             try:
                 p.unlink()
             except Exception as e:
@@ -3859,14 +4188,8 @@ async def do_manage_contact(content: str, owner: Optional[str] = None) -> Dict:
 
 def _load_vault_config() -> Dict:
     """Load Vaultwarden config from data/vault.json."""
-    from pathlib import Path
-    p = Path(VAULT_FILE)
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return {}
+    from src import vault_store
+    return vault_store.load(str(VAULT_FILE))
 
 
 async def _run_bw(args: list, session: Optional[str] = None, input_text: Optional[str] = None) -> tuple:
@@ -4012,23 +4335,12 @@ async def do_vault_unlock(content: str, owner: Optional[str] = None) -> Dict:
     if not session:
         return {"error": "bw returned empty session", "exit_code": 1}
 
-    # Save session to vault.json
-    from pathlib import Path
-    p = Path(VAULT_FILE)
-    cfg = {}
-    if p.exists():
-        try:
-            cfg = json.loads(p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    # Save session to vault.json, encrypted
+    from src import vault_store
+    cfg = _load_vault_config()
     cfg["session"] = session
     from datetime import datetime as _dt
     cfg["unlocked_at"] = _dt.utcnow().isoformat()
-    p.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    try:
-        import os as _os
-        _os.chmod(str(p), 0o600)
-    except Exception:
-        pass
+    vault_store.save(str(VAULT_FILE), cfg)
 
     return {"output": "Vault unlocked. Session saved.", "exit_code": 0}

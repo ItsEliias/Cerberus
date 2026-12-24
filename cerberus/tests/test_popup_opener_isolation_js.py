@@ -20,7 +20,9 @@ def test_html_code_runner_detaches_opener_before_document_write():
     assert match
     body = match.group("body")
     assert "win.opener = null" in body
-    assert body.index("win.opener = null") < body.index("win.document.write(code)")
+    assert body.index("win.opener = null") < body.index("win.document.write(")
+    # The code itself only ever reaches the sandboxed frame.
+    assert "win.document.write(code)" not in body
 
 
 def test_compare_print_popup_detaches_opener_before_document_write():

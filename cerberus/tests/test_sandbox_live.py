@@ -14,6 +14,8 @@ import os
 import shutil
 import subprocess
 import time
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -95,3 +97,14 @@ print(json.dumps({"seen": token, "limit": json.load(urllib.request.urlopen(req, 
     leaked = reply["seen"] != sc.PLACEHOLDER
     assert not leaked, "the sandbox was given something other than the placeholder"
     assert reply["limit"] > 60
+
+
+@pytest.mark.parametrize("key", ["cerberus-local-dev", ""])
+def test_the_server_refuses_the_old_shared_key(key):
+    request = urllib.request.Request(
+        sb.SANDBOX_URL + "/v1/sandboxes", headers={"OPEN-SANDBOX-API-KEY": key})
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        urllib.request.urlopen(request, timeout=10)
+    assert refused.value.code == 401
+    request.add_header("OPEN-SANDBOX-API-KEY", sb.sandbox_api_key())
+    assert urllib.request.urlopen(request, timeout=10).status == 200

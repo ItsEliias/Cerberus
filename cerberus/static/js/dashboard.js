@@ -551,7 +551,7 @@ async function _loadSessions() {
       const title = s.title || s.name || 'Untitled Session';
       const time  = s.updated_at || s.created_at || '';
       const rel   = time ? _relTime(time) : '';
-      return `<button class="dash-activity-item" data-id="${s.id || ''}" data-title="${_esc(title).toLowerCase()}" title="${_esc(title)}"
+      return `<button class="dash-activity-item" data-id="${_esc(s.id || '')}" data-title="${_esc(title).toLowerCase()}" title="${_esc(title)}"
                       style="animation-delay:${i * 55}ms">
         <span class="dash-activity-dot"></span>
         <span class="dash-activity-title">${_esc(title)}</span>
@@ -619,7 +619,7 @@ async function _loadAgents() {
         ? agents.slice(0, 6).map(a => {
             const s = a.status || 'idle';
             return `<div class="dash-agent-row">
-              <span class="dash-agent-dot dash-agent-dot--${s}"></span>
+              <span class="dash-agent-dot dash-agent-dot--${_esc(s)}"></span>
               <span class="dash-agent-name">${_esc(a.name || a.id || 'Agent')}</span>
               <span class="dash-agent-status">${_esc(s).toUpperCase()}</span>
             </div>`;

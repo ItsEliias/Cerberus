@@ -757,7 +757,7 @@ function _renderSessionListImpl() {
 
   // Get saved order from localStorage
   const savedOrder = Storage.get('session-order');
-  let orderedSessions = sessions.filter(s => !s.archived && s.folder !== 'Assistant' && !_isIncognitoSession(s.id) && (s.name || '').trim() !== 'Nobody' && (s.name || '').trim() !== 'Incognito');
+  let orderedSessions = sessions.filter(s => !s.archived && s.folder !== 'Assistant' && !_isIncognitoSession(s.id) && (s.message_count || !['Nobody', 'Incognito'].includes((s.name || '').trim())));
 
   if (savedOrder) {
     try {
@@ -2318,7 +2318,8 @@ function _showDropdown(anchorEl, items) {
   for (const item of items) {
     const row = document.createElement('div');
     row.className = 'dropdown-item-compact' + (item.danger ? ' dropdown-item-danger' : '');
-    row.innerHTML = '<span>' + item.label + '</span>';
+    row.innerHTML = '<span></span>';
+    row.firstChild.textContent = item.label;
     row.addEventListener('click', (e) => {
       e.stopPropagation();
       close();
@@ -2570,7 +2571,7 @@ function _arcRenderCard(s) {
   const modelShort = uiModule.esc((s.model || '').split('/').pop());
   const msgCount = s.message_count || 0;
   const checkboxHtml = _arc.selectMode
-    ? `<input type="checkbox" class="memory-select-cb archive-checkbox" data-sid="${s.id}" ${_arc.selected.has(s.id) ? 'checked' : ''}>`
+    ? `<input type="checkbox" class="memory-select-cb archive-checkbox" data-sid="${uiModule.esc(s.id)}" ${_arc.selected.has(s.id) ? 'checked' : ''}>`
     : '';
 
   card.innerHTML = `

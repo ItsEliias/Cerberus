@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.cerberus_config import data_dir, load_projects, save_projects
+from src.text_scanning import outer_span
 from src.cerberus_project_index import (
     diff_indexes,
     index_project,
@@ -290,11 +290,11 @@ def _build_llm_prompt(project: Dict[str, Any], extracts: List[Dict[str, Any]], m
 def _parse_llm_json(text: str) -> Optional[Dict[str, Any]]:
     if not text:
         return None
-    m = re.search(r"\{[\s\S]*\}", text)
-    if not m:
+    object_text = outer_span(text, "{", "}")
+    if object_text is None:
         return None
     try:
-        data = json.loads(m.group(0))
+        data = json.loads(object_text)
         return data if isinstance(data, dict) else None
     except json.JSONDecodeError:
         return None

@@ -1,9 +1,10 @@
 """Webhook, API Token, and sync chat routes."""
 
-import asyncio
+import ipaddress
 import uuid
 import logging
 from typing import Optional
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Form
@@ -11,7 +12,8 @@ from pydantic import BaseModel, Field
 
 from core.database import SessionLocal, Webhook, ModelEndpoint
 from src.auth_helpers import owner_filter
-from src.url_security import validate_public_http_url
+from src.url_safety import AsyncPinnedTransport, model_block_private, public_models_only
+from src.url_security import _INTERNAL_SUFFIXES, validate_public_http_url
 from src.webhook_manager import WebhookManager, validate_webhook_url, validate_events
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,30 @@ def _select_api_chat_fallback_endpoint(db, token_owner: Optional[str]):
         query = owner_filter(query, ModelEndpoint, token_owner)
         return query.order_by(ModelEndpoint.owner.desc(), ModelEndpoint.created_at).first()
     return query.filter(ModelEndpoint.owner == None).order_by(ModelEndpoint.created_at).first()  # noqa: E711
+
+
+def _must_stay_public(endpoint_url: str) -> bool:
+    """True when a session's endpoint may have come from an API token.
+
+    A token can start a session on any base_url that is public at that moment,
+    and the session keeps it. Its DNS record can point at the LAN by the next
+    call, so those calls are held to public addresses. Endpoints an admin saved
+    and names that only resolve locally are not affected.
+    """
+    host = (urlparse(endpoint_url or "").hostname or "").lower()
+    if "." not in host or host.endswith(_INTERNAL_SUFFIXES):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False  # nothing to re-resolve
+    except ValueError:
+        pass
+    db = SessionLocal()
+    try:
+        saved = {(urlparse(ep.base_url or "").hostname or "").lower() for ep in db.query(ModelEndpoint).all()}
+    finally:
+        db.close()
+    return host not in saved
 
 
 def _caller_owns_session(sess_owner, caller) -> bool:
@@ -335,7 +361,9 @@ def setup_webhook_routes(
 
             if model == "auto":
                 try:
-                    async with httpx.AsyncClient(timeout=5) as client:
+                    async with httpx.AsyncClient(
+                        timeout=5, transport=AsyncPinnedTransport(block_private=model_block_private())
+                    ) as client:
                         models_url = build_models_url(base_url)
                         hdrs = build_headers(api_key, base_url)
                         if models_url:
@@ -374,17 +402,18 @@ def setup_webhook_routes(
 
         messages = [{"role": m.role, "content": m.content} for m in sess.history]
 
-        reply = await llm_call_async(
-            sess.endpoint_url, sess.model, messages,
-            headers=sess.headers, timeout=120,
-        )
+        with public_models_only(_must_stay_public(sess.endpoint_url)):
+            reply = await llm_call_async(
+                sess.endpoint_url, sess.model, messages,
+                headers=sess.headers, timeout=120,
+            )
         sess.add_message(ChatMessage("assistant", reply))
         session_manager.save_sessions()
 
-        asyncio.create_task(webhook_manager.fire("chat.completed", {
+        webhook_manager.fire_and_forget("chat.completed", {
             "session_id": session_id, "model": sess.model,
             "user_message": message[:2000], "response": reply[:2000],
-        }))
+        })
 
         return {"response": reply, "session_id": session_id, "model": sess.model}
 

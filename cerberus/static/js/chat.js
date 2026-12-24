@@ -1914,7 +1914,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                           }
                           continue;
                         }
-                        const _card = _aw.querySelector('.attach-card[data-name="' + (_att.name || '').replace(/"/g, '\\"') + '"]');
+                        const _card = _aw.querySelector('.attach-card[data-name="' + CSS.escape(_att.name || '') + '"]');
                         const _iw = document.createElement('div');
                         _iw.className = 'attach-image-preview';
                         _iw.dataset.fileId = _att.id;
@@ -1939,7 +1939,7 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
                         }
                         if (_card) _card.replaceWith(_iw); else _aw.appendChild(_iw);
                       } else {
-                        const _card = _aw.querySelector('.attach-card[data-name="' + (_att.name || '').replace(/"/g, '\\"') + '"]');
+                        const _card = _aw.querySelector('.attach-card[data-name="' + CSS.escape(_att.name || '') + '"]');
                         if (_card && _att.id) {
                           _card.dataset.fileId = _att.id;
                           _card.style.cursor = 'pointer';
@@ -4185,7 +4185,13 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
     if (newIdx < 0 || newIdx >= variants.length) return;
     const v = variants[newIdx];
     const body = msgElement.querySelector('.body');
-    if (body) body.innerHTML = v.html;
+    // Variants are stored with the message and can arrive in an imported chat,
+    // so render from the raw text instead of trusting the saved HTML.
+    if (body) {
+      body.innerHTML = v.raw
+        ? markdownModule.processWithThinking(markdownModule.squashOutsideCode(v.raw))
+        : markdownModule.sanitizeAllowedHtml(v.html || '');
+    }
     msgElement.dataset.raw = v.raw;
     msgElement.dataset.variantIndex = String(newIdx);
     if (window.hljs) {

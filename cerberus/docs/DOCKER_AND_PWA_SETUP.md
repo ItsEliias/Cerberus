@@ -52,9 +52,10 @@ cp .env.example .env            # then edit secrets (see below)
 docker compose up -d            # starts cerberus + opensandbox + chromadb + searxng
 ```
 
-### 2. Set a real sandbox API key (server)
+### 2. The sandbox API key (server)
 
-In `.env`, replace the dev placeholder:
+The server makes a random key on first start and keeps it in
+`data/sandbox_api_key`. To choose your own instead, set it in `.env`:
 
 ```bash
 OPENSANDBOX_API_KEY=<a long random secret>
@@ -90,7 +91,7 @@ In the app: **Settings → Sandbox** (admin only) →
 
 1. Tick **Enable sandboxed code execution**.
 2. **Sandbox server URL** → `http://<server-ip>:8090`
-3. **API key** → the `OPENSANDBOX_API_KEY` from step 2.
+3. **API key** → the key from step 2.
 4. *(optional)* **Vector store URL** → `http://<server-ip>:8100`,
    **SearXNG URL** → `http://<server-ip>:8080`.
 5. **Save**, then **restart** Cerberus (settings apply on next launch).
@@ -131,7 +132,7 @@ sudo usermod -aG docker $USER      # then log out/in of the Linux container
 ```bash
 git clone https://github.com/ItsEliias/Cerberus.git
 cd Cerberus/cerberus
-cp .env.example .env                # set OPENSANDBOX_API_KEY
+cp .env.example .env
 docker compose up -d
 ```
 
@@ -266,7 +267,8 @@ The first sandbox after that is slower while Docker downloads the new images.
 - **Windows firewall / LAN:** allow inbound `7000`/`8090` on the server, and make
   sure the client is on the same network (or tailnet).
 - **API key mismatch:** the client's Settings → Sandbox key must equal the
-  server's `OPENSANDBOX_API_KEY`.
+  server's `OPENSANDBOX_API_KEY`, or `data/sandbox_api_key` on the server if
+  that isn't set.
 - **Settings didn't take effect:** they apply on the **next launch** — fully quit
   and reopen Cerberus.
 

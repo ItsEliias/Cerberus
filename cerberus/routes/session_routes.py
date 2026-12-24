@@ -12,7 +12,9 @@ from core.models import ChatMessage
 from src.request_models import SessionResponse
 from core.database import Session as DbSession, SessionLocal, Document, GalleryImage, utcnow_naive
 from src.auth_helpers import get_current_user, effective_user, _auth_disabled, owner_filter
-from src.session_actions import is_session_recently_active
+from src.session_actions import INCOGNITO_NAMES, is_session_recently_active, purge_incognito_sessions
+from src.text_helpers import strip_closed_think
+from src.text_scanning import fenced_body
 
 
 def _sanitize_export_filename(name: str) -> str:
@@ -213,39 +215,12 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
     @router.get("/sessions")
     def list_sessions(request: Request):
         user = effective_user(request)
-        # Lazy purge: incognito sessions are ephemeral by design — wipe leftovers
-        # from the DB and session_manager so they vanish on the next page refresh.
-        # BUT: skip sessions that were created within the last 10 minutes.
-        # Without that guard, the purge nukes the active "Nobody" session on the
-        # very first /api/sessions call after creation, killing the in-flight
-        # chat. The frontend's own _cleanupIncognitoSessions handler knows which
-        # session is current and won't delete the live one — this server-side
-        # purge exists only to catch ghosts the frontend missed (tab close,
-        # crash). Only clean up rows old enough to be definitely orphaned.
+        # Lazy purge of incognito leftovers the frontend missed (tab closed,
+        # crash). Idle ones only, so the live "Nobody" chat isn't removed.
         try:
-            from datetime import datetime as _dt, timedelta as _td
-            _cutoff = _dt.utcnow() - _td(minutes=10)
-            _purge_db = SessionLocal()
-            try:
-                from core.database import ChatMessage as _DbMsg
-                _ghosts = _purge_db.query(DbSession).filter(
-                    DbSession.name.in_(("Nobody", "Incognito")),
-                    DbSession.created_at < _cutoff,
-                ).all()
-                for _g in _ghosts:
-                    _purge_db.query(_DbMsg).filter(_DbMsg.session_id == _g.id).delete()
-                    _purge_db.delete(_g)
-                    if hasattr(session_manager, "delete_session"):
-                        try:
-                            session_manager.delete_session(_g.id)
-                        except Exception:
-                            pass
-                if _ghosts:
-                    _purge_db.commit()
-            finally:
-                _purge_db.close()
-        except Exception:
-            pass
+            purge_incognito_sessions(session_manager, user)
+        except Exception as e:
+            logger.warning("Incognito purge skipped: %s", e)
         user_sessions = session_manager.get_sessions_for_user(user)
         # Fetch folder info from DB for each session
         db = SessionLocal()
@@ -311,7 +286,8 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
                      "message_count": msg_count_map.get(s.id, 0)}
                     for s in user_sessions.values()
                     if not s.archived
-                    and (s.name or "").strip() not in ("Nobody", "Incognito")
+                    # A chat renamed to "Nobody" that has saved messages is real.
+                    and ((s.name or "").strip() not in INCOGNITO_NAMES or msg_count_map.get(s.id, 0))
                     and (s.name or "").strip() not in _HIDDEN_SYSTEM_SESSION_NAMES]
 
         return sessions
@@ -1131,14 +1107,6 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
                 # Never delete important sessions
                 if getattr(row, 'is_important', False):
                     continue
-                # Always delete incognito sessions during cleanup
-                if (row.name or "").strip() == "Incognito":
-                    should_delete = True
-                    deleted_throwaway += 1
-                    db.delete(row)
-                    if hasattr(session_manager, 'delete_session'):
-                        session_manager.delete_session(row.id)
-                    continue
                 if is_session_recently_active(row, now=cleanup_now):
                     continue
                 msg_count = _counts.get(row.id, 0)
@@ -1269,7 +1237,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
             text = raw.strip()
             # Reasoning models emit <think>…</think> (often containing { } that
             # would derail the brace scan) before the answer — drop it first.
-            text = re.sub(r'<think(?:ing)?>[\s\S]*?</think(?:ing)?>', '', text, flags=re.I).strip()
+            text = strip_closed_think(text).strip()
 
             def _loads_lenient(s):
                 """Parse JSON, retrying once with trailing commas stripped."""
@@ -1285,9 +1253,7 @@ def setup_session_routes(session_manager: SessionManager, config: dict, webhook_
             result = _loads_lenient(text)
             # Markdown code fence
             if result is None:
-                fence_match = re.search(r'```(?:json)?\s*\n?([\s\S]*?)```', text)
-                if fence_match:
-                    result = _loads_lenient(fence_match.group(1).strip())
+                result = _loads_lenient(fenced_body(text))
             # First { … last } block
             if result is None:
                 brace_start = text.find('{')

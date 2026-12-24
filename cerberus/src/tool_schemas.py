@@ -688,14 +688,14 @@ FUNCTION_TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "manage_mcp",
-            "description": "Manage MCP (Model Context Protocol) tool servers: list servers and their tools, add new servers, delete, enable/disable, reconnect, or list all available tools.",
+            "description": "Manage MCP (Model Context Protocol) tool servers: list servers and their tools, add a server whose command the operator has allowlisted, delete, disable, reconnect, or list all available tools. Interpreters and package runners (npx, uvx, python, ...) and re-enabling a disabled server are only available to the user in Settings > Integrations.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["list", "add", "delete", "enable", "disable", "reconnect", "list_tools"]},
-                    "server_id": {"type": "string", "description": "Server ID (for delete/enable/disable/reconnect)"},
+                    "action": {"type": "string", "enum": ["list", "add", "delete", "disable", "reconnect", "list_tools"]},
+                    "server_id": {"type": "string", "description": "Server ID (for delete/disable/reconnect)"},
                     "name": {"type": "string", "description": "Server name (for add)"},
-                    "command": {"type": "string", "description": "Command to run e.g. npx (for add)"},
+                    "command": {"type": "string", "description": "Bare name of an operator-allowlisted command (for add)"},
                     "args": {"type": "array", "items": {"type": "string"}, "description": "Command arguments (for add)"},
                     "env": {"type": "object", "description": "Environment variables (for add)"}
                 },
@@ -759,14 +759,14 @@ FUNCTION_TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "manage_settings",
-            "description": "Manage user preferences and settings. Use `disable_tool`/`enable_tool`/`list_tools` to turn individual tools on or off globally (e.g. shell, search, browser, documents, memory, skills, images, tasks, notes, calendar, email). Use list/get/set/delete for free-form preferences.",
+            "description": "Manage user preferences and settings. Use `disable_tool`/`list_tools` to turn individual tools off globally or list what is disabled (e.g. shell, search, browser, documents, memory, skills, images, tasks, notes, calendar, email). Use list/get/set/delete for free-form preferences.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["list", "get", "set", "delete", "disable_tool", "enable_tool", "list_tools"]},
+                    "action": {"type": "string", "enum": ["list", "get", "set", "delete", "disable_tool", "list_tools"]},
                     "key": {"type": "string", "description": "Setting key (for get/set/delete)"},
                     "value": {"description": "Setting value (for set) — can be string, number, boolean, or object"},
-                    "tool": {"type": "string", "description": "Tool name to disable/enable (for disable_tool/enable_tool). Accepts aliases: shell, search, browser, documents, memory, skills, images, tasks, notes, calendar, email — or a raw tool name like 'bash' or 'web_search'."}
+                    "tool": {"type": "string", "description": "Tool name to disable (for disable_tool); only the user can re-enable one, in Settings > Agent Tools. Accepts aliases: shell, search, browser, documents, memory, skills, images, tasks, notes, calendar, email — or a raw tool name like 'bash' or 'web_search'."}
                 },
                 "required": ["action"]
             }
@@ -1193,26 +1193,30 @@ def function_call_to_tool_block(name: str, arguments: str) -> Optional[ToolBlock
         else:
             args = json.loads(arguments) if isinstance(arguments, str) else arguments
     except (json.JSONDecodeError, TypeError):
-        logger.error(f"Failed to parse function call arguments for {name}: {arguments}")
+        logger.error("Failed to parse function call arguments for %s (%d chars)", name, len(str(arguments)))
         return None
 
     # Some models emit valid JSON that isn't an object (e.g. a bare array
     # ["ls -la"], string, or number) as the function arguments. Every branch
     # below assumes a dict and calls args.get(...), so a non-dict would raise
     # AttributeError and abort the whole agent stream. Coerce to {} instead.
-    if not isinstance(args, dict):
-        logger.warning(f"Non-object function call arguments for {name}: {args!r}; treating as empty")
-        args = {}
-
+    # Email tools are the exception: there, empty arguments mean "the default
+    # mailbox", so the malformed call is dropped.
     tool_type = _TOOL_NAME_MAP.get(name, name)
+    _BUILTIN_EMAIL_TOOLS = {"list_email_accounts", "send_email", "list_emails", "read_email", "reply_to_email",
+                            "archive_email", "delete_email", "mark_email_read", "bulk_email", "download_attachment"}
+    if not isinstance(args, dict):
+        if name in _BUILTIN_EMAIL_TOOLS or tool_type.startswith("mcp__email__"):
+            logger.warning("Non-object email function call arguments for %s (%s); rejecting", name, type(args).__name__)
+            return None
+        logger.warning("Non-object function call arguments for %s (%s); treating as empty", name, type(args).__name__)
+        args = {}
 
     # Allow MCP tools through (namespaced as mcp__serverid__toolname)
     if tool_type.startswith("mcp__"):
         content = json.dumps(args) if args else "{}"
         return ToolBlock(tool_type, content)
     # Email tools are implemented as MCP — route them to email
-    _BUILTIN_EMAIL_TOOLS = {"list_email_accounts", "send_email", "list_emails", "read_email", "reply_to_email",
-                            "archive_email", "delete_email", "mark_email_read", "bulk_email", "download_attachment"}
     if name in _BUILTIN_EMAIL_TOOLS:
         return ToolBlock(f"mcp__email__{name}", json.dumps(args) if args else "{}")
     if tool_type not in TOOL_TAGS:

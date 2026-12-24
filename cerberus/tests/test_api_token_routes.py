@@ -59,6 +59,8 @@ def token_routes_mod(monkeypatch):
     monkeypatch.setitem(sys.modules, "core.database", db_stub)
 
     # Force a fresh import so the route module binds to the stubbed core.database
+    # (the setitem makes sure the stubbed copy is dropped again afterwards).
+    monkeypatch.setitem(sys.modules, "routes.api_token_routes", None)
     monkeypatch.delitem(sys.modules, "routes.api_token_routes", raising=False)
 
     import routes.api_token_routes as mod  # noqa: PLC0415

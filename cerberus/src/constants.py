@@ -27,6 +27,7 @@ PRESETS_FILE = os.path.join(DATA_DIR, "presets.json")
 INTEGRATIONS_FILE = os.path.join(DATA_DIR, "integrations.json")
 CONTACTS_FILE = os.path.join(DATA_DIR, "contacts.json")
 APP_KEY_FILE = os.path.join(DATA_DIR, ".app_key")
+SANDBOX_API_KEY_FILE = os.path.join(DATA_DIR, "sandbox_api_key")  # written by the compose sandbox server
 EMBEDDING_ENDPOINT_FILE = os.path.join(DATA_DIR, "embedding_endpoint.json")
 COOKBOOK_STATE_FILE = os.path.join(DATA_DIR, "cookbook_state.json")
 BG_JOBS_FILE = os.path.join(DATA_DIR, "bg_jobs.json")
@@ -39,6 +40,9 @@ SCHEDULED_EMAILS_DB = os.path.join(DATA_DIR, "scheduled_emails.db")
 EMAIL_CACHE_DB = os.path.join(DATA_DIR, "email_cache.db")
 
 # Data subdirectories
+# The agent's own scratch space: the one part of DATA_DIR its shell starts in
+# and its file tools may write freely.
+AGENT_WORKSPACE_DIR = os.path.join(DATA_DIR, "agent_workspace")
 PERSONAL_UPLOADS_DIR = os.path.join(DATA_DIR, "personal_uploads")
 EMOJI_CACHE_DIR = os.path.join(DATA_DIR, "emoji_cache")
 RAG_DIR = os.path.join(DATA_DIR, "rag")

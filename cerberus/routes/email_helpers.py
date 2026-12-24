@@ -14,7 +14,6 @@ and `email_pollers.py` (the background loops):
 
 import os
 import imaplib
-import smtplib
 import email as email_mod
 import email.header
 import email.utils
@@ -33,9 +32,18 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 from src.auth_helpers import _auth_disabled, get_current_user, is_direct_loopback
+from src.mail_transport import PinnedIMAP4, PinnedIMAP4_SSL, PinnedSMTP, PinnedSMTP_SSL
+from src.email_tls import MailTLSError, explain_tls_errors, mail_ssl_context
+from src.imap_delete import move_uids
+from src.prompt_security import UNTRUSTED_CONTEXT_POLICY, untrusted_context_message
 from src.secret_storage import decrypt as _decrypt
+from src.url_safety import check_outbound_host, env_blocks_private
 
 logger = logging.getLogger(__name__)
+
+
+class EmailNotConfiguredError(ValueError):
+    """The requested mailbox does not exist, is disabled, or is not the caller's."""
 
 
 def _smtp_security_mode(cfg: dict) -> str:
@@ -55,24 +63,66 @@ def _send_smtp_message(cfg: dict, from_addr: str, recipients: list[str], message
     user = cfg.get("smtp_user") or ""
     password = cfg.get("smtp_password") or ""
     security = _smtp_security_mode(cfg)
+    private_blocked = env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS")
 
     if security == "ssl":
-        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+        with explain_tls_errors(host):
+            conn = PinnedSMTP_SSL(
+                host, port, timeout=timeout, context=mail_ssl_context(host), block_private=private_blocked)
+        with conn as smtp:
             if user and password:
                 smtp.login(user, password)
             smtp.sendmail(from_addr, recipients, message)
         return
 
-    with smtplib.SMTP(host, port, timeout=timeout) as smtp:
+    with PinnedSMTP(host, port, timeout=timeout, block_private=private_blocked) as smtp:
         if security == "starttls":
-            smtp.starttls()
+            with explain_tls_errors(host):
+                smtp.starttls(context=mail_ssl_context(host))
         if user and password:
             smtp.login(user, password)
         smtp.sendmail(from_addr, recipients, message)
 
 
+def _private_mail_hosts_blocked(owner: str) -> bool:
+    """Whether ``owner`` may point a mail account at a private address.
+
+    The server connects to the host for them and reports how it went, so for
+    signed-in non-admins that would be a way to probe the LAN. A local mail
+    server is normal for the admin and in single-user mode.
+    EMAIL_BLOCK_PRIVATE_IPS=true blocks it for everyone, =false for no one.
+    """
+    configured = os.environ.get("EMAIL_BLOCK_PRIVATE_IPS", "").strip().lower()
+    if configured in ("true", "false"):
+        return configured == "true"
+    if not owner or _auth_disabled():
+        return False
+    from core.auth import AuthManager
+    auth = AuthManager()
+    return bool(auth.is_configured) and not auth.is_admin(owner)
+
+
+def _check_mail_hosts(data: dict, owner: str, saved=None) -> str | None:
+    """Judge the mail hosts in ``data`` before they are saved or tested. Returns
+    an error message, or None. Hosts unchanged from ``saved`` keep working."""
+    private_blocked = _private_mail_hosts_blocked(owner)
+    for field, label in (("imap_host", "IMAP"), ("smtp_host", "SMTP")):
+        host = str(data.get(field) or "").strip()
+        if not host or host == (getattr(saved, field, None) or ""):
+            continue
+        ok, reason = check_outbound_host(host, block_private=private_blocked)
+        # Being offline is no reason to refuse: every connection is judged again.
+        # Without private access the name has to prove itself now.
+        if not ok and (private_blocked or not reason.startswith("host does not resolve")):
+            logger.warning("Rejected %s host for owner=%r: %s", label, owner, reason)
+            return f"{label} host is not allowed or does not resolve"
+    return None
+
+
 def _friendly_email_auth_error(protocol: str, host: str, error: object) -> str:
     """Return a clearer setup error for known provider auth policies."""
+    if isinstance(error, MailTLSError):
+        return str(error)
     raw = str(error or "")
     lower = raw.lower()
     host_lower = (host or "").lower()
@@ -114,8 +164,8 @@ def _strip_think(text: str) -> str:
     """
     if not text:
         return ""
-    from src.text_helpers import strip_think as _central, _THINK_CLOSED_RE, _THINK_OPEN_RE, _THINK_TAG_RE
-    had_think = bool(_THINK_CLOSED_RE.search(text) or _THINK_OPEN_RE.search(text) or _THINK_TAG_RE.search(text))
+    from src.text_helpers import has_think_tag, strip_think as _central
+    had_think = has_think_tag(text)
     return _central(text, prose=had_think, prompt_echo=True)
 
 
@@ -175,7 +225,12 @@ def _require_auth(request: Request) -> str:
     caller on a half-configured deploy. Now: anonymous callers in
     unconfigured mode are only honoured if they're coming from
     localhost; everyone else gets 401.
+
+    Bearer API tokens are refused here. Routes a token may call use one of the
+    scoped dependencies below instead.
     """
+    if getattr(request.state, "api_token", False):
+        raise HTTPException(403, "API tokens must use a scope-aware API route")
     u = get_current_user(request)
     if u:
         return u
@@ -209,6 +264,48 @@ def require_user(request: Request) -> str:
     return _require_auth(request)
 
 
+# A wider mail scope includes the narrower ones, as in routes/codex_routes.py.
+_EMAIL_TOKEN_SCOPES = {
+    "email:read": {"email:read", "email:draft", "email:send"},
+    "email:draft": {"email:draft", "email:send"},
+    "email:send": {"email:send"},
+}
+
+
+def _require_email_scope(request: Request, scope: str, account_id: str | None) -> str:
+    """Authenticate a session, or an API token that carries `scope`.
+
+    A token acts as the user it belongs to. Its scope is checked before any
+    account lookup, so a token without it learns nothing about accounts."""
+    if getattr(request.state, "api_token", False):
+        scopes = set(getattr(request.state, "api_token_scopes", None) or [])
+        if not scopes & _EMAIL_TOKEN_SCOPES[scope]:
+            raise HTTPException(403, f"API token missing required scope: {scope}")
+        owner = getattr(request.state, "api_token_owner", None)
+        if not owner:
+            raise HTTPException(403, "API token has no owner")
+    else:
+        owner = _require_auth(request)
+    if account_id:
+        _assert_owns_account(account_id, owner)
+    return owner
+
+
+def require_email_read(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:read."""
+    return _require_email_scope(request, "email:read", account_id)
+
+
+def require_email_draft(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:draft."""
+    return _require_email_scope(request, "email:draft", account_id)
+
+
+def require_email_send(request: Request, account_id: str | None = Query(None)) -> str:
+    """`require_owner`, also open to API tokens with email:send."""
+    return _require_email_scope(request, "email:send", account_id)
+
+
 def _assert_owns_account(account_id: str, owner: str) -> None:
     """Reject requests that name an `account_id` belonging to another user.
     Previously the account lookup in `_get_email_config` filtered only on
@@ -225,7 +322,7 @@ def _assert_owns_account(account_id: str, owner: str) -> None:
             row = db.query(_EA).filter(_EA.id == account_id).first()
             if row is None:
                 raise HTTPException(404, "Account not found")
-            if row.owner and row.owner != owner:
+            if not _account_visible_to_owner(row, owner):
                 # Treat as 404 (not 403) so we don't leak existence.
                 raise HTTPException(404, "Account not found")
         finally:
@@ -237,6 +334,31 @@ def _assert_owns_account(account_id: str, owner: str) -> None:
         # through. 503 tells the caller to retry; logs preserve detail.
         logger.error(f"Account-owner check failed: {e}")
         raise HTTPException(503, "Account check failed")
+
+
+def _account_visible_to_owner(row, owner: str) -> bool:
+    """Whether `owner` may act on this EmailAccount row.
+
+    `email_accounts` is left out of the legacy-owner backfill in
+    core/database.py, so rows without an owner persist on multi-user deploys
+    (an account added while auth was off, or seeded from settings.json). Such a
+    row is only visible to the user whose own address it is, or to an admin,
+    who already controls the server that holds it. `owner == ""` is
+    single-user mode and sees everything."""
+    owner_norm = str(owner or "").strip().lower()
+    if not owner_norm:
+        return True
+    row_owner = str(getattr(row, "owner", None) or "").strip().lower()
+    if row_owner:
+        return row_owner == owner_norm
+    if owner_norm in {
+        str(getattr(row, "imap_user", None) or "").strip().lower(),
+        str(getattr(row, "from_address", None) or "").strip().lower(),
+    }:
+        return True
+    from src.tool_security import owner_is_admin_or_single_user
+    return owner_is_admin_or_single_user(owner_norm)
+
 
 def _q(name: str) -> str:
     """Quote an IMAP mailbox name. Defensive: escapes `\\` and `"` and wraps
@@ -302,6 +424,7 @@ OWNER_SCOPED_EMAIL_CACHE_TABLES = {
     "email_ai_replies",
     "email_calendar_extractions",
     "email_urgency_alerts",
+    "sender_signatures",
 }
 
 
@@ -313,13 +436,13 @@ def _email_cache_owner_clause(owner: str = "") -> tuple[str, tuple[str, ...]]:
 
 
 def _ensure_owner_scoped_email_cache_table(conn, table: str, create_sql: str, columns: list[str]):
-    """Rebuild legacy Message-ID-only cache tables with owner in the PK."""
+    """Rebuild legacy cache tables, keyed by `columns[0]` alone, with owner in the PK."""
     conn.execute(create_sql)
     try:
         info = conn.execute(f"PRAGMA table_info({table})").fetchall()
         cols = [r[1] for r in info]
         pk_cols = [r[1] for r in sorted((r for r in info if r[5]), key=lambda r: r[5])]
-        if "owner" in cols and pk_cols == ["message_id", "owner"]:
+        if "owner" in cols and pk_cols == [columns[0], "owner"]:
             return
 
         conn.execute(f"ALTER TABLE {table} RENAME TO {table}__old")
@@ -339,18 +462,17 @@ def _ensure_owner_scoped_email_cache_table(conn, table: str, create_sql: str, co
         _lg.getLogger(__name__).warning(f"{table} owner-migration skipped: {_mig_e}")
 
 
-def attachment_extract_dir(folder: str, uid: str) -> Path:
-    """Containment-safe extraction directory for an attachment.
+def attachment_extract_dir(folder: str, uid: str, *, owner: str = "",
+                           account_id: str | None = None) -> Path:
+    """Containment-safe, per-user extraction directory for an attachment.
 
-    `folder` and `uid` are user-controlled (query/path params). Flatten them to
-    a single safe path segment so a value like folder='../../tmp' can't escape
-    ATTACHMENTS_DIR, then assert containment as belt-and-suspenders."""
-    key = re.sub(r"[^A-Za-z0-9._-]", "_", f"{folder}_{uid}") or "_"
-    target = (ATTACHMENTS_DIR / key).resolve()
-    base = ATTACHMENTS_DIR.resolve()
-    if target != base and base not in target.parents:
+    `folder` and `uid` are user-controlled (query/path params); see
+    src/mail_attachment_paths.py for how they are kept inside ATTACHMENTS_DIR."""
+    from src.mail_attachment_paths import attachment_scope_dir
+    try:
+        return attachment_scope_dir(ATTACHMENTS_DIR, folder, uid, owner=owner, account_id=account_id)
+    except ValueError:
         raise HTTPException(400, "Invalid attachment location")
-    return target
 
 
 def _init_scheduled_db():
@@ -561,16 +683,19 @@ def _init_scheduled_db():
     # action: the LLM extracts the common trailing block across N emails
     # from each sender; the renderer folds it consistently for every
     # future email from that address.
-    conn.execute("""
+    # Learned from one user's mail, so kept per user.
+    _ensure_owner_scoped_email_cache_table(conn, "sender_signatures", """
         CREATE TABLE IF NOT EXISTS sender_signatures (
-            from_address TEXT PRIMARY KEY,
+            from_address TEXT,
+            owner TEXT DEFAULT '',
             signature_text TEXT,
             sample_count INTEGER,
             last_built_at TEXT NOT NULL,
             model_used TEXT,
-            source TEXT
+            source TEXT,
+            PRIMARY KEY (from_address, owner)
         )
-    """)
+    """, ["from_address", "owner", "signature_text", "sample_count", "last_built_at", "model_used", "source"])
     conn.commit()
     conn.close()
 
@@ -585,8 +710,19 @@ def _load_settings():
 
 
 def _save_settings(settings):
-    from core.atomic_io import atomic_write_json
-    atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
+    from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+    atomic_write_json(str(SETTINGS_FILE), settings, indent=2, mode=SECRET_FILE_MODE)
+
+
+def _blank_email_config() -> dict:
+    """The `_get_email_config` shape with nothing filled in, for display."""
+    return {
+        "account_id": None, "account_name": "",
+        "smtp_host": "", "smtp_port": 465, "smtp_security": "ssl",
+        "smtp_user": "", "smtp_password": "",
+        "imap_host": "", "imap_port": 993, "imap_user": "", "imap_password": "",
+        "imap_starttls": True, "from_address": "",
+    }
 
 
 def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
@@ -599,6 +735,11 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
       4. Else → legacy flat keys in data/settings.json (kept for envs
          where the migration hasn't run yet or accounts table is empty).
       5. Else → env vars (SMTP_HOST / IMAP_HOST / ...).
+
+    Raises EmailNotConfiguredError when `account_id` names an account `owner`
+    may not use (it never falls through to another mailbox), and when a
+    non-admin has no account of their own: steps 4 and 5 are the operator's
+    credentials.
 
     Returned dict always has the same shape as before; an `account_id` key is
     added so callers can stamp derivative records (email_ai_replies etc.).
@@ -626,13 +767,13 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
         try:
             if account_id:
                 row = db.query(_EA).filter(_EA.id == account_id, _EA.enabled == True).first()  # noqa: E712
-                # If the resolved row belongs to a different owner, treat as
-                # not-found rather than silently serving it. This is a defense
-                # in depth — `require_owner` already calls `_assert_owns_account`
-                # for query-param account_ids, but other callers (cookbook
-                # rules, scheduled poller) may not.
-                if row is not None and owner and row.owner and row.owner != owner:
-                    row = None
+                # A named account that is gone, disabled or someone else's must
+                # never turn into a different mailbox: falling through to the
+                # default below would read from or send as the wrong account.
+                # `require_owner` already checks query-param ids; other callers
+                # (scheduled poller, reminders, tasks) rely on this.
+                if row is None or not _account_visible_to_owner(row, owner):
+                    raise EmailNotConfiguredError("Email account not found")
             # Fallback path — restrict to this owner's accounts so we don't
             # leak another user's default mailbox to an unconfigured user.
             if row is None:
@@ -643,6 +784,12 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
                 q = db.query(_EA).filter(_EA.enabled == True)  # noqa: E712
                 q = _owner_or_matching_legacy_account(q)
                 row = q.order_by(_EA.created_at.asc()).first()
+            if row is None and owner:
+                # An admin with no mailbox of their own keeps the ones added
+                # while auth was off, as in the mail screens.
+                q = db.query(_EA).filter(_EA.enabled == True)  # noqa: E712
+                rows = q.order_by(_EA.is_default.desc(), _EA.created_at.asc()).all()
+                row = next((r for r in rows if _account_visible_to_owner(r, owner)), None)
             if row is not None:
                 resolved_id = row.id
                 cfg = {
@@ -667,10 +814,20 @@ def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
                 return cfg
         finally:
             db.close()
+    except EmailNotConfiguredError:
+        raise
     except Exception as e:
+        if account_id:
+            raise EmailNotConfiguredError("Email account lookup failed") from e
         logger.debug(f"email_accounts lookup failed, falling back to settings.json: {e}")
 
-    # Legacy fallback — flat keys in settings.json / env vars
+    # Legacy fallback — flat keys in settings.json / env vars. These are the
+    # operator's own credentials, so a regular user without an account must not
+    # inherit them.
+    if owner:
+        from src.tool_security import owner_is_admin_or_single_user
+        if not owner_is_admin_or_single_user(owner):
+            raise EmailNotConfiguredError("No email account configured")
     settings = _load_settings()
     cfg = {
         "account_id": resolved_id,
@@ -731,13 +888,16 @@ def _coerce_imap_timeout_seconds(raw: str | None) -> int:
 _IMAP_TIMEOUT_SECONDS = _coerce_imap_timeout_seconds(os.environ.get("CERBERUS_IMAP_TIMEOUT_SECONDS"))
 
 
-def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int = _IMAP_TIMEOUT_SECONDS):
+def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int = _IMAP_TIMEOUT_SECONDS,
+                          block_private: bool = False):
     """Open an IMAP connection using the configured security mode."""
     port = int(port or 993)
+    block_private = block_private or env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS")
     if starttls:
-        conn = imaplib.IMAP4(host, port, timeout=timeout)
+        conn = PinnedIMAP4(host, port, timeout=timeout, block_private=block_private)
         try:
-            conn.starttls()
+            with explain_tls_errors(host):
+                conn.starttls(ssl_context=mail_ssl_context(host))
         except Exception:
             # Don't leak the open plain socket if the STARTTLS upgrade is
             # rejected; close it before propagating. (#3174)
@@ -747,9 +907,11 @@ def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int 
                 pass
             raise
     elif port == 993:
-        conn = imaplib.IMAP4_SSL(host, port, timeout=timeout)
+        with explain_tls_errors(host):
+            conn = PinnedIMAP4_SSL(
+                host, port, timeout=timeout, ssl_context=mail_ssl_context(host), block_private=block_private)
     else:
-        conn = imaplib.IMAP4(host, port, timeout=timeout)
+        conn = PinnedIMAP4(host, port, timeout=timeout, block_private=block_private)
     try:
         conn.sock.settimeout(timeout)
     except Exception:
@@ -974,13 +1136,12 @@ def _imap_move(uid, dest, src="INBOX", account_id: str | None = None, owner: str
     c = None
     try:
         c = _imap_connect(account_id, owner=owner)
-        c.select(_q(src))
-        status, _ = c.copy(uid, _q(dest))
-        if status != "OK":
+        st_sel, _ = c.select(_q(src))
+        if st_sel != "OK":
             return False
-        c.store(uid, "+FLAGS", "\\Deleted")
-        c.expunge()
-        return True
+        # Callers pass a UID. copy()/store() take sequence numbers and would
+        # move and delete some other message.
+        return move_uids(c, [uid], _q(dest))
     except Exception as e:
         logger.warning(f"IMAP move {uid} → {dest} failed: {e}")
         return False
@@ -1163,7 +1324,10 @@ def _extract_text(msg):
                     charset = part.get_content_charset() or "utf-8"
                     raw_html = payload.decode(charset, errors="replace")
                     text = re.sub(r"<br\s*/?>", "\n", raw_html, flags=re.I)
-                    text = re.sub(r"<[^>]+>", "", text)
+                    # Tags end at the last ">". Past it the pattern would rescan
+                    # the rest of the mail for every "<".
+                    end = text.rfind(">") + 1
+                    text = re.sub(r"<[^>]+>", "", text[:end]) + text[end:]
                     text = html.unescape(text)
                     text_parts.append(text.strip())
         return "\n".join(text_parts)
@@ -1185,7 +1349,7 @@ def _fetch_sender_thread_context(sender_addr: str,
                                  owner: str = "") -> str:
     """Pull the last N emails from `sender_addr` (across common folders),
     extract their body snippets + attachment text, and return one formatted
-    block ready to be glued into an LLM system prompt as "REFERENCED MATERIAL".
+    block for `email_reply_messages`, which guards it as untrusted data.
 
     Returns empty string if nothing useful was found. Never raises.
 
@@ -1464,7 +1628,7 @@ _EMAIL_REPLY_SYS_PROMPT_BASE = (
     "into the sign-off. If a writing style below names a signature, use only that "
     "signature; otherwise omit the sign-off.\n\n"
     "CRITICAL RULE: NEVER invent facts, names, dates, phone numbers, emails, addresses, "
-    "or any specifics not explicitly present in the RELEVANT CONTEXT section below or "
+    "or any specifics not explicitly present in the relevant context provided or "
     "the original email itself. If the sender asks for information you don't have in "
     "the context, say plainly that you don't have it on hand — do NOT guess or fabricate. "
     "Do not promise to 'look it up' or 'get back to you soon' as a way to pad the reply. "
@@ -1478,6 +1642,63 @@ _EMAIL_REPLY_SYS_PROMPT_BASE = (
     "(ideally wrapped in <think>...</think>). Only the text between <<<REPLY>>> and <<<END>>> "
     "is sent as the email — nothing else is shown to anyone."
 )
+
+
+def guarded_mail_prompt(system: str, instruction: str, *blocks: tuple[str, str]) -> list[dict]:
+    """Messages for an LLM call about mail that someone else wrote.
+
+    Every (label, text) block goes into the untrusted-data guard, never into the
+    system prompt, and `instruction` comes last so the task is stated after the
+    mail had its say. One user message, because many local chat templates refuse
+    two in a row."""
+    parts = [untrusted_context_message(label, text)["content"] for label, text in blocks if text]
+    return [
+        {"role": "system", "content": f"{UNTRUSTED_CONTEXT_POLICY}\n\n{system}"},
+        {"role": "user", "content": "\n\n".join([*parts, instruction])},
+    ]
+
+
+def email_summary_messages(sender: str, subject: str, body: str) -> list[dict]:
+    return guarded_mail_prompt(
+        "You are an email summarizer. Format: 1-3 short bullet points (use '- '). Cover: main point, "
+        "action items, deadlines. If the email has attachments (marked '--- ATTACHMENTS ---'), USE THEIR "
+        "CONTENTS — pull invoice totals, deadlines, key clauses, concrete numbers/dates from PDFs/docs into "
+        "the bullets. Be terse.\n\n"
+        "OUTPUT FORMAT: Put ONLY the bullet points between these exact markers, each on its own line:\n"
+        "<<<SUMMARY>>>\n- ...\n<<<END>>>\n"
+        "Any reasoning must come BEFORE <<<SUMMARY>>> (ideally inside <think>...</think>). "
+        "Only the text between the markers is kept.",
+        "Summarize the email above. Output the bullets between <<<SUMMARY>>> and <<<END>>>.",
+        ("email to summarize", f"From: {sender}\nSubject: {subject}\n\n{body[:12000]}"),
+    )
+
+
+def email_reply_messages(header: str, body: str, *, style: str = "", context_snippets=None,
+                         referenced: str = "", has_attachments: bool = False) -> list[dict]:
+    """Prompt for drafting a reply. Only the user's saved style joins the system prompt."""
+    system = _EMAIL_REPLY_SYS_PROMPT_BASE
+    if has_attachments:
+        system += (
+            "\n\nThe email has attachments (PDFs / docs) — their contents follow the body marked "
+            "'--- ATTACHMENTS ---'. Reference them in your reply when relevant (e.g. acknowledge the "
+            "invoice/contract, address specific clauses or amounts)."
+        )
+    if style:
+        system += f"\n\nWRITING STYLE TO MATCH:\n{style}"
+    if referenced:
+        system += (
+            "\n\nThe earlier emails from this sender, with text extracted from their attachments, are there "
+            "to answer numbered questions or refer to documents they previously sent. Do NOT cite them "
+            "verbatim unless the sender directly asked about something in them."
+        )
+    return guarded_mail_prompt(
+        system,
+        "Draft a reply to the email above. If the text starts with a reply the user already began, "
+        "improve that and keep its intent. Return only the reply body text.",
+        ("relevant context from past emails and contacts", "\n\n---\n\n".join((context_snippets or [])[:5])),
+        ("earlier emails from this sender", referenced[:18000]),
+        ("original email and any current draft", f"{header}\n\n{body}"),
+    )
 
 
 # ── Request models ──

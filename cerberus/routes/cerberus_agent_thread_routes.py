@@ -673,6 +673,8 @@ def setup_agent_thread_routes() -> APIRouter:
         agent_id: str, request: Request, body: SendMessageBody,
     ) -> StreamingResponse:
         owner = require_user(request)
+        from routes.chat_helpers import enforce_agent_privileges
+        _privilege_blocked = enforce_agent_privileges(request)
         text = (body.message or "").strip()
         if not text:
             raise HTTPException(400, "Message is required")
@@ -727,11 +729,14 @@ def setup_agent_thread_routes() -> APIRouter:
 
         _agent_allowlist = set(json.loads(raw_allowlist)) if raw_allowlist else None
         _P3_WRITE_TOOLS = {"write_file", "edit_file"}
+        # An agent with no allowlist may use every tool, so its writes need the
+        # owner's approval just as much as a listed agent's do.
         _approval_gated = (
-            _P3_WRITE_TOOLS & _agent_allowlist if _agent_allowlist else frozenset()
+            _P3_WRITE_TOOLS if _agent_allowlist is None else _P3_WRITE_TOOLS & _agent_allowlist
         )
         from src.tool_policy import build_effective_tool_policy
         _tool_policy = build_effective_tool_policy(
+            disabled_tools=_privilege_blocked,
             agent_allowlist=_agent_allowlist,
             last_user_message=text,
             approval_gated_tools=_approval_gated,
@@ -761,8 +766,9 @@ def setup_agent_thread_routes() -> APIRouter:
             _results.append(f"{_executed['tool_name']}: {_res_str}")
         _inject_msgs: list = []
         if _results:
+            from src.prompt_security import untrusted_context_message
             _inject_msgs = [
-                {"role": "user", "content": "[Tool execution results]\n\n" + "\n\n".join(_results)}
+                untrusted_context_message("approved tool results", "\n\n".join(_results))
             ]
 
         messages = (

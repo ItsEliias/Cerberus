@@ -18,7 +18,7 @@ from src.llm_core import llm_call_async, stream_llm, stream_llm_with_fallback
 from src.agent_loop import stream_agent_loop
 from src import agent_journal, agent_runs
 from src.model_context import estimate_tokens
-from src.chat_helpers import coerce_message_and_session
+from src.chat_helpers import check_message_length, coerce_message_and_session
 from src.endpoint_resolver import normalize_base as _normalize_base, build_chat_url
 from src.session_search import search_session_messages
 from src.prompt_security import untrusted_context_message
@@ -38,6 +38,7 @@ from routes.chat_helpers import (
     run_post_response_tasks,
     clean_thinking_for_save,
     _enforce_chat_privileges,
+    privilege_disabled_tools,
 )
 from src.action_intents import classify_tool_intent as _classify_tool_intent
 from src.tool_policy import build_effective_tool_policy
@@ -457,6 +458,11 @@ def setup_chat_routes(
 
         form_data = await request.form()
         message = form_data.get("message")
+        if isinstance(message, str):
+            # Same limit as validate_message(), which only runs further down:
+            # nothing should scan an oversized message before it is refused.
+            message = message.strip()
+            check_message_length(message)
         session = form_data.get("session")
         attachments = form_data.get("attachments")
         use_web = form_data.get("use_web")
@@ -522,6 +528,7 @@ def setup_chat_routes(
             # but BEFORE loading. Prevents cross-user session hijack.
             _verify_session_owner(request, session)
             sess = session_manager.get_session(session)
+            sess.incognito = incognito  # keeps this turn's messages out of the database
             owner = get_current_user(request)
             if _clear_orphaned_session_endpoint(sess, owner=owner):
                 raise HTTPException(400, "Selected model endpoint was removed. Pick another model in Settings.")
@@ -693,16 +700,7 @@ def setup_chat_routes(
         if _user and hasattr(request.app.state, 'auth_manager') and request.app.state.auth_manager:
             _privs = request.app.state.auth_manager.get_privileges(_user)
         if _privs:
-            if not _privs.get("can_use_bash", True):
-                disabled_tools.update({"bash", "python", "read_file", "write_file"})
-            if not _privs.get("can_use_browser", True):
-                disabled_tools.add("builtin_browser")
-            if not _privs.get("can_use_documents", True):
-                disabled_tools.update({"create_document", "edit_document", "update_document", "suggest_document"})
-            if not _privs.get("can_generate_images", True):
-                disabled_tools.add("generate_image")
-            if not _privs.get("can_manage_memory", True):
-                disabled_tools.update({"manage_memory", "manage_skills"})
+            disabled_tools.update(privilege_disabled_tools(_privs))
             if not _privs.get("can_use_research", True):
                 _research_flags["do"] = False
             if not _privs.get("can_use_agent", True):
@@ -822,7 +820,7 @@ def setup_chat_routes(
                 _is_first_research = not _prior_json and _history_len <= 2 and not compare_mode
 
                 if _is_first_research:
-                    logger.info(f"First research message — asking clarifying questions for: {message[:60]}")
+                    logger.info("First research message — asking clarifying questions")
                     yield f'data: {json.dumps({"type": "model_info", "model": sess.model, "suffix": "Research"})}\n\n'
                     # Set DB mode to research_pending so the NEXT message auto-triggers research
                     set_session_mode(session, "research_pending")

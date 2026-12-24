@@ -1,8 +1,8 @@
 """User preferences API — per-user key/value store backed by a JSON file."""
 import json
-import os
 from typing import Optional
 from fastapi import APIRouter, Request
+from core.atomic_io import SECRET_FILE_MODE, atomic_write_json, set_aside_unreadable_json
 from src.auth_helpers import get_current_user
 from src.constants import USER_PREFS_FILE
 
@@ -20,13 +20,8 @@ def _load():
 
 
 def _save(prefs):
-    os.makedirs(os.path.dirname(PREFS_FILE) or ".", exist_ok=True)
-    tmp = f"{PREFS_FILE}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(prefs, f, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, PREFS_FILE)
+    set_aside_unreadable_json(PREFS_FILE, dict)
+    atomic_write_json(PREFS_FILE, prefs, indent=2, mode=SECRET_FILE_MODE)
 
 
 def _load_for_user(user: Optional[str] = None) -> dict:
@@ -66,18 +61,32 @@ def _save_for_user(user: Optional[str], prefs: dict):
     _save(all_prefs)
 
 
+def _without_passwords(prefs: dict) -> dict:
+    """Prefs also hold the CalDAV accounts. Those have their own routes, which
+    never return the password; don't hand it out here either."""
+    def strip(account):
+        return {**account, "password": ""} if isinstance(account, dict) and account.get("password") else account
+
+    safe = dict(prefs)
+    if "caldav" in safe:
+        safe["caldav"] = strip(safe["caldav"])
+    if isinstance(safe.get("caldav_accounts"), list):
+        safe["caldav_accounts"] = [strip(a) for a in safe["caldav_accounts"]]
+    return safe
+
+
 def setup_prefs_routes():
     router = APIRouter(prefix="/api/prefs", tags=["preferences"])
 
     @router.get("")
     async def get_all_prefs(request: Request):
         user = get_current_user(request)
-        return _load_for_user(user)
+        return _without_passwords(_load_for_user(user))
 
     @router.get("/{key}")
     async def get_pref(request: Request, key: str):
         user = get_current_user(request)
-        prefs = _load_for_user(user)
+        prefs = _without_passwords(_load_for_user(user))
         return {"key": key, "value": prefs.get(key)}
 
     @router.put("/{key}")

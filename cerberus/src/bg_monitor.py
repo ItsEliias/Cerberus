@@ -89,6 +89,11 @@ async def _run_followup(rec: dict) -> bool:
         logger.info("bg-followup: session %s gone for job %s — skipping", rec.get("session_id"), rec.get("id"))
         return True
 
+    from src.auth_helpers import owner_account_gone
+    if owner_account_gone(getattr(sess, "owner", None)):
+        logger.info("bg-followup: owner of session %s has no account — skipping", sess.id)
+        return True
+
     # Don't write into a session that's mid-stream. The followup appends to
     # history + save_sessions(); a concurrent live turn does the same, and with
     # no per-session lock the two interleave (reordered/clobbered messages).
@@ -101,13 +106,15 @@ async def _run_followup(rec: dict) -> bool:
     except Exception:
         pass
 
+    from src.prompt_security import untrusted_context_message
+    output = untrusted_context_message("background job output", bg_jobs.result_text(rec))
     inject = (
         f"[Background job {rec['id']} finished]\n\n"
-        f"{bg_jobs.result_text(rec)}\n\n"
-        "Continue the task using this output. Don't repeat work that's already done. "
+        "Continue the task using the job output above. Don't repeat work that's already done. "
         "If the task is now complete, give the user the final result."
     )
     context = sess.get_context_messages()
+    context.append(output)
     context.append({"role": "user", "content": inject})
 
     full, tool_events = await _drain_agent(sess, context)

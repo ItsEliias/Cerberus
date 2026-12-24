@@ -21,8 +21,11 @@ def client(tmp_jobs_file):
     from fastapi import FastAPI
     from routes.gateway_routes import router
 
+    from core.middleware import require_admin
+
     app = FastAPI()
     app.include_router(router)
+    app.dependency_overrides[require_admin] = lambda: None
 
     with patch("routes.gateway_routes._JOBS_PATH", tmp_jobs_file):
         with TestClient(app) as c:
@@ -222,3 +225,32 @@ def test_create_creates_file_when_missing(client, tmp_jobs_file):
         })
     assert r.status_code == 201
     assert tmp_jobs_file.exists()
+
+
+# ── Access ────────────────────────────────────────────────────────────────────
+
+def test_cron_jobs_are_admin_only(tmp_jobs_file, monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI, Request
+    from routes.gateway_routes import router
+
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    app = FastAPI()
+    app.state.auth_manager = SimpleNamespace(is_configured=True, is_admin=lambda u: u == "admin")
+
+    async def identify(request: Request):
+        request.state.current_user = request.headers.get("x-user")
+
+    from fastapi import Depends
+    app.include_router(router, dependencies=[Depends(identify)])
+    body = {"name": "n", "prompt": "p", "cron": "* * * * *"}
+    with patch("routes.gateway_routes._JOBS_PATH", tmp_jobs_file):
+        with TestClient(app) as c:
+            bob = {"x-user": "bob"}
+            assert c.get("/api/gateway/cron/jobs", headers=bob).status_code == 403
+            assert c.post("/api/gateway/cron/jobs", json=body, headers=bob).status_code == 403
+            assert c.put("/api/gateway/cron/jobs/a", json={}, headers=bob).status_code == 403
+            assert c.delete("/api/gateway/cron/jobs/a", headers=bob).status_code == 403
+            assert not tmp_jobs_file.exists()
+            assert c.get("/api/gateway/cron/jobs", headers={"x-user": "admin"}).status_code == 200

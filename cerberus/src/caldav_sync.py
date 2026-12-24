@@ -28,9 +28,12 @@ import ipaddress
 import logging
 import os
 import socket
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse, urlunparse
+
+from src.url_safety import _classify
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +63,21 @@ def _validate_caldav_address(addr: ipaddress._BaseAddress) -> None:
         or addr.is_multicast
         or addr.is_unspecified
         or addr.is_reserved
+        # Metadata endpoints outside link-local, and IPv6 transition addresses.
+        or _classify(addr, block_private=False) is not None
     ):
         raise ValueError("CalDAV URL host is not allowed")
     if addr.is_private and not _private_caldav_allowed():
         raise ValueError("Private CalDAV IPs require CERBERUS_ALLOW_PRIVATE_CALDAV=1")
+
+
+def judge_caldav_address(addr: ipaddress._BaseAddress) -> str | None:
+    """The CalDAV address policy, for the pinned transport."""
+    try:
+        _validate_caldav_address(addr)
+    except ValueError as e:
+        return str(e)
+    return None
 
 
 def _validate_caldav_ip(host: str) -> None:
@@ -230,6 +244,10 @@ def _build_dav_client(url: str, username: str, password: str):
 
     DAVClient exposes no per-request redirect flag, so we set it on the session
     after construction (the session is created in ``__init__``).
+
+    The session also resolves the host again when it connects, so its resolver
+    applies the same address policy: a DNS record that changes after validation
+    is refused instead of followed to an internal address.
     """
     import caldav
 
@@ -239,7 +257,40 @@ def _build_dav_client(url: str, username: str, password: str):
     # test_build_dav_client_disables_redirects asserts it against installed
     # caldav in CI.
     client.session.max_redirects = 0
+    _pin_caldav_session(client.session)
     return client
+
+
+def _pin_caldav_session(session) -> None:
+    resolver = getattr(session, "resolver", None)
+    if resolver is None:
+        # caldav requires niquests, whose sessions have a resolver. Without one
+        # the URL is still validated, but not at connect time.
+        logger.warning("CalDAV HTTP session has no resolver; connections are not pinned")
+        return
+
+    # Behind an operator's proxy only the proxy's own address is looked up here.
+    proxies = {
+        (urlparse(p).hostname, urlparse(p).port)
+        for scheme, p in urllib.request.getproxies().items()
+        if scheme in ("http", "https", "all") and "://" in p
+    }
+
+    class _JudgingResolver(type(resolver)):
+        def getaddrinfo(self, host, port, *args, **kwargs):
+            infos = super().getaddrinfo(host, port, *args, **kwargs)
+            if (host.decode() if isinstance(host, bytes) else host, port) in proxies:
+                return infos
+            for family, _type, _proto, _canon, sockaddr in infos:
+                if family in (socket.AF_INET, socket.AF_INET6):
+                    _validate_caldav_address(ipaddress.ip_address(str(sockaddr[0]).split("%", 1)[0]))
+            return infos
+
+    session.resolver = _JudgingResolver()
+    for prefix in ("https://", "http://"):
+        # The adapters built in __init__ hold on to the old resolver.
+        session.mount(prefix, type(session.adapters[prefix])(resolver=session.resolver))
+    session.adapters.pop("http+unix://", None)
 
 
 def _should_prune_window(seen_uids: set, parse_failed: bool) -> bool:

@@ -82,6 +82,59 @@ class EncryptedText(TypeDecorator):
         return decrypt(value)
 
 
+class EncryptedHeaders(TypeDecorator):
+    """JSON dict of auth headers, encrypted at rest.
+
+    Sessions keep a copy of the endpoint's `Authorization` header, so this
+    column holds the same API keys as `model_endpoints.api_key`. The stored
+    value stays a JSON object (see `seal_dict`). A row the key can't open reads
+    as `{}`, and the chat path then resolves the headers from the endpoint
+    again instead of failing the whole session list.
+    """
+    impl = JSON
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        from src.secret_storage import SecretStorageError, seal_dict
+        try:
+            return seal_dict(value)
+        except SecretStorageError as e:
+            # Only a cached copy: chat works without it, so don't block chats.
+            logger.error("Session auth headers not saved: %s", e)
+            return {}
+
+    def process_result_value(self, value, dialect):
+        from src.secret_storage import open_dict
+        return open_dict(value)
+
+
+class EncryptedJSONText(TypeDecorator):
+    """Text column holding a JSON object, encrypted at rest. Callers keep using
+    `json.dumps` / `json.loads` on it."""
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if not value:
+            return value
+        from src.secret_storage import seal_dict
+        try:
+            data = json.loads(value)
+        except (TypeError, ValueError):
+            return value
+        return json.dumps(seal_dict(data)) if isinstance(data, dict) else value
+
+    def process_result_value(self, value, dialect):
+        if not value:
+            return value
+        from src.secret_storage import is_sealed, open_dict
+        try:
+            data = json.loads(value)
+        except (TypeError, ValueError):
+            return value
+        return json.dumps(open_dict(data)) if is_sealed(data) else value
+
+
 class Session(TimestampMixin, Base):
     """
     SQLAlchemy model for Session table.
@@ -105,8 +158,8 @@ class Session(TimestampMixin, Base):
     # Organization
     folder = Column(String, nullable=True, default=None)
     
-    # Headers stored as JSON
-    headers = Column(JSON, default=dict)
+    # Auth headers as a JSON object, encrypted at rest
+    headers = Column(EncryptedHeaders, default=dict)
     
     # Timestamps are provided by TimestampMixin
     last_accessed = Column(DateTime, default=func.now(), onupdate=func.now())
@@ -400,7 +453,7 @@ class McpServer(TimestampMixin, Base):
     transport = Column(String, nullable=False, default="stdio")  # "stdio" or "sse"
     command = Column(String, nullable=True)      # For stdio: executable path
     args = Column(Text, nullable=True)           # JSON array of command args
-    env = Column(Text, nullable=True)            # JSON object of env vars
+    env = Column(EncryptedJSONText, nullable=True)  # JSON object of env vars, encrypted at rest (often API keys)
     url = Column(String, nullable=True)          # For SSE: server URL
     is_enabled = Column(Boolean, default=True)
     oauth_config = Column(Text, nullable=True)   # JSON: provider, keys_file, token_file, scopes
@@ -2561,9 +2614,15 @@ def init_db():
     _migrate_add_calendar_origin()
     _migrate_add_calendar_account_id()
     _migrate_chat_messages_fts()
-    _migrate_encrypt_email_passwords()
-    _migrate_encrypt_signatures()
-    _migrate_encrypt_endpoint_keys()
+    from src import secret_storage
+    secret_storage.set_database_probe(_iter_stored_ciphertexts)
+    if secret_storage.check_stored_secrets():
+        _migrate_encrypt_email_passwords()
+        _migrate_encrypt_signatures()
+        _migrate_encrypt_endpoint_keys()
+        _migrate_encrypt_json_column("sessions", "headers")
+        _migrate_encrypt_json_column("mcp_servers", "env")
+    _lock_down_secret_files()
     _migrate_backfill_task_folders()
     _migrate_add_agent_usage_columns()
     _migrate_add_agent_phase_a_columns()
@@ -2824,6 +2883,105 @@ def _migrate_add_email_smtp_security():
             conn.close()
         except Exception:
             pass
+
+
+def _iter_stored_ciphertexts():
+    """Yield raw values holding `enc:` ciphertext, a few from every column that
+    can hold one. Lets secret_storage tell a lost key from a first start."""
+    columns = [("email_accounts", "imap_password"), ("email_accounts", "smtp_password")]
+    for table in Base.metadata.sorted_tables:
+        for column in table.columns:
+            if isinstance(column.type, (EncryptedText, EncryptedHeaders, EncryptedJSONText)):
+                columns.append((table.name, column.name))
+    for table, column in columns:
+        try:
+            with engine.connect() as conn:
+                rows = conn.execute(text(
+                    f'SELECT CAST("{column}" AS TEXT) FROM "{table}" '
+                    f'WHERE CAST("{column}" AS TEXT) LIKE \'%enc:gAAAA%\' LIMIT 50'
+                )).fetchall()
+        except Exception:
+            continue  # table or column not there yet
+        for (value,) in rows:
+            yield value
+
+
+# A few old rows hold the object double-encoded: a JSON string wrapping it.
+_LEGACY_JSON_DECODES = 3
+
+
+def _migrate_encrypt_json_column(table: str, column: str):
+    """Encrypt plaintext JSON objects in `table.column`, row by row.
+
+    Idempotent and safe to interrupt: each row is either still plaintext, which
+    reads fine, or encrypted. A row that isn't a JSON object is left exactly as
+    it is and never stops the others.
+    """
+    from src.secret_storage import is_sealed, open_dict, seal_dict
+    try:
+        with engine.connect() as conn:
+            if conn.dialect.name == "sqlite":
+                # Overwrite the old plaintext instead of leaving it in free pages.
+                conn.exec_driver_sql("PRAGMA secure_delete = ON")
+            rows = conn.execute(text(
+                f"SELECT id, CAST({column} AS TEXT) FROM {table} WHERE {column} IS NOT NULL "
+                f"AND CAST({column} AS TEXT) NOT IN ('', '{{}}', 'null') "
+                f"AND CAST({column} AS TEXT) NOT LIKE '{{\"__enc__\"%'"
+            )).fetchall()
+            migrated = 0
+            for rid, raw in rows:
+                data = raw
+                try:
+                    for _ in range(_LEGACY_JSON_DECODES):
+                        if isinstance(data, str):
+                            data = json.loads(data)
+                except (ValueError, RecursionError):
+                    data = None
+                if not isinstance(data, dict):
+                    logger.warning("%s.%s of row %s is not a JSON object; left as it is", table, column, rid)
+                    continue
+                if not data or is_sealed(data):
+                    continue
+                sealed = seal_dict(data)
+                if open_dict(sealed) != data:
+                    raise RuntimeError("encrypted value did not read back")
+                # Only if nobody changed the row in the meantime.
+                conn.execute(
+                    text(f"UPDATE {table} SET {column} = :new WHERE id = :id AND CAST({column} AS TEXT) = :old"),
+                    {"new": json.dumps(sealed), "id": rid, "old": raw},
+                )
+                migrated += 1
+                if migrated % 200 == 0:
+                    conn.commit()
+            conn.commit()
+            if migrated:
+                logger.info("Encrypted %s.%s on %d row(s)", table, column, migrated)
+    except Exception as e:
+        logger.warning("Encrypting %s.%s was interrupted (will retry next start): %s", table, column, type(e).__name__)
+
+
+def _lock_down_secret_files():
+    """Make files that hold credentials readable by this account only. New ones
+    are created that way; this covers those written by older versions."""
+    from pathlib import Path
+    from core.platform_compat import safe_chmod
+    data = Path(DATA_DIR)
+    names = (
+        ".app_key", ".key", "api_keys.json", "auth.json", "sessions.json", "settings.json",
+        "user_prefs.json", "integrations.json", "vault.json", "embedding_endpoint.json",
+        "cookbook_state.json", "desktop_settings.json", "sandbox_api_key", "scheduled_emails.db", "email_cache.db",
+    )
+    paths = [data / name for name in names]
+    paths += (data / "mcp_oauth").glob("**/*.json")
+    if engine.url.get_backend_name() == "sqlite" and engine.url.database not in (None, "", ":memory:"):
+        # The database holds chats, mail caches and everything encrypted above.
+        paths += [Path(engine.url.database + suffix) for suffix in ("", "-wal", "-shm", "-journal")]
+    for path in paths:
+        try:
+            if path.is_file() and not path.is_symlink() and path.stat().st_mode & 0o077:
+                safe_chmod(path, 0o600)
+        except OSError:
+            continue
 
 
 def _migrate_encrypt_endpoint_keys():

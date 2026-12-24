@@ -29,6 +29,8 @@ def setup_workspace_routes():
         ws = load_workspace(data_dir())
         docker_mode = (ws.get("workspace_mode") or "docker_mount") == "docker_mount"
         raw = path.strip()
+        if any(ch in raw for ch in "\x00\r\n"):
+            raise HTTPException(status_code=400, detail="Invalid workspace path")
 
         if docker_mode:
             if not is_mounted():
@@ -47,7 +49,8 @@ def setup_workspace_routes():
         # Resolve symlinks so the reported path is canonical and the UI navigates
         # real directories (defends against symlink games in displayed paths).
         target = os.path.realpath(os.path.expanduser(raw or "~"))
-        if docker_mode and not target.startswith(os.path.realpath(container_root())):
+        root = os.path.realpath(container_root())
+        if docker_mode and target != root and not target.startswith(root.rstrip(os.sep) + os.sep):
             target = os.path.realpath(container_root())
         if not os.path.isdir(target):
             if docker_mode and is_mounted():

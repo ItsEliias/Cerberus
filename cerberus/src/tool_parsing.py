@@ -12,6 +12,7 @@ import re
 from typing import List, Optional
 
 from src.agent_tools import ToolBlock, TOOL_TAGS
+from src.text_scanning import iter_delimited, iter_word_tags, sub_delimited, sub_tags
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,26 @@ _TOOL_CODE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# The patterns above say what each format looks like, but are not run on model
+# output: with a closer missing they take quadratic time (see
+# src/text_scanning.py). These are the same delimiters, split for the
+# forward-only scan.
+_FENCE_OPEN_RE = re.compile(r"```(" + "|".join(TOOL_TAGS) + r")\s*\n", re.IGNORECASE)
+_FENCE_CLOSE_RE = re.compile(r"```")
+_TOOL_CALL_OPEN_RE = re.compile(r"\[TOOL_CALL\]\s*\{", re.IGNORECASE)
+_TOOL_CALL_CLOSE_RE = re.compile(r"\}\s*\[/TOOL_CALL\]", re.IGNORECASE)
+_XML_TOOL_CALL_OPEN_RE = re.compile(r"<(?:\w+:)?(?:tool_call|function_call)>\s*", re.IGNORECASE)
+_XML_TOOL_CALL_CLOSE_RE = re.compile(r"</(?:\w+:)?(?:tool_call|function_call)>", re.IGNORECASE)
+_XML_INVOKE_OPEN_RE = re.compile(r'<invoke\s+name=["\'](\w+)["\']>\s*', re.IGNORECASE)
+_XML_ANY_INVOKE_OPEN_RE = re.compile(r'<invoke\s+name=["\']', re.IGNORECASE)
+_XML_INVOKE_CLOSE_RE = re.compile(r"</invoke>", re.IGNORECASE)
+_XML_PARAM_OPEN_RE = re.compile(r'<parameter\s+name=["\'](\w+)["\']>', re.IGNORECASE)
+_XML_PARAM_CLOSE_RE = re.compile(r"</parameter>", re.IGNORECASE)
+_TOOL_CODE_OPEN_RE = re.compile(r"<tool_code>\s*\{", re.IGNORECASE)
+_TOOL_CODE_CLOSE_RE = re.compile(r"\}\s*</tool_code>", re.IGNORECASE)
+_ARGS_BRACE_OPEN_RE = re.compile(r"args\s*(?:=>|:|=)\s*\{")
+_ARGS_VALUE_OPEN_RE = re.compile(r"args\s*=>\s*['\"]?\s*")
+
 # Pattern 5: DeepSeek DSML markup leaking into content. When deepseek
 # models can't emit structured tool_calls (e.g. we sent no tool schemas
 # that round, or the API didn't parse them), they fall back to raw
@@ -69,6 +90,10 @@ _TOOL_CODE_RE = re.compile(
 # never show the garbage to the user). The pipe run is tolerant of
 # fullwidth (U+FF5C) and ascii '|' in any count.
 _DSML_PIPES = r"[｜|]+"
+_DSML_PARAM_HEAD_RE = re.compile(
+    rf'<\s*{_DSML_PIPES}\s*DSML\s*{_DSML_PIPES}\s*parameter\s+name=(["\'][^"\']+["\'])',
+    re.IGNORECASE,
+)
 def _normalize_dsml(text: str) -> str:
     if not isinstance(text, str):
         return ""
@@ -80,8 +105,7 @@ def _normalize_dsml(text: str) -> str:
     t = re.sub(rf"<\s*{_DSML_PIPES}\s*DSML\s*{_DSML_PIPES}\s*invoke\s+name=", "<invoke name=", t, flags=re.IGNORECASE)
     t = re.sub(rf"<\s*/\s*{_DSML_PIPES}\s*DSML\s*{_DSML_PIPES}\s*invoke\s*>", "</invoke>", t, flags=re.IGNORECASE)
     # parameter open tag — drop any extra attrs (e.g. string="true").
-    t = re.sub(rf'<\s*{_DSML_PIPES}\s*DSML\s*{_DSML_PIPES}\s*parameter\s+name=(["\'][^"\']+["\'])[^>]*>',
-               r"<parameter name=\1>", t, flags=re.IGNORECASE)
+    t = sub_tags(t, _DSML_PARAM_HEAD_RE, lambda head, _attrs: f"<parameter name={head.group(1)}>")
     t = re.sub(rf"<\s*/\s*{_DSML_PIPES}\s*DSML\s*{_DSML_PIPES}\s*parameter\s*>", "</parameter>", t, flags=re.IGNORECASE)
     return t
 
@@ -314,9 +338,10 @@ def _parse_tool_call_block(raw: str) -> Optional[ToolBlock]:
 
     # Pattern: args => {content} — extract everything inside the nested braces
     if not content:
-        args_match = re.search(r'args\s*(?:=>|:|=)\s*\{([\s\S]*)\}', raw, re.DOTALL)
-        if args_match:
-            inner = args_match.group(1).strip()
+        args_match = _ARGS_BRACE_OPEN_RE.search(raw)
+        close = raw.rfind("}")
+        if args_match and close >= args_match.end():
+            inner = raw[args_match.end():close].strip()
             # Strip quotes and key prefixes
             inner = re.sub(r'^--?\w+\s+', '', inner)
             inner = inner.strip('\'"')
@@ -344,8 +369,14 @@ def _parse_tool_call_block(raw: str) -> Optional[ToolBlock]:
     return None
 
 
-def _parse_xml_invoke(inv_match) -> Optional[ToolBlock]:
-    """Parse an <invoke name="tool"><parameter ...>...</parameter></invoke> match.
+def _iter_xml_invokes(text: str):
+    """Yield ``(tool name, body)`` for each complete <invoke> in ``text``."""
+    for om, cm in iter_delimited(text, _XML_INVOKE_OPEN_RE, _XML_INVOKE_CLOSE_RE):
+        yield om.group(1), text[om.end():cm.start()]
+
+
+def _parse_xml_invoke(name: str, body: str) -> Optional[ToolBlock]:
+    """Parse the name and body of an <invoke name="tool">...</invoke> call.
 
     Delegates content-shaping to function_call_to_tool_block — the SAME
     converter used for native function calls — so the full tool set (every
@@ -360,11 +391,10 @@ def _parse_xml_invoke(inv_match) -> Optional[ToolBlock]:
     # (e.g. <invoke name="Bash">) and function_call_to_tool_block matches
     # case-sensitively against the lowercase _TOOL_NAME_MAP / TOOL_TAGS, so a
     # raw capitalized name would be silently dropped.
-    tool_name = inv_match.group(1).lower()
-    body = inv_match.group(2)
+    tool_name = name.lower()
     params = {}
-    for pm in _XML_PARAM_RE.finditer(body):
-        params[pm.group(1)] = pm.group(2).strip()
+    for om, cm in iter_delimited(body, _XML_PARAM_OPEN_RE, _XML_PARAM_CLOSE_RE):
+        params[om.group(1)] = body[om.end():cm.start()].strip()
     # Local import to avoid a circular import at module load.
     from src.tool_schemas import function_call_to_tool_block
     return function_call_to_tool_block(tool_name, json.dumps(params))
@@ -386,13 +416,18 @@ def _parse_tool_code_block(raw: str) -> Optional[ToolBlock]:
     mapped = _TOOL_NAME_MAP.get(tool_name)
 
     # Extract args content
-    args_match = re.search(r"args\s*=>\s*['\"]?\s*([\s\S]*?)\s*['\"]?\s*$", raw, re.DOTALL)
-    args_body = args_match.group(1).strip().strip("'\"") if args_match else ""
+    args_match = _ARGS_VALUE_OPEN_RE.search(raw)
+    args_body = ""
+    if args_match:
+        args_body = raw[args_match.end():].rstrip()
+        if args_body[-1:] in ("'", '"'):  # the value's closing quote
+            args_body = args_body[:-1]
+        args_body = args_body.strip().strip("'\"")
 
     # Parse XML params inside args (e.g. <command>ls</command>)
     xml_params = {}
-    for pm in re.finditer(r"<(\w+)>([\s\S]*?)</\1>", args_body):
-        xml_params[pm.group(1)] = pm.group(2).strip()
+    for name, value in iter_word_tags(args_body):
+        xml_params[name] = value.strip()
 
     # When the model gave structured params, hand them to the canonical
     # converter (same as native calls + <invoke>) so the full tool set and
@@ -456,16 +491,16 @@ def parse_tool_blocks(text: str, skip_fenced: bool = False) -> List[ToolBlock]:
 
     # Pattern 1: fenced code blocks (skipped when `skip_fenced` — see docstring).
     if not skip_fenced:
-        for m in _TOOL_BLOCK_RE.finditer(text):
-            tag = m.group(1).lower()
-            content = m.group(2).strip()
+        for om, cm in iter_delimited(text, _FENCE_OPEN_RE, _FENCE_CLOSE_RE):
+            tag = om.group(1).lower()
+            content = text[om.end():cm.start()].strip()
             if not content:
                 continue
             # If a code block's content is an <invoke> XML call (some models wrap
             # tool calls in ```python or ```xml fences), parse the invoke instead.
             if '<invoke' in content:
-                for inv in _XML_INVOKE_RE.finditer(content):
-                    block = _parse_xml_invoke(inv)
+                for name, body in _iter_xml_invokes(content):
+                    block = _parse_xml_invoke(name, body)
                     if block:
                         blocks.append(block)
                 # This fenced block is <invoke> markup, not literal code. Whether or
@@ -482,30 +517,30 @@ def parse_tool_blocks(text: str, skip_fenced: bool = False) -> List[ToolBlock]:
 
     # Pattern 2: [TOOL_CALL] blocks (only if no fenced blocks found)
     if not blocks:
-        for m in _TOOL_CALL_RE.finditer(text):
-            block = _parse_tool_call_block(m.group(1))
+        for om, cm in iter_delimited(text, _TOOL_CALL_OPEN_RE, _TOOL_CALL_CLOSE_RE):
+            block = _parse_tool_call_block(text[om.end():cm.start()])
             if block:
                 blocks.append(block)
 
     # Pattern 3: XML-style <tool_call>/<invoke> blocks
     if not blocks:
         # Try wrapped: <tool_call><invoke ...>...</invoke></tool_call>
-        for m in _XML_TOOL_CALL_RE.finditer(text):
-            for inv in _XML_INVOKE_RE.finditer(m.group(1)):
-                block = _parse_xml_invoke(inv)
+        for om, cm in iter_delimited(text, _XML_TOOL_CALL_OPEN_RE, _XML_TOOL_CALL_CLOSE_RE):
+            for name, body in _iter_xml_invokes(text[om.end():cm.start()]):
+                block = _parse_xml_invoke(name, body)
                 if block:
                     blocks.append(block)
         # Try bare <invoke> without wrapper
         if not blocks:
-            for inv in _XML_INVOKE_RE.finditer(text):
-                block = _parse_xml_invoke(inv)
+            for name, body in _iter_xml_invokes(text):
+                block = _parse_xml_invoke(name, body)
                 if block:
                     blocks.append(block)
 
     # Pattern 4: <tool_code> blocks (MiniMax-M2.5 style)
     if not blocks:
-        for m in _TOOL_CODE_RE.finditer(text):
-            block = _parse_tool_code_block(m.group(1))
+        for om, cm in iter_delimited(text, _TOOL_CODE_OPEN_RE, _TOOL_CODE_CLOSE_RE):
+            block = _parse_tool_code_block(text[om.end():cm.start()])
             if block:
                 blocks.append(block)
 
@@ -528,11 +563,11 @@ def strip_tool_blocks(text: str, skip_fenced: bool = False) -> str:
     # Normalize DSML first so its markup gets stripped by the <invoke>
     # / <tool_call> removers below instead of leaking to the user.
     text = _normalize_dsml(text)
-    cleaned = text if skip_fenced else _TOOL_BLOCK_RE.sub('', text)
-    cleaned = _TOOL_CALL_RE.sub('', cleaned)
-    cleaned = _XML_TOOL_CALL_RE.sub('', cleaned)
-    cleaned = _TOOL_CODE_RE.sub('', cleaned)
+    cleaned = text if skip_fenced else sub_delimited(text, _FENCE_OPEN_RE, _FENCE_CLOSE_RE)
+    cleaned = sub_delimited(cleaned, _TOOL_CALL_OPEN_RE, _TOOL_CALL_CLOSE_RE)
+    cleaned = sub_delimited(cleaned, _XML_TOOL_CALL_OPEN_RE, _XML_TOOL_CALL_CLOSE_RE)
+    cleaned = sub_delimited(cleaned, _TOOL_CODE_OPEN_RE, _TOOL_CODE_CLOSE_RE)
     # Strip bare <invoke> blocks not wrapped in <tool_call>
-    cleaned = re.sub(r'<invoke\s+name=["\'].*?</invoke>', '', cleaned, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = sub_delimited(cleaned, _XML_ANY_INVOKE_OPEN_RE, _XML_INVOKE_CLOSE_RE)
     cleaned = re.sub(r'\n{3,}', '\n\n', cleaned)
     return cleaned.strip()

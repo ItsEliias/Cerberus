@@ -6,6 +6,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any, Optional
 
 from core.models import ChatMessage
@@ -15,6 +16,7 @@ from src.llm_core import normalize_model_id
 from src.endpoint_resolver import normalize_base
 from src.context_compactor import maybe_compact, trim_for_context
 from src.auth_helpers import get_current_user
+from src.model_policy import allowed_models_from_privileges, is_model_allowed
 from src.prompt_security import untrusted_context_message
 from routes.prefs_routes import _load_for_user as load_prefs_for_user
 
@@ -96,10 +98,7 @@ def _enforce_chat_privileges(request, sess) -> None:
     if privs.get("block_all_models"):
         raise HTTPException(403, f"Your account is not allowed to use model '{sess.model}'.")
 
-    allowed_raw = privs.get("allowed_models")
-    allowed = allowed_raw if isinstance(allowed_raw, list) else []
-    restricted = bool(privs.get("allowed_models_restricted")) or bool(allowed)
-    if restricted and sess.model and sess.model not in allowed:
+    if sess.model and not is_model_allowed(sess.model, allowed_models_from_privileges(privs)):
         raise HTTPException(403, f"Your account is not allowed to use model '{sess.model}'.")
 
     cap = int(privs.get("max_messages_per_day") or 0)
@@ -107,21 +106,63 @@ def _enforce_chat_privileges(request, sess) -> None:
         return
 
     from datetime import datetime as _dt, timedelta as _td
-    from core.database import Session as _DbSess, ChatMessage as _Cm
+    from core.database import (
+        AgentMessage as _Am, AgentThread as _At, ChatMessage as _Cm,
+        ConferenceRoom as _Cr, RoomMessage as _Rm, Session as _DbSess,
+    )
     db = SessionLocal()
     try:
-        count = (
-            db.query(_Cm)
-            .join(_DbSess, _Cm.session_id == _DbSess.id)
-            .filter(_DbSess.owner == user,
-                    _Cm.role == "user",
-                    _Cm.timestamp >= _dt.utcnow() - _td(days=1))
+        # Messages to agents and rooms count too, or they would be a way round
+        # the cap.
+        count = sum(
+            db.query(msg)
+            .join(parent, link == parent.id)
+            .filter(parent.owner == user,
+                    msg.role == "user",
+                    msg.timestamp >= _dt.utcnow() - _td(days=1))
             .count()
+            for msg, parent, link in (
+                (_Cm, _DbSess, _Cm.session_id),
+                (_Am, _At, _Am.thread_id),
+                (_Rm, _Cr, _Rm.room_id),
+            )
         )
     finally:
         db.close()
     if count >= cap:
         raise HTTPException(429, f"Daily message limit reached ({cap}). Try again in 24 hours.")
+
+
+def privilege_disabled_tools(privs: dict) -> set:
+    """Tools an account may not use, from its can_* privileges."""
+    disabled = set()
+    if not privs.get("can_use_bash", True):
+        disabled.update({"bash", "python", "read_file", "write_file"})
+    if not privs.get("can_use_browser", True):
+        disabled.add("builtin_browser")
+    if not privs.get("can_use_documents", True):
+        disabled.update({"create_document", "edit_document", "update_document", "suggest_document"})
+    if not privs.get("can_generate_images", True):
+        disabled.add("generate_image")
+    if not privs.get("can_manage_memory", True):
+        disabled.update({"manage_memory", "manage_skills"})
+    return disabled
+
+
+def enforce_agent_privileges(request) -> set:
+    """The gates for running a Cerberus agent outside a chat session: the
+    can_use_agent privilege, a full model block and the daily message cap.
+    The model itself is checked where the agent's endpoint is resolved.
+    Returns the tools the account may not use."""
+    user = get_current_user(request)
+    auth_manager = getattr(getattr(request.app, "state", None), "auth_manager", None)
+    if not user or not auth_manager:
+        return set()
+    privs = auth_manager.get_privileges(user) or {}
+    if not privs.get("can_use_agent", True):
+        raise HTTPException(403, "Your account is not allowed to use agents.")
+    _enforce_chat_privileges(request, SimpleNamespace(model=""))
+    return privilege_disabled_tools(privs)
 
 
 def needs_auto_name(name: str) -> bool:
@@ -338,9 +379,9 @@ def add_user_message(sess, chat_handler, preprocessed: PreprocessedMessage, inco
 def fire_message_event(request, webhook_manager, session_id: str, sess, message: str, compare_mode: bool = False):
     """Fire webhook and event_bus events for a new user message."""
     if webhook_manager and not compare_mode:
-        asyncio.create_task(webhook_manager.fire("chat.message", {
+        webhook_manager.fire_and_forget("chat.message", {
             "session_id": session_id, "model": sess.model, "message": message[:2000],
-        }))
+        })
     from src.event_bus import fire_event
     user = get_current_user(request)
     fire_event("message_sent", user)
@@ -409,7 +450,7 @@ def resolve_session_auth(sess, session_id: str, owner: Optional[str] = None):
                 sess.headers = build_headers(api_key, base)
                 if is_chatgpt_subscription:
                     # The bearer is short-lived and re-resolved per request, so it
-                    # stays request-local and is never written to the plaintext
+                    # stays request-local and is never written to the
                     # sessions.headers column. Proactively strip any bearer an
                     # older code path may have persisted so it does not linger.
                     stale_q = db.query(DBSession).filter(DBSession.id == session_id)
@@ -685,6 +726,28 @@ def accumulate_token_usage(session_id: str, metrics: dict):
         db.close()
 
 
+_THINK_OPEN_RE = re.compile(r"<think(?:ing)?>", re.IGNORECASE)
+_TRAILING_THINK_CLOSE_RE = re.compile(r"</think(?:ing)?>$", re.IGNORECASE)
+_QUOTE_OPEN_RE = re.compile("[\"\u201c]")
+_QUOTE_CLOSE_RE = re.compile("[\"\u201d]")
+
+
+def _last_quoted(text: str) -> str | None:
+    """The last quotation of ten or more characters in ``text``."""
+    found = None
+    pos = 0
+    while True:
+        om = _QUOTE_OPEN_RE.search(text, pos)
+        cm = _QUOTE_CLOSE_RE.search(text, om.end()) if om else None
+        if cm is None:
+            return found
+        if cm.start() - om.end() >= 10:
+            found = text[om.end():cm.start()]
+            pos = cm.end()
+        else:
+            pos = om.end()
+
+
 def _normalize_thinking(text: str) -> str:
     """Wrap inline thinking patterns in <think> tags so they persist on reload.
 
@@ -706,13 +769,10 @@ def _normalize_thinking(text: str) -> str:
 
     # Handle garbled <think> tags: reasoning text followed by <think> as separator
     # e.g. "The user said...I should respond.\n<think>Hey! What's up?"
-    garbled = re.match(
-        r'^([\s\S]+?)\n*<think(?:ing)?>\s*([\s\S]*?)(?:</think(?:ing)?>)?\s*$',
-        text, re.IGNORECASE
-    )
+    garbled = _THINK_OPEN_RE.search(text, 1)
     if garbled:
-        before = garbled.group(1).strip()
-        after = garbled.group(2).strip()
+        before = text[:garbled.start()].strip()
+        after = _TRAILING_THINK_CLOSE_RE.sub('', text[garbled.end():].strip()).strip()
         # Only treat as garbled if the part before <think> looks like reasoning
         reasoning_starts = (
             'The user ', 'I need ', 'I should ', 'I will ',
@@ -748,9 +808,9 @@ def _normalize_thinking(text: str) -> str:
                 return '<think>' + think + '</think>\n\n' + reply
         # Last resort: look for a quoted final response inside the thinking
         # Qwen often drafts the reply as "Option: ..." or * "reply text"
-        last_quote = re.findall(r'["\u201c]([^"\u201d]{10,})["\u201d]', text)
+        last_quote = _last_quoted(text)
         if last_quote:
-            reply = last_quote[-1].strip()
+            reply = last_quote.strip()
             think = thinking_prefix_re.sub('', text).strip()
             return '<think>' + think + '</think>\n\n' + reply
         # Truly no reply found
@@ -1099,10 +1159,10 @@ def run_post_response_tasks(
 
     # Webhook
     if webhook_manager and not compare_mode:
-        asyncio.create_task(webhook_manager.fire("chat.completed", {
+        webhook_manager.fire_and_forget("chat.completed", {
             "session_id": session_id, "model": sess.model,
             "user_message": message, "response": full_response[:2000],
-        }))
+        })
 
     # Auto-name
     if needs_auto_name(sess.name):

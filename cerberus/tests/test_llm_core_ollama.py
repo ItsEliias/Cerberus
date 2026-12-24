@@ -24,7 +24,7 @@ def test_llm_call_posts_native_ollama_payload(monkeypatch):
             json={"message": {"content": "OK"}, "done": True},
         )
 
-    monkeypatch.setattr(llm_core.httpx, "post", fake_post)
+    monkeypatch.setattr(llm_core, "model_post", fake_post)
 
     result = llm_core.llm_call(
         "https://ollama.com/api",
@@ -187,7 +187,7 @@ def test_llm_call_threads_discovered_num_ctx(monkeypatch):
             json={"message": {"content": "OK"}, "done": True},
         )
 
-    monkeypatch.setattr(llm_core.httpx, "post", fake_post)
+    monkeypatch.setattr(llm_core, "model_post", fake_post)
 
     llm_core.llm_call(
         "https://ollama.com/api",

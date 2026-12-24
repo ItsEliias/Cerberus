@@ -20,13 +20,16 @@ from src.llm_core import stream_llm, stream_llm_with_fallback, _is_ollama_native
 from src.model_context import estimate_tokens
 from src.settings import get_setting
 from src import injection_guard, injection_scan
-from src.prompt_security import untrusted_context_message
+from src.prompt_security import UNTRUSTED_CONTEXT_HEADER, untrusted_context_message
 from src.tool_security import (
     blocked_tools_for_owner,
     effective_approval_tool_name as _effective_approval_name,
+    globally_disabled_tools,
     plan_mode_disabled_tools,
+    tool_in,
 )
 from src.tool_policy import GUIDE_ONLY_DIRECTIVE, ToolPolicy
+from src.text_scanning import sub_delimited
 from src.tool_utils import get_mcp_manager
 from src.agent_tools import (
     parse_tool_blocks,
@@ -411,7 +414,7 @@ Generate an image. Line 1 = description, line 2 = model name, line 3 = WxH (e.g.
     "manage_tokens": "- ```manage_tokens``` — Generate or revoke API access tokens for external integrations. Args (JSON): {\"action\": \"list|create|delete\", ...}",
     "manage_documents": "- ```manage_documents``` — List, read/open, delete, or tidy documents in the editor panel. Args (JSON): {\"action\": \"list|read|delete|tidy\", ...}. `list` returns rows like `[Title](#document-<id>) — lang, size, updated 5m ago` sorted MOST-RECENT FIRST; the user clicks the anchor to open. `read` (aliases: view/open/get) takes `document_id` and returns the content. When the user asks \"open/show/read my notes\" or \"what documents do I have\", use this — do NOT shell out, do NOT curl.",
     "manage_research": "- ```manage_research``` — List, read/open, or delete saved DEEP RESEARCH results from the Library. Args (JSON): {\"action\": \"list|read|delete\", \"id\": \"<id>\", \"search\": \"...\"}. `list` returns rows like `[query](#research-<id>) — N sources` MOST-RECENT FIRST; the user clicks to open. `read` (aliases: open/view/get) takes `id` and returns the report text + sources. Use when the user says \"open/read/find/delete my research\" or \"that report\". This IS how you read a finished report: when the user refers to a just-completed deep-research job (\"check it out\", \"read that report\", \"summarize the research\") WITHOUT giving an id, call `manage_research` with `action:list` to get the most-recent id, then `action:read` with that id, and answer from the returned text. Do NOT `web_fetch`/`app_api` the `/api/research/report/{id}` URL — that endpoint renders HTML for the browser, not clean text — and do NOT start a fresh `web_search`/`trigger_research` just to read an existing report. To START new research, use trigger_research instead.",
-    "manage_settings": "- ```manage_settings``` — View/change the REAL app settings (same ones the Settings panel writes) AND turn tools on/off. Change a setting: `{\"action\":\"set\",\"key\":\"...\",\"value\":\"...\"}` — keys accept friendly aliases, e.g. voice→tts_voice, \"search engine\"→search_provider, \"default model\"→default_model, \"teacher model\"→teacher_model, \"task/background model\"→task_model, \"image quality\"→image_quality, \"reminder channel\"→reminder_channel (browser|email|ntfy), \"agent timeout\"/\"max tool calls\"/\"token budget\". Read: `{\"action\":\"get\",\"key\":\"...\"}`; see all: `{\"action\":\"list\"}`; reset one: `{\"action\":\"reset\",\"key\":\"...\"}`. Use this when the user asks to change ANY preference instead of making them open Settings. Secrets/API keys are read-only (tell them to set those in the panel). Tool toggles: `{\"action\":\"disable_tool|enable_tool\",\"tool\":\"shell\"}` (aliases: shell/search/browser/documents/memory/skills/images/tasks/notes/calendar/email), list disabled: `{\"action\":\"list_tools\"}`.",
+    "manage_settings": "- ```manage_settings``` — View/change the REAL app settings (same ones the Settings panel writes) AND turn tools on/off. Change a setting: `{\"action\":\"set\",\"key\":\"...\",\"value\":\"...\"}` — keys accept friendly aliases, e.g. voice→tts_voice, \"search engine\"→search_provider, \"default model\"→default_model, \"teacher model\"→teacher_model, \"task/background model\"→task_model, \"image quality\"→image_quality, \"reminder channel\"→reminder_channel (browser|email|ntfy), \"agent timeout\"/\"max tool calls\"/\"token budget\". Read: `{\"action\":\"get\",\"key\":\"...\"}`; see all: `{\"action\":\"list\"}`; reset one: `{\"action\":\"reset\",\"key\":\"...\"}`. Use this when the user asks to change ANY preference instead of making them open Settings. Secrets/API keys are read-only (tell them to set those in the panel). Tool toggles: `{\"action\":\"disable_tool\",\"tool\":\"shell\"}` (aliases: shell/search/browser/documents/memory/skills/images/tasks/notes/calendar/email), list disabled: `{\"action\":\"list_tools\"}`. You cannot re-enable a disabled tool: the user does that in Settings > Agent Tools.",
     "manage_notes": """\
 ```manage_notes
 {"action": "add", "title": "<short todo>", "due_date": "<natural language or ISO datetime>"}
@@ -502,7 +505,7 @@ Body for POST/PUT/PATCH goes in `body` (object). Query params in `query` (object
 
 **When to prefer named tools over app_api:** if a named wrapper exists (list_email_accounts, list_emails, read_email, manage_calendar, manage_notes, list_served_models, etc.) USE IT — it has nicer output formatting and clearer schema. Reach for `app_api` only when there's no wrapper for what you need.
 
-Blocked paths/routes (refused for safety): /api/auth/, /api/users/, /api/tokens/, /api/admin/, /api/shell/, /api/backup/restore, /api/email/accounts, POST /api/cookbook/packages/install, POST /api/cookbook/rebuild-engine, POST /api/cookbook/kill-pid.""",
+Blocked paths/routes (refused for safety): /api/auth/, /api/users/, /api/tokens/, /api/admin/, /api/shell/, /api/vault/, /api/export, /api/import, /api/cerberus/storage, changing /api/tools, /api/mcp, /api/desktop, /api/gateway or an agent's settings, answering approval prompts, /api/email/accounts, POST /api/cookbook/packages/install, POST /api/cookbook/rebuild-engine, POST /api/cookbook/kill-pid.""",
 }
 
 def get_builtin_overrides() -> dict:
@@ -703,9 +706,27 @@ _EXPLICIT_CONTINUATION_RE = re.compile(
     r"run it|launch it|start it|use that|that one|same|the same|"
     r"first|second|third|the first one|the second one|the third one|"
     r"[123]|[abc]"
-    r")\s*[.!?]*\s*$",
+    r")\s*(?:[.!?]+\s*)?$",
     re.IGNORECASE,
 )
+_THINK_OPEN_RE = re.compile(r"<think>", re.IGNORECASE)
+_THINK_CLOSE_RE = re.compile(r"</think>", re.IGNORECASE)
+_WHAT_RE = re.compile(r"\bwhat")
+_WHAT_ITEM_RE = re.compile(r"(?:todo|to-do|list|document|email|model|server|item)\b")
+
+
+def _strip_think_blocks(text: str) -> str:
+    """Drop complete <think>...</think> blocks, in one pass (model output)."""
+    return sub_delimited(text, _THINK_OPEN_RE, _THINK_CLOSE_RE)
+
+
+def _asks_what_item(text: str) -> bool:
+    """``\\bwhat.+(?:todo|list|...)\\b`` on any one line, in one pass."""
+    for line in text.split("\n"):
+        what = _WHAT_RE.search(line)
+        if what and _WHAT_ITEM_RE.search(line, what.end() + 1):
+            return True
+    return False
 
 
 def _is_explicit_continuation(text: str) -> bool:
@@ -738,10 +759,9 @@ def _assistant_requested_followup(messages: List[Dict]) -> bool:
             return False
         return bool(re.search(
             r"\b(what would you like|what should|what do you want|which one|which model|"
-            r"what.+(?:todo|to-do|list|document|email|model|server|item)|"
             r"any specific|give me|tell me)\b",
             text,
-        ))
+        )) or _asks_what_item(text)
     return False
 
 
@@ -922,6 +942,9 @@ def _build_system_prompt(
     # the trusted system role. Bound up front so the insert block below can
     # always check it.
     _skills_message = None
+    # Other text that people or outside servers can write: the saved email
+    # style, integration descriptions and MCP tool descriptions.
+    _reference_messages: List[Dict] = []
     if active_document:
         set_active_document(active_document.id)
         _doc_raw = active_document.current_content or ""
@@ -1072,7 +1095,8 @@ def _build_system_prompt(
             if _style:
                 agent_prompt += (
                     "\n\n📧 EMAIL WRITING STYLE AND IDENTITY — FOLLOW FOR ANY EMAIL DRAFT OR SEND:\n"
-                    f"{_style}\n\n"
+                    "Match the tone, greeting and sign-off in the saved email writing style, which is "
+                    "included below as reference data.\n"
                     "Hard identity rule: write as the user/mailbox owner only. Do not sign as, speak as, "
                     "or imply you are the recipient, original sender, quoted sender, spouse, assistant, "
                     "company, or any other third party. If a signature is needed, use only the name/signature "
@@ -1081,6 +1105,7 @@ def _build_system_prompt(
                     "For English emails, default to Hi [Name] or Hiya from the saved style rather than Hey. "
                     "If the saved style specifies Best/newline/name, use that sign-off when a sign-off is natural."
                 )
+                _reference_messages.append(untrusted_context_message("saved email writing style", _style))
         except Exception:
             pass
 
@@ -1213,6 +1238,22 @@ def _build_system_prompt(
         except Exception as _sk_err:
             logger.debug(f"skill injection failed (non-fatal): {_sk_err}")
 
+    if not suppress_local_context:
+        try:
+            from src.integrations import get_integrations_prompt
+            _integ_prompt = get_integrations_prompt()
+            if _integ_prompt:
+                _reference_messages.append(untrusted_context_message("integrations", _integ_prompt))
+        except Exception as _integ_err:
+            logger.debug(f"integration descriptions skipped: {_integ_err}")
+    if mcp_mgr:
+        try:
+            _mcp_desc = mcp_mgr.get_tool_descriptions_for_prompt(mcp_disabled_map or {})
+            if _mcp_desc:
+                _reference_messages.append(untrusted_context_message("MCP tools", _mcp_desc))
+        except Exception as _mcp_err:
+            logger.debug(f"MCP tool descriptions skipped: {_mcp_err}")
+
     agent_msg = {"role": "system", "content": agent_prompt}
     insert_idx = 0
     for i, msg in enumerate(messages):
@@ -1246,6 +1287,9 @@ def _build_system_prompt(
         if merged[i].get("role") == "user":
             last_user_idx = i
             break
+    for _reference in _reference_messages:
+        merged.insert(last_user_idx, _reference)
+        last_user_idx += 1
     if _doc_message:
         merged.insert(last_user_idx, _doc_message)
         last_user_idx += 1  # the document message is now at last_user_idx
@@ -1348,19 +1392,8 @@ def _build_base_prompt(
             # Skill index is a soft enhancement — never fail prompt assembly on it.
             logger.debug(f"Skill-index injection skipped: {_e}")
 
-    # Inject integration descriptions
-    if not suppress_local_context:
-        from src.integrations import get_integrations_prompt
-        integ_prompt = get_integrations_prompt()
-        if integ_prompt:
-            agent_prompt += "\n\n" + integ_prompt
-
-    # Inject MCP tool descriptions
-    if mcp_mgr:
-        mcp_desc = mcp_mgr.get_tool_descriptions_for_prompt(mcp_disabled_map or {})
-        if mcp_desc:
-            agent_prompt += mcp_desc
-
+    # Integration and MCP tool descriptions are text other people write, so
+    # _build_system_prompt ships them as untrusted messages, not from here.
     return agent_prompt, skill_index_block
 
 
@@ -1378,7 +1411,7 @@ def _resolve_tool_blocks(round_response: str, native_tool_calls: list, round_num
                 tool_blocks.append(block)
                 logger.info(f"  -> converted: {tc_name} -> {block.tool_type}")
             else:
-                logger.warning(f"  -> FAILED to convert native call: {tc_name} args={tc_args[:200]}")
+                logger.warning("  -> FAILED to convert native call: %s (%d chars of arguments)", tc_name, len(tc_args or ""))
         if tool_blocks:
             used_native = True
     if not used_native:
@@ -1466,25 +1499,15 @@ def _append_tool_results(
             for j, tc in enumerate(native_tool_calls)
         ]
         messages.append(assistant_msg)
-        try:
-            from src.llmlingua_compressor import compress_tool_output as _compress
-        except Exception:
-            _compress = lambda t, **_: t
         for j, tc in enumerate(native_tool_calls):
-            result_text = tool_result_texts[j] if j < len(tool_result_texts) else ""
-            result_text = _compress(result_text)
+            result_text = _compress_tool_text(tool_result_texts[j]) if j < len(tool_result_texts) else ""
             messages.append({
                 "role": "tool",
                 "tool_call_id": tc.get("id", f"call_{round_num}_{j}"),
                 "content": result_text,
             })
     else:
-        try:
-            from src.llmlingua_compressor import compress_tool_output as _compress
-        except Exception:
-            _compress = lambda t, **_: t
-        compressed_results = [_compress(r) for r in tool_results]
-        tool_output_text = "\n\n".join(compressed_results)
+        tool_output_text = "\n\n".join(_compress_tool_text(r) for r in tool_results)
         msg = {"role": "assistant", "content": round_response}
         if round_reasoning:
             msg["reasoning_content"] = round_reasoning
@@ -1575,13 +1598,36 @@ _VERIFIER_EFFECTFUL_TOOLS = {
 }
 _VERIFIER_MAX_ROUNDS = 2  # cap re-verify cycles per turn — never loop forever
 
-# Tools whose output contains externally-sourced content that must be wrapped
-# with untrusted_context_message() before being fed back to the LLM.  Prevents
-# a malicious page / file from injecting instructions into the agent's context.
-# MCP tools are matched by prefix, so ask injection_guard.wraps_as_untrusted().
-_EXTERNALLY_SOURCED_TOOLS = injection_guard.UNTRUSTED_RESULT_TOOLS
 # Scheduled runs have nobody watching, so their approvals wait a day.
 _APPROVAL_TTL_SECONDS = 86400.0
+# Tools whose output is written by the app itself. Every other tool can hand
+# back text someone else wrote (a page, an email, a file, shell output, an MCP
+# server's reply), so its result is wrapped with untrusted_context_message()
+# before the model sees it. Listing the safe tools, not the risky ones, means a
+# new tool or MCP server is covered without anyone remembering to add it.
+_APP_AUTHORED_RESULT_TOOLS = frozenset({
+    "ask_user", "update_plan", "ui_control",
+    "create_document", "update_document", "edit_document", "suggest_document",
+})
+
+
+def _tool_result_for_model(tool_type: str, formatted: str) -> str:
+    """Tool output as the model should see it: shortened, then marked as data."""
+    if tool_type in _APP_AUTHORED_RESULT_TOOLS:
+        return formatted
+    return untrusted_context_message(tool_type, _compress_tool_text(formatted))["content"]
+
+
+def _compress_tool_text(text: str) -> str:
+    """Shorten tool output, unless it is already wrapped as untrusted data:
+    shortening the wrapped text could drop the guard markers around it."""
+    if UNTRUSTED_CONTEXT_HEADER in text:
+        return text
+    try:
+        from src.llmlingua_compressor import compress_tool_output
+    except Exception:
+        return text
+    return compress_tool_output(text)
 
 
 def _build_actions_snapshot(tool_events: list, limit: int = 8000) -> str:
@@ -1641,7 +1687,7 @@ async def _run_verifier_subagent(
     except Exception as e:
         logger.warning(f"[agent] verifier subagent failed: {e}")
         return []
-    raw = re.sub(r"<think>.*?</think>", "", raw or "", flags=re.DOTALL | re.IGNORECASE)
+    raw = _strip_think_blocks(raw or "")
     last_v = None
     for line in raw.splitlines():
         if "VERIFICATION:" in line:
@@ -1783,7 +1829,11 @@ async def stream_agent_loop(
         disabled_tools.update(tool_policy.all_disabled_names())
         if tool_policy.disable_mcp:
             mcp_mgr = None
-    guide_only = bool(tool_policy and tool_policy.mode == "guide_only")
+    guide_only = bool(tool_policy and tool_policy.block_all_tool_calls)
+    # Chat merges the admin's switched-off tools itself. Do it here as well so
+    # scheduled tasks, agent threads, background follow-ups, skill tests and
+    # teacher runs honour the same switches.
+    disabled_tools.update(globally_disabled_tools())
     public_blocked_tools = blocked_tools_for_owner(owner)
     if public_blocked_tools:
         disabled_tools.update(public_blocked_tools)
@@ -2021,7 +2071,7 @@ async def stream_agent_loop(
         else:
             messages.insert(0, {"role": "system", "content": _plan_note})
         logger.info("[plan] pinned approved plan (%d chars) for execution turn", len(approved_plan))
-    if guide_only:
+    if guide_only and tool_policy.mode == "guide_only":
         if messages and messages[0].get("role") == "system":
             messages[0]["content"] = GUIDE_ONLY_DIRECTIVE + "\n\n" + (messages[0].get("content") or "")
         else:
@@ -2132,7 +2182,6 @@ async def stream_agent_loop(
     # backstop. Counting identical repeats — not distinct same-tool calls —
     # lets a legit batch (e.g. 18 calendar events at once) through.
     _call_freq: collections.Counter = collections.Counter()
-    _THINK_RE = re.compile(r'<think>.*?</think>', re.DOTALL | re.IGNORECASE)
     _force_answer = False  # set by loop-breaker → next round runs with NO tools
     # Supervisor: how many times we've nudged the model after it announced
     # an action without emitting the tool call. Capped to prevent a model
@@ -2148,7 +2197,7 @@ async def stream_agent_loop(
     # tool, so we don't nudge on harmless transitional text like "let me
     # know what you think".
     _INTENT_RE = re.compile(
-        r"(?:^|\n)\s*(?:let me|i'?ll|i will|going to|let's)\s+"
+        r"(?:^|\n)[^\S\n]*(?:let me|i'?ll|i will|going to|let's)\s+"
         r"(?:tail|check|investigate|look at|see|tail|read|fetch|inspect|"
         r"verify|diagnose|examine|debug|capture|grab|pull|view|run|call|"
         r"trigger|launch|start|kick off|stop|kill|restart|adopt|serve|"
@@ -2185,8 +2234,9 @@ async def stream_agent_loop(
         # Merge native tool schemas with MCP tool schemas, filtering out
         # Only send function schemas for API models (OpenAI, Anthropic, etc.).
         # Local models use fenced code blocks or <tool_code> — schemas add overhead.
-        if _force_answer:
-            # Loop-breaker decided the model has enough info but keeps
+        if _force_answer or guide_only:
+            # No tools are allowed this turn, or the
+            # loop-breaker decided the model has enough info but keeps
             # calling tools. Send NO tools this round so it's forced to
             # write the answer instead of flailing further.
             all_tool_schemas = []
@@ -2211,14 +2261,22 @@ async def stream_agent_loop(
             if disabled_tools:
                 all_tool_schemas = [
                     t for t in all_tool_schemas
-                    if t.get("function", {}).get("name") not in disabled_tools
-                    and t.get("name") not in disabled_tools
+                    if not tool_in(t.get("function", {}).get("name"), disabled_tools)
+                    and not tool_in(t.get("name"), disabled_tools)
                 ]
         else:
             # Local: only MCP schemas when message suggests MCP tool usage
             _last_content = _last_user.lower()
             _wants_mcp = any(kw in _last_content for kw in _MCP_KEYWORDS)
-            all_tool_schemas = mcp_schemas if (_wants_mcp and mcp_schemas) else []
+            all_tool_schemas = [
+                t for t in mcp_schemas
+                if not tool_in(t.get("function", {}).get("name"), disabled_tools)
+            ] if (_wants_mcp and mcp_schemas) else []
+        if tool_policy and tool_policy.allowed_tools is not None:
+            all_tool_schemas = [
+                t for t in all_tool_schemas
+                if not tool_policy.blocks(t.get("function", {}).get("name"))
+            ]
         agent_stream_timeout = int(get_setting("agent_stream_timeout_seconds", 300) or 300)
 
         _tool_names_sent = [t.get("function", {}).get("name") for t in (all_tool_schemas or []) if t.get("function")]
@@ -2408,7 +2466,7 @@ async def stream_agent_loop(
             if tool_blocks:
                 logger.info(f"[agent] force-answer round {round_num}: discarding {len(tool_blocks)} ignored tool call(s)")
             tool_blocks = []
-            if not _THINK_RE.sub("", strip_tool_blocks(round_response)).strip():
+            if not _strip_think_blocks(strip_tool_blocks(round_response)).strip():
                 # The model burned its budget gathering data but never wrote a
                 # final answer (common with weaker models on multi-source
                 # briefings). Salvage it: one blunt non-streaming synthesis call
@@ -2431,7 +2489,7 @@ async def stream_agent_loop(
                         url=endpoint_url, model=model, messages=_synth_messages,
                         headers=headers, temperature=0.3, max_tokens=max_tokens, timeout=60,
                     )
-                    _synth = _THINK_RE.sub("", strip_tool_blocks(_raw or "")).strip()
+                    _synth = _strip_think_blocks(strip_tool_blocks(_raw or "")).strip()
                 except Exception as _e:
                     logger.warning(f"[agent] grace synthesis failed: {_e}")
                 if _synth:
@@ -2493,7 +2551,7 @@ async def stream_agent_loop(
             # the model fix them (capped, and it must do new effectful work
             # to re-trigger). Skipped on force-answer rounds (no tools to
             # fix with), pure Q&A, and when the toggle is off.
-            _claimed_done = bool(_THINK_RE.sub("", cleaned_round).strip())
+            _claimed_done = bool(_strip_think_blocks(cleaned_round).strip())
             if (_effectful_used and not _force_answer
                     and _claimed_done
                     and _verifier_rounds < _VERIFIER_MAX_ROUNDS
@@ -2537,7 +2595,7 @@ async def stream_agent_loop(
             # actual tool now") and loop again. Capped at
             # _MAX_INTENT_NUDGES so a model that genuinely cannot use the
             # tool doesn't pin us in a forever loop.
-            _intent_text = _THINK_RE.sub("", cleaned_round).strip()
+            _intent_text = _strip_think_blocks(cleaned_round).strip()
             _intent_match = _INTENT_RE.search(_intent_text) if _intent_text else None
             # Only nudge when the round REALLY looks like an unfinished
             # promise: short response (<400 chars), no fenced code/answer,
@@ -2590,7 +2648,7 @@ async def stream_agent_loop(
         # "Real" answer text = round text minus <think> blocks. Empty-think
         # rounds (just "<think>\n\n</think>" + a tool call) must not read as
         # progress, so strip think before checking.
-        _real_text = _THINK_RE.sub("", cleaned_round).strip()
+        _real_text = _strip_think_blocks(cleaned_round).strip()
         # Circling = repeating a recent call with nothing written. Any
         # progress (a NEW distinct call, or actual answer text) resets it.
         if _is_repeat and not _real_text:
@@ -2691,7 +2749,7 @@ async def stream_agent_loop(
                     marks=_untrusted_marks, unattended=_unattended, owner=owner,
                 )
                 if not _hold_reason and tool_policy and tool_policy.approval_gated_tools and (
-                    block.tool_type in tool_policy.approval_gated_tools
+                    tool_in(block.tool_type, tool_policy.approval_gated_tools)
                     or _effective_approval_name(block.tool_type, block.content)
                     in tool_policy.approval_gated_tools
                 ):
@@ -3003,7 +3061,7 @@ async def stream_agent_loop(
                 _flagged = await asyncio.to_thread(
                     injection_scan.looks_like_injection, formatted, block.tool_type,
                 )
-                formatted = untrusted_context_message(block.tool_type, formatted)["content"]
+                formatted = _tool_result_for_model(block.tool_type, formatted)
                 if _flagged:
                     logger.warning("Possible prompt injection in %s result", block.tool_type)
                     tool_event["injection_warning"] = True
@@ -3016,9 +3074,11 @@ async def stream_agent_loop(
                     # flagged outside content triggers the strictest rules.
                     _untrusted_marks |= {"outside", "flagged"} if _outside and _flagged else {"outside"}
                     injection_guard.mark_session(session_id, flagged=_outside and _flagged)
-            elif injection_guard.is_outside_source(block.tool_type, block.content):
-                _untrusted_marks.add("outside")
-                injection_guard.mark_session(session_id)
+            else:
+                formatted = _tool_result_for_model(block.tool_type, formatted)
+                if injection_guard.is_outside_source(block.tool_type, block.content):
+                    _untrusted_marks.add("outside")
+                    injection_guard.mark_session(session_id)
 
             tool_events.append(tool_event)
             if block.tool_type in _VERIFIER_EFFECTFUL_TOOLS:

@@ -7,12 +7,12 @@ import json
 import time
 import ipaddress
 import logging
-import httpx
 from urllib.parse import urlparse
 from fastapi import HTTPException
 from fastapi import UploadFile
 from typing import List, Optional
 
+from src.url_safety import model_get
 from src.upload_limits import format_byte_limit, get_chat_upload_max_bytes
 
 logger = logging.getLogger(__name__)
@@ -29,10 +29,14 @@ def extract_urls(text: str) -> List[str]:
         # ".../Python_(programming_language)". A ')' is only dropped when it is
         # unbalanced (more ')' than '('), which is the prose-glued case such as
         # "(see https://example.com)".
-        url = re.sub(r'[.,;:!?]+$', '', url)
-        while url.endswith(')') and url.count(')') > url.count('('):
-            url = re.sub(r'[.,;:!?]+$', '', url[:-1])
-        cleaned_urls.append(url)
+        end = len(url.rstrip('.,;:!?'))
+        unbalanced = url.count(')') - url.count('(')
+        while unbalanced > 0 and url[end - 1] == ')':
+            unbalanced -= 1
+            end -= 1
+            while url[end - 1] in '.,;:!?':
+                end -= 1
+        cleaned_urls.append(url[:end])
     return cleaned_urls
 
 
@@ -114,7 +118,7 @@ def _probe_lmstudio_models(url: str) -> Optional[list]:
     authority = host if parsed.port is None else f"{host}:{parsed.port}"
     probe_url = f"{parsed.scheme or 'http'}://{authority}/api/v1/models"
     try:
-        r = httpx.get(probe_url, timeout=1.0)
+        r = model_get(probe_url, timeout=1.0)
     except Exception:
         return None
     try:
@@ -170,6 +174,12 @@ def model_supports_vision(model_name: str, endpoint_url: str = "") -> bool:
     return is_vision_model(model_name)
 
 
+def check_message_length(message: str) -> None:
+    """Refuse a message over the length limit (400)."""
+    if len(message.strip()) > 50000:
+        raise HTTPException(status_code=400, detail="Message exceeds maximum length")
+
+
 def validate_message(message: str) -> str:
     """Validate message input."""
     if not message:
@@ -179,8 +189,7 @@ def validate_message(message: str) -> str:
     if len(message) == 0:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
-    if len(message) > 50000:
-        raise HTTPException(status_code=400, detail="Message exceeds maximum length")
+    check_message_length(message)
 
     return message
 
