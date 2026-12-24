@@ -179,6 +179,7 @@ def test_turning_it_on_binds_it_to_the_caller(monkeypatch):
 
 def test_another_admin_cannot_take_it_over(monkeypatch):
     ca.save_config(enabled=True, owner=OWNER)
+    monkeypatch.setattr(routes, "owner_account_gone", lambda owner: False)
     client = _client(monkeypatch, user="second-admin")
     assert client.get("/api/claude-agent").json()["other_owner"] is True
     assert client.put("/api/claude-agent", json={"enabled": True}).status_code == 409
