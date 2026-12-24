@@ -20,7 +20,7 @@ jobs:
         run: |
           docker compose pull -q chromadb
           docker image inspect chromadb/chroma:latest --format '{{json .RepoDigests}} {{json .Config}} {{.Created}}'
-          docker run --rm --entrypoint sh chromadb/chroma:latest -c 'cat /config.yaml; cat /etc/os-release | head -3; ls -la / /chroma /data 2>&1; id; which cp mv kill mountpoint grep pidof ps sh bash'
+          docker run --rm --entrypoint sh chromadb/chroma:latest -c 'cat /config.yaml; cat /etc/os-release | head -3; ls -la / /chroma /data 2>&1; id; true'
       - name: Write, then replace the container
         run: |
           docker compose up -d chromadb
