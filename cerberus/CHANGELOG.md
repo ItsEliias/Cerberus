@@ -15,6 +15,7 @@ Check these before updating. Your data is upgraded in place.
 - **From chat, the agent can no longer** add MCP servers that run a command (allow some with `CERBERUS_MCP_ALLOWED_COMMANDS`, or add them in Settings) or turn tools back on.
 - **Files the agent keeps live in `data/agent_workspace`.** Move files it saved directly in `data/` there if it should open them again.
 - **"Nobody" chats are kept in memory only.** Old chats with that name that still hold messages show up in the sidebar, so delete the ones you don't want.
+- **The search tool (SearXNG) moves to its 24 October 2026 release**, which stops trusting certificates from a certificate authority whose keys leaked that month. Run `docker compose up -d` to get it. Your search settings are kept.
 - **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
 
 ### Added

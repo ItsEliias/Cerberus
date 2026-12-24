@@ -1,0 +1,58 @@
+name: SearXNG
+
+# Starts this repo's pinned SearXNG on top of an install made with the previous
+# pin, then from scratch, and asks it for results the way Cerberus does.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/searxng.yml"
+      - "cerberus/docker-compose.yml"
+      - "cerberus/config/searxng/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: searxng-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: cerberus
+
+env:
+  # The pin before this one. Update it together with the compose files.
+  PREVIOUS_IMAGE: docker.io/searxng/searxng:2026.5.31-7159b8aed
+
+jobs:
+  start:
+    name: Real search server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install the previous version
+        run: |
+          printf 'services:\n  searxng:\n    image: %s\n' "$PREVIOUS_IMAGE" > /tmp/previous.yml
+          docker compose -f docker-compose.yml -f /tmp/previous.yml up -d --wait searxng
+          docker compose exec -T searxng cat /etc/searxng/settings.yml > /tmp/before.yml
+          grep -q secret_key /tmp/before.yml
+      - name: Update it and keep the settings
+        run: |
+          docker compose up -d --wait searxng
+          docker compose exec -T searxng cat /etc/searxng/settings.yml | cmp - /tmp/before.yml
+      - &answers
+        name: Answers a search as JSON and has current certificates
+        run: |
+          curl -fsS 'http://127.0.0.1:8080/search?q=cerberus&format=json' | jq -e '.query == "cerberus" and (.results | type) == "array"'
+          docker compose exec -T searxng python -c 'import certifi; print(certifi.__version__); assert certifi.__version__ >= "2026.10.19"'
+      - name: Start from scratch
+        run: |
+          docker compose down -v
+          docker compose up -d --wait searxng
+      - *answers
+      - name: Server log
+        if: failure()
+        run: docker compose logs --tail 200 searxng
