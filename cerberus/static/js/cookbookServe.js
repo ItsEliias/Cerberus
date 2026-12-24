@@ -289,8 +289,8 @@ function _rerenderCachedModels() {
     const shortName = m.repo_id.split('/').pop() || m.repo_id;
     const hfLink = m.repo_id.includes('/') ? `https://huggingface.co/${m.repo_id}` : '';
     const metaParts = [];
-    if (m.repo_id.includes('/')) metaParts.push(m.repo_id.split('/')[0]);
-    metaParts.push(m.size);
+    if (m.repo_id.includes('/')) metaParts.push(esc(m.repo_id.split('/')[0]));
+    metaParts.push(esc(String(m.size ?? '')));
     if (m.path) {
       metaParts.push(`<span style="opacity:0.7;">${esc(m.path)}</span>`);
     }
@@ -302,7 +302,7 @@ function _rerenderCachedModels() {
     const _isDownloading = m.status === 'downloading';
     const _isDlActive = _isDownloading ? _isActivelyDownloading(m.repo_id) : false;
     const isSelectMode = document.getElementById('hwfit-cache-select')?.classList.contains('active');
-    html += `<div class="doclib-card memory-item" data-repo="${esc(m.repo_id)}" data-tag="${m._tag || ''}" data-family="${m._family || ''}" style="cursor:pointer;">`;
+    html += `<div class="doclib-card memory-item" data-repo="${esc(m.repo_id)}" data-tag="${esc(m._tag || '')}" data-family="${esc(m._family || '')}" style="cursor:pointer;">`;
     html += `<span class="serve-select-cb memory-select-dot" style="display:${isSelectMode ? 'inline-block' : 'none'};cursor:pointer;"></span>`;
     html += `<div style="flex:1;min-width:0;">`;
     const _mc = modelColor(m.repo_id) || '';
@@ -762,7 +762,7 @@ function _rerenderCachedModels() {
         const _specMethods = ['mtp', 'qwen3_next_mtp', 'eagle', 'medusa', 'ngram'];
         if (!_specMethods.includes(_specMethod)) _specMethods.unshift(_specMethod);
         const _specOpts = _specMethods.map(m =>
-          `<option value="${m}"${m === _specMethod ? ' selected' : ''}>${m}</option>`).join('');
+          `<option value="${esc(String(m))}"${m === _specMethod ? ' selected' : ''}>${esc(String(m))}</option>`).join('');
         panelHtml += `<label class="hwfit-sf-cb hwfit-spec-group"><input type="checkbox" class="hwfit-sf" data-field="speculative" /> Speculative <select class="hwfit-sf hwfit-spec-method" data-field="spec_method" title="vLLM --speculative-config method">${_specOpts}</select><span class="hwfit-numstep"><button type="button" class="hwfit-numstep-btn" data-step="-1" tabindex="-1" aria-label="Decrease">‹</button><input type="number" class="hwfit-sf hwfit-spec-tokens" data-field="spec_tokens" value="${esc(_specTokens)}" min="1" max="10" title="num_speculative_tokens" /><button type="button" class="hwfit-numstep-btn" data-step="1" tabindex="-1" aria-label="Increase">›</button></span><span class="hwfit-help-chip hwfit-help-chip-inline" title="MTP / speculative decoding is supported on a few model families only — turn it on when the model card explicitly recommends it. On supported models it can boost inference throughput up to ~3×; on unsupported models it will either be ignored or fail to launch." style="margin-left:6px;">?</span></label>`;
       }
       if (_opts2.envVars.length) panelHtml += `<label class="hwfit-sf-cb"><input type="checkbox" class="hwfit-sf" data-field="moe_env" /> MoE Env Vars</label>`;
@@ -1388,9 +1388,9 @@ function _rerenderCachedModels() {
           const procHtml = procs.length === 0
             ? '<div class="cookbook-gpu-popup-empty">No GPU processes reported. VRAM may be held by a zombie or another tenant.</div>'
             : procs.map(p =>
-                `<div class="cookbook-gpu-proc" data-pid="${p.pid}">
+                `<div class="cookbook-gpu-proc" data-pid="${esc(String(p.pid))}">
                    <span class="cookbook-gpu-proc-info">
-                     <span class="cookbook-gpu-proc-pid">${p.pid}</span>
+                     <span class="cookbook-gpu-proc-pid">${esc(String(p.pid))}</span>
                      <span class="cookbook-gpu-proc-name" title="${esc(p.name)}">${esc(p.name)}</span>
                      <span class="cookbook-gpu-proc-mem">${(p.used_mb/1024).toFixed(1)}G</span>
                    </span>
@@ -2283,7 +2283,7 @@ export async function _fetchCachedModels() {
         for (const [fam, count] of sortedFamilies) {
           const logo = providerLogo(fam);
           const logoHtml = logo ? `<span style="width:12px;height:12px;display:inline-flex;align-items:center;vertical-align:-2px;margin-right:2px;opacity:0.6;">${logo}</span>` : '';
-          tagHtml += `<button class="memory-cat-chip" data-serve-tag="fam:${fam}">${logoHtml}${fam} (${count})</button>`;
+          tagHtml += `<button class="memory-cat-chip" data-serve-tag="fam:${esc(fam)}">${logoHtml}${esc(fam)} (${count})</button>`;
         }
       }
       tagContainer.innerHTML = tagHtml;

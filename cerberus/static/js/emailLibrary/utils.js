@@ -22,12 +22,13 @@ export const _TALON_ORIG_RE = /(?:^|\n)[\s>]*[-_=]{3,}\s*(?:Original\s+Message|F
 // a click for two bytes of saving.
 export const _SIG_BLOAT_MIN_CHARS = 200;
 
-// HTML-escape a string by round-tripping through a detached div. Cheap
-// and correct (handles all the entities that matter for innerHTML).
+// HTML-escape a string by round-tripping through a detached div. innerHTML
+// leaves quotes alone, and this is used inside title="..." and data-*="..."
+// with remote names and addresses, so escape those as well.
 export function _esc(text) {
   const div = document.createElement('div');
   div.textContent = text || '';
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _attrEsc(text) {
@@ -54,7 +55,9 @@ function _isDangerousSrcset(value) {
 
 // Escape + linkify URLs and email addresses. Returns innerHTML-safe markup.
 export function _escLinkify(text) {
-  const escaped = _esc(text);
+  // Text content only, so quotes can stay literal: the URL pattern stops at them.
+  const escaped = String(text || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // URLs: http(s)://... or www....
   const urlRe = /\b((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]])/g;
   const mailRe = /\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
@@ -155,12 +158,47 @@ export function _initials(s) {
 // `data:` URLs on every known URL attribute, scrubs inline colour/font/
 // position styles so the theme can take over, and wraps highlight-bearing
 // inline tags in <mark> so they render legibly across themes.
+//
+// Attributes are an allowlist: the page wires buttons through document-level
+// click delegation (`.run-code[data-code]` runs a command on the server), so a
+// mail that keeps its own class, id or data-* attributes could pass a link off
+// as one of those controls. The few values the signature fold looks for stay.
+const _MAIL_ATTRS = new Set([
+  'href', 'src', 'srcset', 'sizes', 'alt', 'title', 'target', 'rel', 'style',
+  'width', 'height', 'align', 'valign', 'dir', 'lang', 'open', 'cite', 'datetime',
+  'colspan', 'rowspan', 'span', 'scope', 'headers', 'border', 'cellpadding', 'cellspacing',
+  'nowrap', 'hspace', 'vspace', 'summary', 'start', 'reversed', 'value', 'type', 'checked', 'disabled',
+  'size', 'controls', 'loop', 'muted', 'poster', 'background', 'role', 'aria-label', 'aria-hidden',
+]);
+const _MAIL_CLASS_RE = /^gmail_[\w-]*$/;
+const _MAIL_ID_RE = /^(?:signature|divRplyFwdMsg)$/i;
+
+function _keepMailAttr(el, name, value) {
+  if (name === 'class') {
+    const kept = value.split(/\s+/).filter(c => _MAIL_CLASS_RE.test(c));
+    if (kept.length) el.setAttribute('class', kept.join(' '));
+    return kept.length > 0;
+  }
+  if (name === 'id') return _MAIL_ID_RE.test(value);
+  if (name === 'data-smartmail') return value === 'gmail_signature';
+  // color/bgcolor/face are read or stripped further down.
+  return _MAIL_ATTRS.has(name) || name === 'color' || name === 'bgcolor' || name === 'face';
+}
+
 function _sanitizeHtmlOnce(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  // Through the prototype: `<input name="remove">` in a form would shadow it.
   doc.querySelectorAll(
     'script, iframe, object, embed, form, style, link, ' +
     'svg, math, base, meta, noscript, frame, frameset, applet, portal'
-  ).forEach(el => el.remove());
+  ).forEach(el => Element.prototype.remove.call(el));
+
+  // The parser drops one leading newline of a <pre> per round, which would keep
+  // the fixpoint loop from settling.
+  doc.querySelectorAll('pre, textarea').forEach(el => {
+    const first = el.firstChild;
+    if (first && first.nodeType === 3) first.data = first.data.replace(/^[\r\n]+/, '');
+  });
 
   const URL_ATTRS = ['href', 'src', 'xlink:href', 'srcset', 'action', 'formaction', 'background', 'poster', 'data'];
 
@@ -181,6 +219,14 @@ function _sanitizeHtmlOnce(html) {
         el.removeAttribute(attr.name);
         continue;
       }
+      if (!_keepMailAttr(el, name, attr.value)) { el.removeAttribute(attr.name); continue; }
+      // The folds below slice and rejoin the serialized HTML. Browsers used to
+      // leave < and > unescaped in attribute values, so don't leave any there.
+      if (name !== 'style' && /[<>]/.test(attr.value)) {
+        el.setAttribute(attr.name, URL_ATTRS.includes(name)
+          ? attr.value.replace(/</g, '%3C').replace(/>/g, '%3E')
+          : attr.value.replace(/</g, '\u2039').replace(/>/g, '\u203a'));
+      }
     }
     el.removeAttribute('color');
     const bgcolor = el.getAttribute('bgcolor');
@@ -194,6 +240,8 @@ function _sanitizeHtmlOnce(html) {
     if (style) {
       const kept = style.split(';').map(s => s.trim()).filter(decl => {
         if (!decl) return false;
+        // Escapes and comments can disguise a property the list below strips.
+        if (/[\\<>]|\/\*/.test(decl)) return false;
         const lower = _compactUrlSchemeValue(decl);
         if (lower.includes('javascript:') || lower.includes('vbscript:') || lower.includes('data:') || lower.includes('expression(')) return false;
         const prop = decl.split(':', 1)[0].trim().toLowerCase();
@@ -220,10 +268,11 @@ function _sanitizeHtmlOnce(html) {
 
 export function _sanitizeHtml(html) {
   let out = String(html ?? '');
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const next = _sanitizeHtmlOnce(out);
-    if (next === out) break;
+    if (next === out) return out;
     out = next;
   }
-  return out;
+  // Still changing shape after repeated rounds: show it as text instead.
+  return _esc(String(html ?? '')).replace(/\n/g, '<br>');
 }

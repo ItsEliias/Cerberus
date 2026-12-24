@@ -63,15 +63,36 @@ export function _calBgImageUrl(c) {
   return _isCalBgImage(c) ? c.slice(3) : '';
 }
 
+// Escape a value for a single-quoted CSS `url('...')`. Backslashes first, or a
+// `\` in the (syncable, untrusted) value would eat the quote escape added next.
+export function _cssUrlEscape(s) {
+  return String(s == null ? '' : s)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '%22')
+    .replace(/</g, '%3C')
+    .replace(/>/g, '%3E')
+    .replace(/[\r\n\f]/g, '');
+}
+
+// Calendar and event colors come from CalDAV servers, .ics imports and API
+// calls. Let through what a plain color can be; anything else is dropped so it
+// can't leave the style attribute it is written into.
+export function _cssColor(c, fallback = '') {
+  const v = typeof c === 'string' ? c.trim() : '';
+  return /^(?:#[0-9a-f]{3,8}|[a-z]{1,40}|var\(--[\w-]+(?:,\s*(?:#[0-9a-f]{3,8}|[a-z]{1,40}|var\(--[\w-]+\)))?\)|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([\w\s.,%/+-]{1,80}\))$/i.test(v)
+    ? v : fallback;
+}
+
 // Returns a value safe to drop into `style="background:..."`. Falls back to
 // the calendar default for bg-image events in spots where an image would be
 // too small to render usefully (small grid dots, multi-day bars).
 export function _calBgCss(c, fallback) {
   if (_isCalBgImage(c)) {
     const u = _calBgImageUrl(c);
-    return u ? `center/cover no-repeat url('${u.replace(/'/g, "\\'")}')` : (fallback || 'var(--accent)');
+    return u ? `center/cover no-repeat url('${_cssUrlEscape(u)}')` : (fallback || 'var(--accent)');
   }
-  return c || fallback || 'var(--accent)';
+  return _cssColor(c) || fallback || 'var(--accent)';
 }
 
 function _hexToRgb(c) {
