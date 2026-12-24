@@ -9,7 +9,7 @@
 # Native OS webview window. On Windows this drives the system WebView2 runtime
 # via the EdgeChromium backend (pythonnet is pulled in automatically by the
 # platform marker in pywebview's own metadata).
-pywebview>=5.3
+pywebview>=6.2.1
 
 # Standalone-executable builder (run on the target OS; produces a per-OS binary).
 pyinstaller>=6.11
