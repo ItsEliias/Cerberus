@@ -1148,7 +1148,7 @@ async function _testSkill(card, name, force = false) {
         body: JSON.stringify({ model, endpoint_url }),
       });
       if (!res.ok) { logEl.innerHTML = '<div class="skill-test-err">Test failed: HTTP ' + res.status + '</div>'; return; }
-    } catch (e) { logEl.innerHTML = '<div class="skill-test-err">Test failed: ' + (e.message || e) + '</div>'; return; }
+    } catch (e) { logEl.innerHTML = '<div class="skill-test-err">Test failed: ' + esc(e.message || e) + '</div>'; return; }
     job = await _fetchTestStatus(name);
   }
 

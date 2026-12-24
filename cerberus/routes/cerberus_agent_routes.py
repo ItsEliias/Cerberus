@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from core.database import CerberusAgent, SessionLocal
 from routes.cerberus_agent_defaults import _DEFAULT_AGENTS
+from core.middleware import reject_internal_tool_request
 from src.auth_helpers import require_user
 
 logger = logging.getLogger(__name__)
@@ -63,9 +64,17 @@ def _resolve_agent_endpoint(
     from src.auth_helpers import owner_filter
     from core.database import ModelEndpoint
 
+    from src.model_policy import allowed_models_for_owner, is_model_allowed
+
+    allowed = allowed_models_for_owner(owner)
+
+    def _default():
+        url, model, headers = resolve_endpoint("default", owner=owner)
+        return (url, model, headers) if is_model_allowed(model, allowed) else (None, None, None)
+
     alias = (model_alias or "default").strip().lower()
     if alias in ("", "default"):
-        return resolve_endpoint("default", owner=owner)
+        return _default()
 
     db = SessionLocal()
     try:
@@ -73,7 +82,7 @@ def _resolve_agent_endpoint(
         q = owner_filter(q, ModelEndpoint, owner)
         for ep in q.all():
             matched = next(
-                (m for m in _endpoint_enabled_models(ep) if alias in m.lower()),
+                (m for m in _endpoint_enabled_models(ep) if alias in m.lower() and is_model_allowed(m, allowed)),
                 None,
             )
             if not matched:
@@ -88,7 +97,7 @@ def _resolve_agent_endpoint(
     finally:
         db.close()
 
-    return resolve_endpoint("default", owner=owner)
+    return _default()
 
 
 def _seed_defaults(db, owner: str) -> None:
@@ -204,6 +213,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
     @router.post("")
     def create_agent(request: Request, body: AgentCreate) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_internal_tool_request(request)
         name = (body.name or "").strip()
         if not name:
             raise HTTPException(400, "Agent name is required")
@@ -256,6 +266,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
     @router.patch("/{agent_id}")
     def patch_agent(agent_id: str, request: Request, body: AgentPatch) -> Dict[str, Any]:
         owner = require_user(request)
+        reject_internal_tool_request(request)
         db = SessionLocal()
         try:
             agent = _get_agent_for_owner(db, agent_id, owner)
@@ -330,6 +341,7 @@ def setup_cerberus_agent_routes() -> APIRouter:
         on GET /api/agents does not resurrect them. Custom agents are hard-deleted.
         """
         owner = require_user(request)
+        reject_internal_tool_request(request)
         db = SessionLocal()
         try:
             agent = _get_agent_for_owner(db, agent_id, owner)
@@ -353,6 +365,8 @@ def setup_cerberus_agent_routes() -> APIRouter:
     @router.post("/{agent_id}/invoke")
     async def invoke_agent(agent_id: str, request: Request, body: AgentInvoke) -> StreamingResponse:
         owner = require_user(request)
+        from routes.chat_helpers import enforce_agent_privileges
+        enforce_agent_privileges(request)
         if not (body.prompt or "").strip():
             raise HTTPException(400, "Prompt is required")
 

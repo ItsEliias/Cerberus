@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 from typing import Dict, Any, Optional
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from core.database import SessionLocal, GalleryImage, GalleryAlbum, ModelEndpoint
@@ -18,7 +19,8 @@ from src.upload_limits import (
     GALLERY_UPLOAD_MAX_BYTES,
     GALLERY_TRANSFORM_UPLOAD_MAX_BYTES,
 )
-from src.constants import GENERATED_IMAGES_DIR
+from src.constants import DATA_DIR, GENERATED_IMAGES_DIR
+from src.url_safety import image_http_client
 
 from routes.gallery_helpers import (
     GalleryPatch, _extract_exif, _image_to_dict, _owner_filter, _human_size,
@@ -106,6 +108,24 @@ def _visible_image_endpoint_for_base(db, base: str, owner: str | None):
             if fallback is None:
                 fallback = ep
     return fallback
+
+
+async def _fetch_result_image_b64(url: str) -> Optional[str]:
+    """Fetch the image an upstream image API pointed at, or None if it fails.
+
+    The URL comes out of the API's response, so a hostile or compromised endpoint
+    could aim it at an internal address. It gets its own check, not the trust the
+    configured endpoint has.
+    """
+    import base64
+    async with image_http_client(timeout=60) as client:
+        try:
+            response = await client.get(url)
+        except (httpx.RequestError, httpx.InvalidURL) as e:
+            raise HTTPException(502, "The image API returned an image URL that could not be fetched") from e
+    if response.status_code != 200:
+        return None
+    return base64.b64encode(response.content).decode()
 
 
 def setup_gallery_routes() -> APIRouter:
@@ -197,8 +217,6 @@ def setup_gallery_routes() -> APIRouter:
     @router.post("/api/gallery/{image_id}/replace")
     async def gallery_replace(request: Request, image_id: str):
         """Replace an existing gallery image file with a new one."""
-        from pathlib import Path
-
         user = get_current_user(request)
         db = SessionLocal()
         try:
@@ -214,9 +232,8 @@ def setup_gallery_routes() -> APIRouter:
                 raise HTTPException(400, "No image provided")
 
             content = await read_upload_limited(file, GALLERY_UPLOAD_MAX_BYTES, "Gallery replacement")
-            img_dir = Path(GENERATED_IMAGES_DIR)
-            img_dir.mkdir(parents=True, exist_ok=True)
-            img_path = img_dir / _sanitize_gallery_filename(img.filename)
+            GALLERY_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+            img_path = _gallery_image_path(img.filename)
             img_path.write_bytes(content)
 
             # Refresh dimensions in case the editor resized the canvas.
@@ -325,7 +342,7 @@ def setup_gallery_routes() -> APIRouter:
     @router.post("/api/gallery/ai-upscale")
     async def gallery_ai_upscale(request: Request):
         """AI upscale using img2img with the diffusion server."""
-        import base64, httpx
+        import base64
 
         user = require_privilege(request, "can_generate_images")
         form = await request.form()
@@ -352,7 +369,7 @@ def setup_gallery_routes() -> APIRouter:
 
         # Use img2img endpoint if available, otherwise upscale via canvas on client
         try:
-            async with httpx.AsyncClient(timeout=120) as client:
+            async with image_http_client(timeout=120, model_endpoint=True) as client:
                 resp = await client.post(f"{base_url}/images/upscale", json={
                     "image": b64, "scale": scale,
                 })
@@ -368,7 +385,7 @@ def setup_gallery_routes() -> APIRouter:
     @router.post("/api/gallery/style-transfer")
     async def gallery_style_transfer(request: Request):
         """Style transfer using img2img with the diffusion server."""
-        import base64, httpx
+        import base64
 
         user = require_privilege(request, "can_generate_images")
         form = await request.form()
@@ -394,7 +411,7 @@ def setup_gallery_routes() -> APIRouter:
             base_url += "/v1"
 
         try:
-            async with httpx.AsyncClient(timeout=180) as client:
+            async with image_http_client(timeout=180, model_endpoint=True) as client:
                 resp = await client.post(f"{base_url}/images/generations", json={
                     "prompt": prompt,
                     "image": b64,
@@ -1009,7 +1026,6 @@ def setup_gallery_routes() -> APIRouter:
         """Forward inpaint request. If the selected endpoint is OpenAI, re-shape
         the request for /v1/images/edits (multipart, inverted mask). Otherwise
         proxy through to a self-hosted diffusion server's /v1/images/inpaint."""
-        import httpx
         user = require_privilege(request, "can_generate_images")
         body = await request.json()
         # Use endpoint from request body (editor dropdown) or fall back to DB lookup
@@ -1130,7 +1146,7 @@ def setup_gallery_routes() -> APIRouter:
             }
             headers = {"Authorization": f"Bearer {api_key}"}
             try:
-                async with httpx.AsyncClient(timeout=120) as client:
+                async with image_http_client(timeout=120, model_endpoint=True) as client:
                     r = await client.post(f"{base}/images/edits", headers=headers, data=data, files=files)
                     if r.status_code != 200:
                         raise HTTPException(r.status_code, f"OpenAI edit failed: {r.text[:300]}")
@@ -1142,10 +1158,7 @@ def setup_gallery_routes() -> APIRouter:
                         if item.get("b64_json"):
                             raw_b64 = item["b64_json"]
                         elif item.get("url"):
-                            async with httpx.AsyncClient(timeout=60) as c2:
-                                img_r = await c2.get(item["url"])
-                                if img_r.status_code == 200:
-                                    raw_b64 = base64.b64encode(img_r.content).decode()
+                            raw_b64 = await _fetch_result_image_b64(item["url"])
                     if not raw_b64:
                         raise HTTPException(502, "OpenAI returned no image")
 
@@ -1182,7 +1195,7 @@ def setup_gallery_routes() -> APIRouter:
             # supports multiple models per process. Harmless if ignored.
             if chosen_model:
                 body["model"] = chosen_model
-            async with httpx.AsyncClient(timeout=120) as client:
+            async with image_http_client(timeout=120, model_endpoint=True) as client:
                 r = await client.post(f"{base}/images/inpaint", json=body)
                 if r.status_code != 200:
                     raise HTTPException(r.status_code, f"Inpaint failed: {r.text[:200]}")
@@ -1206,7 +1219,6 @@ def setup_gallery_routes() -> APIRouter:
         original and regenerates `strength` fraction. With strength ~0.4
         you get edge blending + lighting unification while keeping the
         composition recognisable."""
-        import httpx, base64 as _b64
         user = require_privilege(request, "can_generate_images")
         body = await request.json()
 
@@ -1347,7 +1359,7 @@ def setup_gallery_routes() -> APIRouter:
         # Cold-start SDXL inpaint can take 60-90s on first request (loading
         # weights to GPU). 240s gives headroom for both that and a full
         # 1024×1024 inference pass on slower setups.
-        async with httpx.AsyncClient(timeout=240) as client:
+        async with image_http_client(timeout=240, model_endpoint=True) as client:
             for path, kind, payload in candidates:
                 target = base_root + path if path.startswith("/sdapi") else base + path
                 try:
@@ -1382,10 +1394,9 @@ def setup_gallery_routes() -> APIRouter:
                             if item.get("b64_json"):
                                 return {"image": item["b64_json"]}
                             if item.get("url"):
-                                async with httpx.AsyncClient(timeout=60) as c2:
-                                    ir = await c2.get(item["url"])
-                                    if ir.status_code == 200:
-                                        return {"image": _b64.b64encode(ir.content).decode()}
+                                result_b64 = await _fetch_result_image_b64(item["url"])
+                                if result_b64:
+                                    return {"image": result_b64}
                     last_err = f"{path}: server returned no image"
                 except httpx.ConnectError as e:
                     raise HTTPException(502, f"Can't reach diffusion server at {base}: {e}")
@@ -1577,8 +1588,16 @@ def setup_gallery_routes() -> APIRouter:
             cut = remove(crop)
         except ImportError:
             try:
+                # This model ships its own Python code. Only run it from a
+                # commit the operator chose, never whatever the repo holds now.
+                revision = os.getenv("CERBERUS_RMBG_REVISION", "").strip()
+                if not re.fullmatch(r"[0-9a-f]{40}", revision):
+                    raise RuntimeError("CERBERUS_RMBG_REVISION is not a full commit id")
                 from transformers import pipeline
-                pipe = pipeline("image-segmentation", model="briaai/RMBG-1.4", trust_remote_code=True)
+                pipe = pipeline(
+                    "image-segmentation", model="briaai/RMBG-1.4", revision=revision,
+                    code_revision=revision, trust_remote_code=True,
+                )
                 mask_img = pipe(crop, return_mask=True).convert("L")
                 tmp = crop.copy()
                 tmp.putalpha(mask_img)
@@ -1620,7 +1639,7 @@ def setup_gallery_routes() -> APIRouter:
         if not image_b64:
             raise HTTPException(400, "No image provided")
 
-        import base64, io, tempfile, os
+        import base64, io, os
         from PIL import Image, ImageFilter, ImageEnhance
         import numpy as np
 
@@ -1632,7 +1651,8 @@ def setup_gallery_routes() -> APIRouter:
             from gfpgan import GFPGANer
             import cv2
 
-            model_path = os.path.join(tempfile.gettempdir(), "gfpgan_models")
+            # Not the shared temp folder: another local user could put weights there.
+            model_path = os.path.join(DATA_DIR, "models", "gfpgan")
             os.makedirs(model_path, exist_ok=True)
 
             restorer = GFPGANer(
@@ -1787,7 +1807,7 @@ def setup_gallery_routes() -> APIRouter:
     @router.post("/api/gallery/{image_id}/ai-tag")
     async def ai_tag_image(request: Request, image_id: str):
         """Send image to vision model for auto-tagging."""
-        import base64, httpx
+        import base64
         from pathlib import Path
 
         user = get_current_user(request)
@@ -1866,7 +1886,7 @@ def setup_gallery_routes() -> APIRouter:
             if headers:
                 h.update(headers)
 
-            async with httpx.AsyncClient(timeout=60) as client:
+            async with image_http_client(timeout=60, model_endpoint=True) as client:
                 resp = await client.post(chat_url, json=payload, headers=h)
                 if resp.status_code != 200:
                     body = resp.text[:500]

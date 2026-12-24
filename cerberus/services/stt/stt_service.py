@@ -3,10 +3,11 @@
 
 import io
 import logging
-import httpx
 import tempfile
 from pathlib import Path
 from typing import Optional, Dict, Any
+
+from src.url_safety import model_post
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +156,7 @@ class STTService:
             data["language"] = language
 
         try:
-            r = httpx.post(url, headers=headers, files=files, data=data, timeout=60)
+            r = model_post(url, headers=headers, files=files, data=data, timeout=60)
             r.raise_for_status()
             result = r.json()
             text = result.get("text", "")

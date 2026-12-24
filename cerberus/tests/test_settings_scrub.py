@@ -74,3 +74,17 @@ def test_exact_name_matches():
 def test_non_object_settings_return_empty_mapping():
     assert scrub_settings(["not", "settings"]) == {}
     assert scrub_settings("not settings") == {}
+
+
+def test_camel_case_and_dashed_secret_keys_blanked():
+    out = scrub_settings({
+        "apiKey": "s", "accessToken": "s", "refreshToken": "s", "clientSecret": "s", "hfToken": "s",
+        "x-api-key": "s", "braveAPIKey": "s", "nested": [{"privateKey": "s"}],
+    })
+    assert out.pop("nested") == [{"privateKey": ""}]
+    assert set(out.values()) == {""}, out
+
+
+def test_names_that_only_mention_a_key_are_kept():
+    s = {"tokenId": "public-id", "keyId": "public-key-id", "keybinds": {"sendMessage": "Enter"}}
+    assert scrub_settings(s) == s

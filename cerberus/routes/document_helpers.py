@@ -12,7 +12,12 @@ from pydantic import BaseModel
 
 from core.database import Document, DocumentVersion
 from core.database import Session as DbSession
+from src.auth_helpers import _auth_disabled
+from src.text_scanning import iter_tags
 from src.upload_handler import UploadHandler
+
+_HTML_HEADING_RE = re.compile(r"<h[1-3]", re.IGNORECASE)
+_HTML_HEADING_TEXT_RE = re.compile(r"([^<]+)</h[1-3]>", re.IGNORECASE)
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +83,8 @@ def _verify_doc_owner(db, doc: Document, user: str):
     the session join for any not-yet-backfilled legacy row.
     """
     if user is None:
+        if _auth_disabled():
+            return  # auth off: one user, every document is theirs
         raise HTTPException(403, "Authentication required")
     if doc.owner is not None:
         if doc.owner != user:
@@ -104,7 +111,7 @@ def _owner_session_filter(q, user):
     by the time this filter is live there are no NULL-owner rows to leak;
     we therefore match the owner strictly."""
     if user is None:
-        return q.filter(False)
+        return q if _auth_disabled() else q.filter(False)
     return q.filter(Document.owner == user)
 
 
@@ -218,9 +225,11 @@ def _derive_title(content: str) -> str:
         return title
 
     # HTML heading
-    html = re.search(r'<h[1-3][^>]*>([^<]+)</h[1-3]>', text, re.IGNORECASE)
-    if html:
-        title = html.group(1).strip()
+    for _head, end in iter_tags(text, _HTML_HEADING_RE):
+        heading = _HTML_HEADING_TEXT_RE.match(text, end)
+        if not heading:
+            continue
+        title = heading.group(1).strip()
         if len(title) > 50:
             title = title[:48] + "…"
         return title

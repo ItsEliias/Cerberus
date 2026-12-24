@@ -7,7 +7,7 @@ Covers:
   - Relative traversal (~/../../etc/passwd) — blocked
   - Shell rc files (.bashrc, .zshrc, .profile) — blocked
   - SSH key filenames (id_rsa, id_ed25519) — blocked regardless of dir
-  - Legitimate paths under project data/ and /tmp — allowed
+  - Legitimate paths under data/agent_workspace and /tmp — allowed
   - Extra roots via tool_path_extra_roots setting — opt-in
   - Even with $HOME as extra root, sensitive subpaths stay blocked
 """
@@ -140,19 +140,12 @@ def test_blocks_netrc():
         _resolve_tool_path("~/.netrc")
 
 
-def test_allows_project_data(tmp_path):
-    """Paths under project data/ must resolve cleanly."""
+def test_allows_agent_workspace():
+    """Paths in the agent's own folder under data/ must resolve cleanly."""
     from src.tool_execution import _resolve_tool_path
-    from src.constants import DATA_DIR
-    target = os.path.join(DATA_DIR, "test-confinement-ok.txt")
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(target, "w") as f:
-        f.write("ok")
-    try:
-        resolved = _resolve_tool_path(target)
-        assert resolved == os.path.realpath(target)
-    finally:
-        os.unlink(target)
+    from src.constants import AGENT_WORKSPACE_DIR
+    target = os.path.join(AGENT_WORKSPACE_DIR, "notes", "ok.txt")
+    assert _resolve_tool_path(target) == os.path.realpath(target)
 
 
 def test_allows_tmp(tmp_path):

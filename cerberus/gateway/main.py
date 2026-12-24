@@ -23,10 +23,13 @@ import sys
 from typing import Dict
 
 from gateway.config import GatewayConfig
+from src.log_safety import configure_logging
 
-logging.basicConfig(
-    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-    format="%(asctime)s %(name)s %(levelname)s %(message)s",
+# The Telegram library calls URLs that contain the bot token, and httpx logs
+# every URL; the formatter takes the token out.
+configure_logging(
+    os.environ.get("LOG_LEVEL", "INFO").upper(),
+    "%(asctime)s %(name)s %(levelname)s %(message)s",
 )
 logger = logging.getLogger(__name__)
 

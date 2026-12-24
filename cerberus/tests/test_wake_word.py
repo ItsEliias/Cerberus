@@ -19,6 +19,7 @@ MODEL_URL = "/api/cerberus/voice/wake-word/model"
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(wake_word, "MODEL_DIR", tmp_path / "wakeword")
+    monkeypatch.setenv("AUTH_ENABLED", "false")  # these routes need a signed-in user
     app = FastAPI()
     app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(setup_cerberus_routes())

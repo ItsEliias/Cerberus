@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from src.database import SessionLocal, Webhook
+from src.url_safety import AsyncPinnedTransport, _classify
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,9 @@ def _utcnow() -> datetime:
 
 
 def _ip_is_private(addr: ipaddress._BaseAddress) -> bool:
+    # Metadata endpoints outside link-local, and IPv6 transition addresses.
+    if _classify(addr, block_private=False) is not None:
+        return True
     # If the address is IPv4-mapped IPv6, extract and evaluate the embedded IPv4
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         addr = addr.ipv4_mapped
@@ -54,10 +58,16 @@ def _ip_is_private(addr: ipaddress._BaseAddress) -> bool:
         or addr.is_reserved
         or addr.is_multicast
         or addr.is_unspecified
+        or getattr(addr, "is_site_local", False)
     ):
         return True
 
     return any(addr in net for net in _PRIVATE_NETWORKS)
+
+
+def _judge_address(addr: ipaddress._BaseAddress) -> Optional[str]:
+    """The webhook address policy, for the pinned transport."""
+    return "private/internal address" if _ip_is_private(addr) else None
 
 
 def _resolve_hostname_ips(hostname: str) -> list:
@@ -81,8 +91,9 @@ def _is_private_url(url: str) -> bool:
     """Check if a URL points to a private/internal address.
 
     Resolves DNS names so attackers can't hide an internal IP behind
-    `internal.lan` or `127.0.0.1.nip.io`. Re-checked at delivery time too,
-    as a partial defense against DNS rebinding.
+    `internal.lan` or `127.0.0.1.nip.io`. Re-checked at delivery time too, and
+    the delivery client applies the same policy to the address it connects to,
+    so a DNS record that changes in between is refused as well.
     """
     try:
         parsed = urlparse(url)
@@ -199,9 +210,21 @@ def sanitize_error(error: str, max_len: int = 200) -> str:
 class WebhookManager:
     def __init__(self, api_key_manager=None):
         # Disable redirects to prevent SSRF via redirect chains
-        self._client = httpx.AsyncClient(timeout=10, follow_redirects=False)
+        self._client = httpx.AsyncClient(
+            timeout=10, follow_redirects=False,
+            transport=AsyncPinnedTransport(judge=_judge_address, max_bytes=1_000_000),
+        )
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._api_key_manager = api_key_manager
+        # Strong references to in-flight deliveries. asyncio only keeps weak
+        # ones, so an unreferenced task can be collected before it has sent.
+        self._bg_tasks: set = set()
+
+    def _spawn_tracked(self, coro):
+        task = asyncio.ensure_future(coro)
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+        return task
 
     def set_loop(self, loop: asyncio.AbstractEventLoop):
         self._loop = loop
@@ -223,12 +246,13 @@ class WebhookManager:
         if event not in ALLOWED_EVENTS:
             return
         try:
-            loop = asyncio.get_running_loop()
-            loop.create_task(self.fire(event, payload))
+            asyncio.get_running_loop()
         except RuntimeError:
             # Called from a sync thread (e.g. sync FastAPI route in threadpool)
             if self._loop and self._loop.is_running():
                 asyncio.run_coroutine_threadsafe(self.fire(event, payload), self._loop)
+            return
+        self._spawn_tracked(self.fire(event, payload))
 
     async def fire(self, event: str, payload: dict):
         """Fire webhooks matching the given event."""
@@ -243,7 +267,7 @@ class WebhookManager:
 
         for wh in matching:
             decrypted_secret = self._decrypt_secret(wh.secret)
-            asyncio.create_task(self._deliver(wh.id, wh.url, decrypted_secret, event, payload))
+            self._spawn_tracked(self._deliver(wh.id, wh.url, decrypted_secret, event, payload))
 
     async def deliver_test(self, webhook_id: str, url: str, encrypted_secret: Optional[str]):
         """Public method for the test-webhook route."""

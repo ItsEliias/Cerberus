@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import secrets
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -86,12 +87,23 @@ def _is_allowed_uri(uri: str) -> bool:
     return bool(scheme and scheme in _ALLOWED_URI_SCHEMES)
 
 
-def _resolve_cmd_exe() -> Optional[str]:
-    windir = Path(os.environ.get("WINDIR", r"C:\Windows"))
-    for candidate in (windir / "System32" / "cmd.exe", windir / "SysWOW64" / "cmd.exe"):
-        if candidate.is_file():
-            return str(candidate.resolve())
-    return None
+def _resolve_taskkill_exe() -> Optional[str]:
+    candidate = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "taskkill.exe"
+    return str(candidate) if candidate.is_file() else None
+
+
+def _shell_open(target: str) -> Dict[str, Any]:
+    """Open a URL or URI with its registered handler.
+
+    Never through `cmd /c start`: cmd runs whatever follows an & in the address.
+    """
+    try:
+        os.startfile(target)  # Windows only
+    except (AttributeError, OSError) as exc:
+        logger.error("Open failed %s: %s", target, exc)
+        return {"ok": False, "message": str(exc), "attempted_paths": []}
+    _log_event({"open": target})
+    return {"ok": True, "message": "Command started"}
 
 
 def _resolve_explorer_exe() -> Optional[str]:
@@ -122,10 +134,7 @@ def _run_exe(exe: str, args: Optional[List[str]] = None, cwd: Optional[str] = No
 def _launch_uri(uri: str, label: str) -> Dict[str, Any]:
     if not _is_allowed_uri(uri):
         return {"ok": False, "message": f"URI scheme not allowed: {uri}"}
-    cmd_exe = _resolve_cmd_exe()
-    if not cmd_exe:
-        return {"ok": False, "message": "Command Prompt was not found.", "attempted_paths": []}
-    out = _run_exe(cmd_exe, ["/c", "start", "", uri])
+    out = _shell_open(uri)
     if out.get("ok"):
         out["message"] = f"Opened {label}."
     return out
@@ -161,10 +170,7 @@ def _launch_url(url: str, browser: Optional[str] = None) -> Dict[str, Any]:
         out["resolved_path"] = exe
         return out
 
-    cmd_exe = _resolve_cmd_exe()
-    if not cmd_exe:
-        return {"ok": False, "message": "No browser or cmd.exe available.", "attempted_paths": []}
-    out = _run_exe(cmd_exe, ["/c", "start", "", url])
+    out = _shell_open(url)
     if out.get("ok"):
         out["message"] = "Opened URL."
     return out
@@ -173,10 +179,10 @@ def _launch_url(url: str, browser: Optional[str] = None) -> Dict[str, Any]:
 def _taskkill_image(image_name: str) -> Dict[str, Any]:
     if not image_name or not image_name.lower().endswith(".exe"):
         return {"ok": False, "message": "Invalid process image name."}
-    cmd_exe = _resolve_cmd_exe()
-    if not cmd_exe:
-        return {"ok": False, "message": "Command Prompt was not found."}
-    out = _run_exe(cmd_exe, ["/c", "taskkill", "/IM", image_name, "/F"])
+    taskkill = _resolve_taskkill_exe()
+    if not taskkill:
+        return {"ok": False, "message": "taskkill.exe was not found."}
+    out = _run_exe(taskkill, ["/IM", image_name, "/F"])
     if out.get("ok"):
         out["message"] = f"Closed {image_name}."
     return out
@@ -320,7 +326,7 @@ def run_command(
     token = (x_atlas_bridge_token or "").strip()
     if not DEFAULT_TOKEN:
         raise HTTPException(status_code=503, detail="Bridge token not configured on host.")
-    if token != DEFAULT_TOKEN:
+    if not secrets.compare_digest(token.encode(), DEFAULT_TOKEN.encode()):
         raise HTTPException(status_code=401, detail="Invalid bridge token.")
 
     cmd = body.command.strip()
@@ -357,7 +363,7 @@ def run_command(
         if not path or not _allowed_path(path):
             return {"ok": False, "message": "Project path not allowed."}
         resolved_path = _norm_win(path)
-        if not resolved_path.lower().startswith(projects_root.lower()):
+        if not (resolved_path.lower() + "\\").startswith(projects_root.lower() + "\\"):
             return {"ok": False, "message": f"Project must be under {projects_root}"}
         return _launch_cursor_with_path(resolved_path)
 

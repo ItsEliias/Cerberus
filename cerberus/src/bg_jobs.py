@@ -79,8 +79,11 @@ def _pid_alive(pid: Optional[int]) -> bool:
 
 
 def launch(command: str, session_id: str, cwd: Optional[str] = None,
-           max_runtime_s: int = DEFAULT_MAX_RUNTIME_S) -> Dict[str, Any]:
+           max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
+           env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Launch `command` detached. Returns the job record (status='running').
+
+    `env` is the job's whole environment; None inherits the server's.
 
     Output + the final exit code are written to files so status survives a
     server restart. The process is put in its own session (setsid) so it
@@ -136,6 +139,7 @@ def launch(command: str, session_id: str, cwd: Optional[str] = None,
         stderr=subprocess.DEVNULL,
         stdin=subprocess.DEVNULL,
         cwd=cwd or None,
+        env=env,
         **detached_popen_kwargs(),  # detach from the request lifecycle (setsid / DETACHED_PROCESS)
     )
 

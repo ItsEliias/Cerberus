@@ -41,8 +41,10 @@ for dir in /app /app/data /app/logs; do
     if [ -d "$dir" ]; then
         # `find ... -not -uid` keeps this O(touched-files), not
         # O(everything), so terabyte-sized maildirs don't slow startup.
+        # `chown -h`: this runs as root over folders the app can write to, so
+        # change a symlink itself, never the file it points at.
         find "$dir" -not -uid "$PUID" -print0 2>/dev/null \
-            | xargs -0 -r chown "$PUID:$PGID" 2>/dev/null || true
+            | xargs -0 -r chown -h "$PUID:$PGID" 2>/dev/null || true
     fi
 done
 

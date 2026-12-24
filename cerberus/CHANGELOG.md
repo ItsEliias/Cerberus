@@ -4,6 +4,19 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ## [Unreleased]
 
+### Upgrade notes: security fixes from odysseus
+
+Check these before updating. Your data is upgraded in place.
+
+- **Back up `data/.app_key` together with `data/`.** More saved secrets are now encrypted with it. Without it the app starts, but saves no new passwords or keys until you restore it or set `CERBERUS_ACCEPT_LOST_APP_KEY=1`.
+- **Mail servers with a self-signed certificate** need `EMAIL_CA_BUNDLE` (preferred) or `EMAIL_TLS_INSECURE_HOSTS`. A mail bridge on the same machine keeps working without either.
+- **API tokens open only the paths of their scope.** A chat client needs the `chat` scope.
+- **Admin only from now on:** Codex cookbook actions, starting desktop apps, gateway schedules, and the finance, goals and projects panels.
+- **From chat, the agent can no longer** add MCP servers that run a command (allow some with `CERBERUS_MCP_ALLOWED_COMMANDS`, or add them in Settings) or turn tools back on.
+- **Files the agent keeps live in `data/agent_workspace`.** Move files it saved directly in `data/` there if it should open them again.
+- **"Nobody" chats are kept in memory only.** Old chats with that name that still hold messages show up in the sidebar, so delete the ones you don't want.
+- **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
+
 ### Added
 
 #### Sandbox

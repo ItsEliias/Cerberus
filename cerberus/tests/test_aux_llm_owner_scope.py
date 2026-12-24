@@ -48,8 +48,10 @@ def test_scheduler_fallbacks_and_research_headers_are_owner_scoped():
     assert "owner=task.owner or None" in src
     assert "headers_from_resolver = False" in src
     assert "headers_from_resolver = True" in src
-    assert "from src.auth_helpers import owner_filter" in src
-    assert "owner_filter(ep_q, ModelEndpoint, task.owner or None)" in src
+    # Both header lookups go through the owner-scoped registry lookup
+    # (behaviour: tests/test_task_endpoint_authority.py).
+    assert src.count("find_registered_endpoint(db2, endpoint_url, task.owner or None)") == 1
+    assert src.count("find_registered_endpoint(db, endpoint_url, task.owner or None)") == 1
 
 
 def test_research_routes_fallbacks_are_owner_scoped():

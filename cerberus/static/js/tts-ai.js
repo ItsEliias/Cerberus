@@ -69,9 +69,9 @@ class AITTSManager {
         // Strip <think>/<thinking> blocks (model reasoning)
         let cleaned = content.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
 
-        // Create a temporary div to parse HTML/markdown
-        const temp = document.createElement('div');
-        temp.innerHTML = cleaned;
+        // Parse in a separate, inert document: a detached div of this page would
+        // still load images and fire their onerror handlers.
+        const temp = new DOMParser().parseFromString(cleaned, 'text/html').body;
 
         // Remove code blocks
         temp.querySelectorAll('pre, code').forEach(el => el.remove());

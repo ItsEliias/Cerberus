@@ -4,16 +4,30 @@ import json
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from core.middleware import require_admin
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from core.middleware import reject_internal_tool_request, require_admin
 from src.auth_helpers import get_current_user
 from src.settings import load_settings, save_settings, load_features, save_features
 
 logger = logging.getLogger(__name__)
 
 
+def _merge_backup(current: dict, incoming: dict, unreadable: set) -> None:
+    """Copy `incoming` over `current`, leaving out passwords encrypted with
+    another install's key. What is saved here stays, also when it can't be read
+    right now: its key may still be restored."""
+    from src.secret_storage import readable_part
+    for key, value in incoming.items():
+        kept, dropped = readable_part(value)
+        if dropped:
+            unreadable.add(str(key))
+            if isinstance(value, str) or readable_part(current.get(key))[1]:
+                continue
+        current[key] = kept
+
+
 def setup_backup_routes(memory_manager, preset_manager, skills_manager) -> APIRouter:
-    router = APIRouter(tags=["backup"])
+    router = APIRouter(tags=["backup"], dependencies=[Depends(reject_internal_tool_request)])
 
     @router.get("/api/export")
     async def export_data(request: Request):
@@ -73,6 +87,7 @@ def setup_backup_routes(memory_manager, preset_manager, skills_manager) -> APIRo
             raise HTTPException(400, "Expected a JSON object")
 
         imported = []
+        unreadable = set()  # keys whose encrypted value came from another install
 
         # ── Memories ──
         if "memories" in body and isinstance(body["memories"], list):
@@ -185,7 +200,7 @@ def setup_backup_routes(memory_manager, preset_manager, skills_manager) -> APIRo
         # ── Settings ──
         if "settings" in body and isinstance(body["settings"], dict):
             current = load_settings()
-            current.update(body["settings"])
+            _merge_backup(current, body["settings"], unreadable)
             save_settings(current)
             imported.append("settings")
 
@@ -200,13 +215,19 @@ def setup_backup_routes(memory_manager, preset_manager, skills_manager) -> APIRo
         if "preferences" in body and isinstance(body["preferences"], dict):
             from routes.prefs_routes import _load_for_user, _save_for_user
             current = _load_for_user(user)
-            current.update(body["preferences"])
+            _merge_backup(current, body["preferences"], unreadable)
             _save_for_user(user, current)
             imported.append("preferences")
 
         if not imported:
             return {"ok": False, "message": "No recognized data found in the file"}
 
-        return {"ok": True, "imported": imported, "message": f"Imported: {', '.join(imported)}"}
+        message = f"Imported: {', '.join(imported)}"
+        if unreadable:
+            message += (
+                ". Passwords saved on another install can't be read here, so enter them again for: "
+                + ", ".join(sorted(unreadable))
+            )
+        return {"ok": True, "imported": imported, "message": message}
 
     return router

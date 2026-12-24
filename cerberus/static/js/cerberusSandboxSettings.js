@@ -81,7 +81,7 @@ async function _refreshBanner() {
     }
     if (!res.ok) { _setBanner('⚠️', `Could not read status (HTTP ${res.status}).`, 'warn'); return; }
     const s = await res.json();
-    const url = s.sandbox_url || '(no URL set)';
+    const url = String(s.sandbox_url || '(no URL set)').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     if (!s.enabled) {
       _setBanner('⚠️', 'Docker features are <strong>OFF</strong>. Sandboxed code execution, vectors and search need a running <strong>Docker</strong> server — enable the toggle below, set the URL, save, then restart.', 'warn');
     } else if (s.reachable) {

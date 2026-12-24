@@ -12,6 +12,7 @@ import logging
 from core.database import Comparison, SessionLocal
 from core.session_manager import SessionManager
 from src.auth_helpers import get_current_user
+from src.model_policy import require_model_allowed
 from routes.session_routes import _reject_raw_endpoint_url_for_non_admin
 
 logger = logging.getLogger(__name__)
@@ -85,6 +86,8 @@ def setup_compare_routes(session_manager: SessionManager):
         can fire two independent SSE streams to /api/chat_stream.
         """
         user = getattr(request.state, 'current_user', None)
+        for requested in (model_a, model_b):
+            require_model_allowed(user, requested, getattr(request.app.state, "auth_manager", None))
         comp_id = str(uuid.uuid4())
         sid_a = str(uuid.uuid4())
         sid_b = str(uuid.uuid4())

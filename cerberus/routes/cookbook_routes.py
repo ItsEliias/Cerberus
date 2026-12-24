@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 from routes.cookbook_helpers import (
     _SESSION_ID_RE, _validate_repo_id, _validate_serve_model_id, _validate_include, _validate_token,
     _validate_local_dir, _validate_gpus, _shell_path,
-    _ps_squote, _bash_squote, _validate_serve_cmd, _parse_serve_phase,
+    _ps_squote, _bash_squote, _validate_serve_cmd, _powershell_serve_statement, _parse_serve_phase,
     _safe_env_prefix, _local_tooling_path_export, _append_serve_preflight_exit_lines,
     _append_serve_exit_code_lines, _append_llama_cpp_linux_accel_build_lines, _cached_model_scan_script,
     _ollama_bind_from_cmd, _pip_install_fallback_chain, _pip_install_no_cache,
@@ -543,7 +543,9 @@ def setup_cookbook_routes() -> APIRouter:
                 ps_lines.append('}}')
             ps_lines.append(f'Remove-Item -Force "$HOME\\{remote_runner}" -ErrorAction SilentlyContinue')
             runner_path = TMUX_LOG_DIR / f"{session_id}_run.ps1"
-            runner_path.write_text("\r\n".join(ps_lines) + "\r\n", encoding="utf-8")
+            # With a BOM: Windows PowerShell 5.1 otherwise reads the file in the
+            # ANSI code page, where UTF-8 bytes can turn into quote characters.
+            runner_path.write_text("\r\n".join(ps_lines) + "\r\n", encoding="utf-8-sig")
 
             # scp the .ps1 script, then launch it as a detached process with log + pid files
             _port = req.ssh_port
@@ -1212,7 +1214,11 @@ def setup_cookbook_routes() -> APIRouter:
         # `_validate_serve_cmd` returns None for empty input; coerce to "" so the
         # many downstream `"engine" in req.cmd` membership checks can't hit
         # `TypeError: argument of type 'NoneType'` (a 500 instead of a clean 400).
-        req.cmd = _validate_serve_cmd(req.cmd) or ""
+        # The result is a re-quoted rendering of the words that were checked. A
+        # remote Windows host runs it from a .ps1, where `\` is a plain character.
+        req.cmd = _validate_serve_cmd(
+            req.cmd, windows_text=bool(req.remote_host) and req.platform == "windows",
+        ) or ""
         req.cmd = _venv_safe_local_pip_install_cmd(
             req.cmd,
             local=not bool(req.remote_host),
@@ -1310,13 +1316,15 @@ def setup_cookbook_routes() -> APIRouter:
             elif "vllm" in req.cmd:
                 ps_lines.append('Write-Host "ERROR: vLLM is not supported on Windows. Use Ollama or llama.cpp instead."')
                 ps_lines.append('exit 1')
-            ps_lines.append(req.cmd)
+            ps_lines.append(_powershell_serve_statement(req.cmd))
             if is_pip_install:
                 ps_lines.append('if ($LASTEXITCODE -eq 0) { Write-Host ""; Write-Host "DOWNLOAD_OK" }')
             ps_lines.append('Write-Host ""')
             ps_lines.append('Write-Host "=== Process exited with code $LASTEXITCODE ==="')
             runner_path = TMUX_LOG_DIR / f"{session_id}_run.ps1"
-            runner_path.write_text("\r\n".join(ps_lines) + "\r\n", encoding="utf-8")
+            # With a BOM: Windows PowerShell 5.1 otherwise reads the file in the
+            # ANSI code page, where UTF-8 bytes can turn into quote characters.
+            runner_path.write_text("\r\n".join(ps_lines) + "\r\n", encoding="utf-8-sig")
 
             _port = req.ssh_port
             _Pf = f"-P {_port} " if _port and _port != "22" else ""
@@ -1443,7 +1451,7 @@ def setup_cookbook_routes() -> APIRouter:
                 runner_lines.append('  exec 3<&-; exec 3>&-')
                 runner_lines.append('done')
                 runner_lines.append('if ! command -v ollama &>/dev/null; then')
-                runner_lines.append('  echo "ERROR: Ollama not found on this server. Install it from https://ollama.com/download or `curl -fsSL https://ollama.com/install.sh | sh`."')
+                runner_lines.append('  echo "ERROR: Ollama not found on this server. Install it from https://ollama.com/download or run: curl -fsSL https://ollama.com/install.sh | sh"')
                 runner_lines.append('  echo')
                 runner_lines.append('  echo "=== Process exited with code 127 ==="')
                 runner_lines.append('  exec bash -i')
@@ -2114,7 +2122,7 @@ def setup_cookbook_routes() -> APIRouter:
         require_admin(request)
         RACE_WINDOW_MS = 60_000
         try:
-            from core.atomic_io import atomic_write_json
+            from core.atomic_io import atomic_write_json, set_aside_unreadable_json
             data = await request.json()
             if not isinstance(data, dict):
                 data = {}
@@ -2189,7 +2197,8 @@ def setup_cookbook_routes() -> APIRouter:
                             f"not in incoming body (race guard): "
                             f"{[t.get('sessionId') for t in preserved]}")
                 data["tasks"] = incoming_tasks + preserved
-            atomic_write_json(str(_cookbook_state_path), _state_for_storage(data, on_disk), indent=2)
+            set_aside_unreadable_json(str(_cookbook_state_path), dict)
+            atomic_write_json(str(_cookbook_state_path), _state_for_storage(data, on_disk), indent=2, mode=0o600)
             return {"ok": True, "preserved": len(preserved)}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -2406,7 +2415,7 @@ def setup_cookbook_routes() -> APIRouter:
                 continue
             for line in (ls.stdout or "").splitlines():
                 sid = line.split(":", 1)[0].strip()
-                if not sid or not _SESSION_ID_RE.match(sid):
+                if not sid or not _SESSION_ID_RE.fullmatch(sid):
                     continue
                 if sid in known_sids:
                     continue
@@ -2489,7 +2498,7 @@ def setup_cookbook_routes() -> APIRouter:
             try:
                 from core.atomic_io import atomic_write_json
                 state["tasks"] = tasks
-                atomic_write_json(_cookbook_state_path, state)
+                atomic_write_json(_cookbook_state_path, state, mode=0o600)
             except Exception as e:
                 logger.warning(f"orphan sweep: state write failed: {e}")
 
@@ -2746,7 +2755,7 @@ def setup_cookbook_routes() -> APIRouter:
             # Defense-in-depth: cookbook state is admin-writable but the values
             # land in shell-interpolated commands below. Reject anything that
             # isn't a benign session-id / hostname / port.
-            if not _SESSION_ID_RE.match(session_id):
+            if not _SESSION_ID_RE.fullmatch(str(session_id)):
                 logger.warning(f"Skipping task with unsafe session_id: {session_id!r}")
                 continue
             if remote:

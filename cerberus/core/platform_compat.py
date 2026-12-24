@@ -14,6 +14,7 @@ Design rules:
 from __future__ import annotations
 
 import os
+import re
 import ntpath
 import shutil
 import subprocess
@@ -381,6 +382,35 @@ def get_wsl_windows_user_profile() -> Optional[str]:
     return None
 
 
+# host or user@host. A leading "-" would be read by ssh as an option (for
+# example -oProxyCommand=..., which runs a local command).
+_SSH_TARGET_RE = re.compile(
+    r"(?:[A-Za-z0-9][A-Za-z0-9._-]*@)?"
+    r"(?:[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])"
+)
+
+
+def validate_ssh_target(remote: str, ssh_port: str | None = None) -> tuple[str, str | None]:
+    """Validate an SSH destination and optional TCP port, raising ValueError."""
+    remote_value = str(remote or "").strip()
+    if not _SSH_TARGET_RE.fullmatch(remote_value):
+        raise ValueError("Invalid SSH remote host")
+    port_value = str(ssh_port).strip() if ssh_port is not None else ""
+    if not port_value:
+        return remote_value, None
+    if not re.fullmatch(r"[0-9]{1,5}", port_value) or not 1 <= int(port_value) <= 65535:
+        raise ValueError("Invalid SSH port")
+    return remote_value, port_value
+
+
+def validate_tmux_session(name: str) -> str:
+    """Return a tmux session name that is safe inside a command, or raise ValueError."""
+    value = str(name or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+        raise ValueError("Invalid session id")
+    return value
+
+
 def _ssh_exec_argv(
     remote: str,
     ssh_port: str | None,
@@ -390,10 +420,7 @@ def _ssh_exec_argv(
     strict_host_key_checking: bool | None = None,
 ) -> list[str]:
     """Build a consistent ssh argv for remote command execution."""
-    remote_value = str(remote or "").strip()
-    remote_host = remote_value.rsplit("@", 1)[-1]
-    if not remote_value or remote_value.startswith("-") or not remote_host or remote_host.startswith("-"):
-        raise ValueError("Invalid SSH remote host")
+    remote_value, port_value = validate_ssh_target(remote, ssh_port)
     argv = ["ssh"]
     if connect_timeout is not None:
         argv.extend(["-o", f"ConnectTimeout={int(connect_timeout)}"])
@@ -406,9 +433,9 @@ def _ssh_exec_argv(
                 else "StrictHostKeyChecking=no",
             ]
         )
-    if ssh_port and ssh_port != "22":
-        argv.extend(["-p", str(ssh_port)])
-    argv.append(remote)
+    if port_value and port_value != "22":
+        argv.extend(["-p", port_value])
+    argv.append(remote_value)
     if remote_cmd is not None:
         argv.append(remote_cmd)
     return argv

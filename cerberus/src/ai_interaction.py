@@ -15,6 +15,7 @@ import time
 from typing import Dict, Optional, Tuple
 
 from src.constants import GENERATED_IMAGES_DIR
+from src.url_safety import image_http_client, model_get
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,6 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
 
     Raises ValueError if model not found.
     """
-    import httpx
     from src.database import SessionLocal, ModelEndpoint
     from src.llm_core import _detect_provider, ANTHROPIC_MODELS
     from src.auth_helpers import owner_filter
@@ -125,7 +125,7 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
                 try:
                     models_url = build_models_url(base)
                     if models_url:
-                        r = httpx.get(models_url, headers=headers, timeout=5)
+                        r = model_get(models_url, headers=headers, timeout=5)
                         r.raise_for_status()
                         data = r.json()
                         model_ids = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -155,6 +155,18 @@ def _resolve_model(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Di
         db.close()
 
 
+def _resolve_model_for_user(spec: str, owner: Optional[str] = None) -> Tuple[str, str, Dict]:
+    """``_resolve_model`` for a model the user or the agent picked: also
+    raises ValueError when the owner's account may not use it."""
+    from src.model_policy import model_denial
+
+    url, model, headers = _resolve_model(spec, owner=owner)
+    denial = model_denial(owner, model)
+    if denial:
+        raise ValueError(denial)
+    return url, model, headers
+
+
 # ---------------------------------------------------------------------------
 # Tool implementations
 # ---------------------------------------------------------------------------
@@ -178,7 +190,7 @@ async def do_chat_with_model(content: str, session_id: Optional[str] = None, own
         return {"error": "No message provided (line 2+ is the message)"}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -231,7 +243,7 @@ async def do_ask_teacher(content: str, session_id: Optional[str] = None, owner: 
             return {"error": "No teacher model configured. Specify a model name or set teacher_model in settings."}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -277,7 +289,7 @@ async def do_second_opinion(content: str, session_id: Optional[str] = None, owne
     focus = lines[1].strip() if len(lines) > 1 else ""
 
     try:
-        reviewer_url, reviewer_model, reviewer_headers = _resolve_model(model_spec, owner=owner)
+        reviewer_url, reviewer_model, reviewer_headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -418,7 +430,7 @@ async def do_create_session(content: str, session_id: Optional[str] = None, owne
         return {"error": "Session name cannot be empty"}
 
     try:
-        url, model, headers = _resolve_model(model_spec, owner=owner)
+        url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
     except ValueError as e:
         return {"error": str(e)}
 
@@ -560,11 +572,18 @@ async def do_send_to_session(content: str, session_id: Optional[str] = None, own
         return {"error": f"Session '{target_sid}' not found"}
 
     # Owner-scope: reject access to another user's session
-    if owner and getattr(sess, "owner", None) and sess.owner != owner:
+    # A session with no owner (legacy, or made while auth was off) is not theirs
+    # either: list_sessions and manage_session already leave those out.
+    if owner and getattr(sess, "owner", None) != owner:
         return {"error": f"Session '{target_sid}' not found"}
 
     if not message:
         return {"error": "No message provided"}
+
+    from src.model_policy import model_denial
+    denial = model_denial(owner, sess.model)
+    if denial:
+        return {"error": denial}
 
     try:
         # Build context from session history
@@ -656,7 +675,7 @@ async def do_pipeline(content: str, session_id: Optional[str] = None, owner: Opt
         if not model_spec or not instruction:
             return {"error": f"Step {i + 1}: both 'model' and 'instruction' are required"}
         try:
-            url, model, headers = _resolve_model(model_spec, owner=owner)
+            url, model, headers = _resolve_model_for_user(model_spec, owner=owner)
             resolved.append((url, model, headers, instruction))
         except ValueError as e:
             return {"error": f"Step {i + 1}: {e}"}
@@ -1017,6 +1036,9 @@ async def do_manage_memory(content: str, session_id: Optional[str] = None, owner
             return {"error": "Edit needs line 2: memory_id, line 3: new text"}
         memory_id = lines[1].strip()
         new_text = lines[2].strip()
+        # "" is a prefix of every id, so a blank one would hit the first memory.
+        if not memory_id:
+            return {"error": "Edit needs line 2: memory_id"}
         if not new_text:
             return {"error": "New text cannot be empty"}
 
@@ -1050,6 +1072,8 @@ async def do_manage_memory(content: str, session_id: Optional[str] = None, owner
         if len(lines) < 2:
             return {"error": "Delete needs line 2: memory_id"}
         memory_id = lines[1].strip()
+        if not memory_id:
+            return {"error": "Delete needs line 2: memory_id"}
 
         memories = _memory_manager.load_all()
         original_len = len(memories)
@@ -1114,7 +1138,6 @@ async def do_list_models(content: str, session_id: Optional[str] = None, owner: 
 
     Content = optional filter keyword.
     """
-    import httpx
     from src.database import SessionLocal, ModelEndpoint
     from src.llm_core import _detect_provider, ANTHROPIC_MODELS
     from src.auth_helpers import owner_filter
@@ -1148,7 +1171,7 @@ async def do_list_models(content: str, session_id: Optional[str] = None, owner: 
                 try:
                     models_url = build_models_url(base)
                     if models_url:
-                        r = httpx.get(models_url, headers=headers, timeout=5)
+                        r = model_get(models_url, headers=headers, timeout=5)
                         r.raise_for_status()
                         data = r.json()
                         model_ids = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -1354,7 +1377,7 @@ async def do_ui_control(content: str, session_id: Optional[str] = None, owner: O
 
         # Resolve the model to validate it exists
         try:
-            url, model_id, headers = _resolve_model(model_spec, owner=owner)
+            url, model_id, headers = _resolve_model_for_user(model_spec, owner=owner)
         except ValueError as e:
             return {"error": str(e)}
 
@@ -1619,7 +1642,6 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
             try:
                 from src.database import SessionLocal, ModelEndpoint
                 from src.auth_helpers import owner_filter
-                import httpx as _req
                 _idb = SessionLocal()
                 try:
                     _img_q = _idb.query(ModelEndpoint).filter(
@@ -1634,7 +1656,7 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
                         if not _ibase.endswith("/v1"):
                             _ibase += "/v1"
                         try:
-                            _r = _req.get(_ibase + "/models", timeout=3)
+                            _r = model_get(_ibase + "/models", timeout=3)
                             _r.raise_for_status()
                             _mids = [m.get("id") for m in (_r.json().get("data") or []) if m.get("id")]
                             if _mids:
@@ -1687,11 +1709,13 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
         else:
             payload["quality"] = "medium"
 
-    logger.info(f"Image generation: model={model_id}, size={size}, quality={quality}, prompt={prompt[:80]}")
+    logger.info(f"Image generation: model={model_id}, size={size}, quality={quality}")
 
     try:
         # GPT image models can take 30-120s+ depending on quality
-        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0)) as client:
+        async with image_http_client(
+            timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0), model_endpoint=True
+        ) as client:
             resp = await client.post(images_url, json=payload, headers=headers)
 
             if resp.status_code != 200:
@@ -1748,7 +1772,8 @@ async def do_generate_image(content: str, session_id: Optional[str] = None, owne
             elif img.get("url"):
                 # Download external URL and save locally (DALL-E returns temp URLs)
                 try:
-                    dl_resp = httpx.get(img["url"], timeout=60)
+                    async with image_http_client(timeout=60) as download:
+                        dl_resp = await download.get(img["url"])
                     if dl_resp.status_code == 200:
                         img_dir = Path(GENERATED_IMAGES_DIR)
                         img_dir.mkdir(parents=True, exist_ok=True)
