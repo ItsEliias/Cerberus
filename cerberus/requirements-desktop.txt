@@ -12,4 +12,4 @@
 pywebview>=5.3
 
 # Standalone-executable builder (run on the target OS; produces a per-OS binary).
-pyinstaller>=6.11
+pyinstaller>=6.22.3
