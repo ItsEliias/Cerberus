@@ -5,6 +5,7 @@ import re
 import uuid
 import json
 import hashlib
+import hmac
 import socket
 import time as _time
 import logging
@@ -20,6 +21,7 @@ from core.middleware import require_admin
 from src.llm_core import _detect_provider, _host_match, ANTHROPIC_MODELS
 from src import model_settings
 from src.tls_overrides import llm_verify
+from src.secret_storage import SecretStorageError, get_app_key_bytes
 from src.settings import load_settings as _load_settings, save_settings as _save_settings
 from src.endpoint_resolver import (
     normalize_base as _normalize_base,
@@ -978,7 +980,12 @@ def _api_key_fingerprint(api_key: Optional[str]) -> str:
     key = (api_key or "").strip()
     if not key:
         return ""
-    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
+    # Keyed, so the label can't be used to test guesses at a short key.
+    try:
+        app_key = get_app_key_bytes()
+    except SecretStorageError:
+        return ""  # app key lost; listing endpoints must still work
+    return hmac.new(app_key, b"api-key-label:" + key.encode("utf-8"), hashlib.sha256).hexdigest()[:8]
 
 
 def setup_model_routes(model_discovery):

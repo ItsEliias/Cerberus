@@ -210,6 +210,8 @@ class SessionManager:
 
     def _persist_message(self, session_id: str, message: ChatMessage):
         """Persist a single message to the database."""
+        if getattr(self.sessions.get(session_id), "incognito", False):
+            return
         db = SessionLocal()
         try:
             db_session = db.query(DbSession).filter(DbSession.id == session_id).first()
@@ -311,6 +313,10 @@ class SessionManager:
     def replace_messages(self, session_id: str, messages: list) -> bool:
         """Replace a session's persisted and in-memory history atomically."""
         session = self.get_session(session_id)
+        if getattr(session, "incognito", False):
+            session.history = list(messages)
+            session.message_count = len(messages)
+            return True
         db = SessionLocal()
         try:
             db.query(DbChatMessage).filter(DbChatMessage.session_id == session_id).delete()

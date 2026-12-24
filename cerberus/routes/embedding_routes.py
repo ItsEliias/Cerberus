@@ -104,8 +104,8 @@ def _load_custom_endpoint() -> dict:
 
 
 def _save_custom_endpoint(data: dict):
-    Path(_ENDPOINT_FILE).parent.mkdir(parents=True, exist_ok=True)
-    Path(_ENDPOINT_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
+    from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+    atomic_write_json(str(_ENDPOINT_FILE), data, indent=2, mode=SECRET_FILE_MODE)
 
 
 def setup_embedding_routes():
@@ -328,7 +328,8 @@ def setup_embedding_routes():
         except Exception:
             pass
 
-        logger.info(f"Custom embedding endpoint set: {url}")
+        from src.log_safety import redact_url
+        logger.info("Custom embedding endpoint set: %s", redact_url(url))
         return {"success": True, "url": url, "model": model}
 
     @router.delete("/endpoint")

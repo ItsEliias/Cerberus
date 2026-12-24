@@ -1193,7 +1193,7 @@ def function_call_to_tool_block(name: str, arguments: str) -> Optional[ToolBlock
         else:
             args = json.loads(arguments) if isinstance(arguments, str) else arguments
     except (json.JSONDecodeError, TypeError):
-        logger.error(f"Failed to parse function call arguments for {name}: {arguments}")
+        logger.error("Failed to parse function call arguments for %s (%d chars)", name, len(str(arguments)))
         return None
 
     # Some models emit valid JSON that isn't an object (e.g. a bare array
@@ -1201,7 +1201,7 @@ def function_call_to_tool_block(name: str, arguments: str) -> Optional[ToolBlock
     # below assumes a dict and calls args.get(...), so a non-dict would raise
     # AttributeError and abort the whole agent stream. Coerce to {} instead.
     if not isinstance(args, dict):
-        logger.warning(f"Non-object function call arguments for {name}: {args!r}; treating as empty")
+        logger.warning("Non-object function call arguments for %s (%s); treating as empty", name, type(args).__name__)
         args = {}
 
     tool_type = _TOOL_NAME_MAP.get(name, name)

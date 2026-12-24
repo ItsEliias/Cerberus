@@ -68,6 +68,9 @@ from core.exceptions import (
     LLMServiceError, WebSearchError,
 )
 
+from sqlalchemy.exc import StatementError
+from src.secret_storage import SecretStorageError
+
 import bcrypt as _bcrypt
 
 from src.api_token_policy import api_token_denial
@@ -76,10 +79,9 @@ from src.generated_images import GENERATED_IMAGE_HEADERS, resolve_generated_imag
 from starlette.responses import RedirectResponse
 
 # ========= LOGGING =========
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-)
+from src.log_safety import configure_logging
+
+configure_logging(logging.INFO, '%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # ========= APP =========
@@ -553,6 +555,20 @@ async def session_not_found_handler(request: Request, exc: SessionNotFoundError)
 @app.exception_handler(InvalidFileUploadError)
 async def invalid_file_upload_handler(request: Request, exc: InvalidFileUploadError):
     return JSONResponse(status_code=400, content={"error": "INVALID_FILE_UPLOAD", "message": str(exc)})
+
+@app.exception_handler(SecretStorageError)
+async def secret_storage_error_handler(request: Request, exc: SecretStorageError):
+    # Saving a password or API key while the app key is missing. The message
+    # says what to restore; it holds no secret.
+    logger.error("Secret not saved: %s", exc)
+    return JSONResponse(status_code=503, content={"error": "SECRET_STORAGE_ERROR", "message": str(exc), "detail": str(exc)})
+
+@app.exception_handler(StatementError)
+async def wrapped_secret_storage_error_handler(request: Request, exc: StatementError):
+    # SQLAlchemy wraps what an encrypted column raises.
+    if isinstance(exc.orig, SecretStorageError):
+        return await secret_storage_error_handler(request, exc.orig)
+    raise exc
 
 @app.exception_handler(LLMServiceError)
 async def llm_service_error_handler(request: Request, exc: LLMServiceError):
@@ -1099,23 +1115,14 @@ async def _startup_event():
     global upload_cleanup_task
     logger.info("Application starting up...")
     webhook_manager.set_loop(asyncio.get_running_loop())
-    # Wipe any leftover incognito sessions from previous process — they're
-    # ephemeral by design and must not survive a restart.
+    # Incognito sessions must not survive a restart.
     try:
-        from core.database import SessionLocal as _SL, Session as _DbSess, ChatMessage as _DbMsg
-        _db = _SL()
-        try:
-            _ghosts = _db.query(_DbSess).filter(_DbSess.name.in_(("Nobody", "Incognito"))).all()
-            for _g in _ghosts:
-                _db.query(_DbMsg).filter(_DbMsg.session_id == _g.id).delete()
-                _db.delete(_g)
-            if _ghosts:
-                _db.commit()
-                logger.info(f"Purged {len(_ghosts)} leftover incognito session(s)")
-        finally:
-            _db.close()
+        from src.session_actions import purge_incognito_sessions
+        _purged = purge_incognito_sessions(session_manager, startup=True)
+        if _purged:
+            logger.info("Purged %d leftover incognito session(s)", _purged)
     except Exception as e:
-        logger.debug(f"Incognito purge skipped: {e}")
+        logger.warning("Incognito purge skipped: %s", e)
     # Before anything can start a new turn: label the ones a restart cut off, and
     # bring back approval requests that are still waiting. Neither runs a tool.
     from src import agent_approval, agent_journal

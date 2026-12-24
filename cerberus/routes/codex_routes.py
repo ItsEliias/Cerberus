@@ -747,7 +747,7 @@ def setup_codex_routes(
             raise HTTPException(404, f"tmux session {sess!r} not found on {host or 'local'}")
         # Write into cookbook_state.json.
         import time as _t, json as _json
-        from core.atomic_io import atomic_write_json
+        from core.atomic_io import atomic_write_json, set_aside_unreadable_json
         from pathlib import Path as _Path
         cookbook_state_path = _Path(COOKBOOK_STATE_FILE)
         try:
@@ -768,7 +768,8 @@ def setup_codex_routes(
             "_serveReady": False, "_endpointAdded": False, "_adoptedExternally": True,
         })
         try:
-            atomic_write_json(cookbook_state_path, state)
+            set_aside_unreadable_json(str(cookbook_state_path), dict)
+            atomic_write_json(cookbook_state_path, state, mode=0o600)
         except Exception as exc:
             raise HTTPException(500, f"state write failed: {exc}")
         return {"ok": True, "session_id": sess, "host": host or "local"}

@@ -53,6 +53,44 @@ def is_session_recently_active(row, now=None, grace=_FRESH_SESSION_GRACE) -> boo
     return False
 
 
+INCOGNITO_NAMES = ("Nobody", "Incognito")
+
+
+def purge_incognito_sessions(session_manager, owner=None, *, startup=False) -> int:
+    """Remove leftover incognito sessions. Returns how many were removed.
+
+    The UI names them "Nobody", but a name proves nothing: anyone can rename a
+    real chat to that. Incognito turns are never written to the database, so a
+    session that has stored messages is a chat somebody kept, and stays.
+
+    `startup=True` covers every user, since no session is in use yet. Otherwise
+    only `owner`'s sessions (None = single-user mode) that have been idle for a
+    while and have nothing running are removed.
+    """
+    from core.database import SessionLocal, Session as DbSession, ChatMessage as DbMsg
+    from src import agent_runs
+
+    db = SessionLocal()
+    try:
+        query = db.query(DbSession).filter(
+            DbSession.name.in_(INCOGNITO_NAMES),
+            ~db.query(DbMsg.id).filter(DbMsg.session_id == DbSession.id).exists(),
+        )
+        if not startup:
+            query = query.filter(DbSession.owner == owner)
+        now = _utcnow_naive()
+        stale = [
+            row.id for row in query.all()
+            if not row.is_important
+            and (startup or not (is_session_recently_active(row, now=now) or agent_runs.is_active(row.id)))
+        ]
+    finally:
+        db.close()
+    for session_id in stale:
+        session_manager.delete_session(session_id)
+    return len(stale)
+
+
 async def run_auto_sort(owner: str, skip_llm: bool = False, delete_throwaway: bool = True) -> str:
     """Run session cleanup + (optional) AI folder sort for the given owner.
 
@@ -61,7 +99,7 @@ async def run_auto_sort(owner: str, skip_llm: bool = False, delete_throwaway: bo
         skip_llm: when True, do only Phase 1 (delete empty/throwaway sessions);
             skip Phase 2 (AI folder assignment). Used by the built-in daily
             background sweep so it never burns LLM tokens.
-        delete_throwaway: when False, only empty/incognito sessions are deleted.
+        delete_throwaway: when False, only empty sessions are deleted.
 
     Returns a human-readable summary of what was done.
     """
@@ -86,10 +124,6 @@ async def run_auto_sort(owner: str, skip_llm: bool = False, delete_throwaway: bo
                 continue
             created_at = _as_naive_utc(row.created_at or row.updated_at) or _utcnow_naive()
             is_fresh = (_utcnow_naive() - created_at) < _FRESH_EMPTY_SESSION_GRACE
-            if (row.name or "").strip() == "Incognito":
-                deleted_throwaway += 1
-                db.delete(row)
-                continue
             if is_session_recently_active(row, now=cleanup_now):
                 continue
 

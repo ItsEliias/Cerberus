@@ -784,7 +784,7 @@ class ResearchHandler:
         """
         is_continuation = bool(prior_report)
         logger.info(f"{'Continuing' if is_continuation else 'Starting'} IterResearch Deep Research")
-        logger.info(f"Query: {query}")
+        logger.info("Query: %d chars", len(query or ""))
         logger.info(f"LLM: {llm_endpoint} / {llm_model}")
         logger.info(f"Max time: {max_time}s")
         if is_continuation:

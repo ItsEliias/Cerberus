@@ -2122,7 +2122,7 @@ def setup_cookbook_routes() -> APIRouter:
         require_admin(request)
         RACE_WINDOW_MS = 60_000
         try:
-            from core.atomic_io import atomic_write_json
+            from core.atomic_io import atomic_write_json, set_aside_unreadable_json
             data = await request.json()
             if not isinstance(data, dict):
                 data = {}
@@ -2197,7 +2197,8 @@ def setup_cookbook_routes() -> APIRouter:
                             f"not in incoming body (race guard): "
                             f"{[t.get('sessionId') for t in preserved]}")
                 data["tasks"] = incoming_tasks + preserved
-            atomic_write_json(str(_cookbook_state_path), _state_for_storage(data, on_disk), indent=2)
+            set_aside_unreadable_json(str(_cookbook_state_path), dict)
+            atomic_write_json(str(_cookbook_state_path), _state_for_storage(data, on_disk), indent=2, mode=0o600)
             return {"ok": True, "preserved": len(preserved)}
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -2497,7 +2498,7 @@ def setup_cookbook_routes() -> APIRouter:
             try:
                 from core.atomic_io import atomic_write_json
                 state["tasks"] = tasks
-                atomic_write_json(_cookbook_state_path, state)
+                atomic_write_json(_cookbook_state_path, state, mode=0o600)
             except Exception as e:
                 logger.warning(f"orphan sweep: state write failed: {e}")
 
