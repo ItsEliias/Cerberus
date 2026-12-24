@@ -519,7 +519,7 @@ async def action_summarize_emails(owner: str, **kwargs) -> Tuple[str, bool]:
     """Run one pass of email summary background processing."""
     try:
         from routes.email_pollers import _run_auto_summarize_once
-        result = await _run_auto_summarize_once(do_summary=True, do_reply=False)
+        result = await _run_auto_summarize_once(do_summary=True, do_reply=False, owner=owner or "")
         if not _result_has_work(result):
             raise TaskNoop(f"summarize: {result or 'no new emails'}")
         return result, True
@@ -537,6 +537,7 @@ async def action_draft_email_replies(owner: str, **kwargs) -> Tuple[str, bool]:
             do_reply=True,
             days_back=7,
             progress_cb=kwargs.get("progress_cb"),
+            owner=owner or "",
         )
         if not _result_has_work(result):
             raise TaskNoop(f"draft replies: {result or 'no new emails'}")
@@ -786,6 +787,7 @@ async def action_extract_email_events(owner: str, **kwargs) -> Tuple[str, bool]:
             result = await _aio.wait_for(
                 _run_auto_summarize_once(
                     do_summary=False, do_reply=False, do_calendar=True, days_back=3,
+                    owner=owner or "",
                 ),
                 timeout=300,
             )
@@ -823,14 +825,14 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
         import email as _email_mod
         import asyncio as _aio
         from datetime import datetime as _dt, timedelta as _td
-        from routes.email_helpers import _imap_connect, SCHEDULED_DB
+        from routes.email_helpers import _email_cache_owner_clause, _imap_connect, guarded_mail_prompt, SCHEDULED_DB
         from src.endpoint_resolver import resolve_endpoint
         from src.llm_core import llm_call_async
 
         # 1. Pull recent UIDs + From headers cheaply (header-only fetch).
         def _pull_headers():
             results = []
-            conn = _imap_connect(None)
+            conn = _imap_connect(None, owner=owner or "")
             try:
                 conn.select("INBOX", readonly=True)
                 status, data = conn.search(None, "ALL")
@@ -882,9 +884,11 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
         # 3. Eligibility: ≥3 emails AND (no cache OR cache > 30 days old).
         try:
             conn = _sql3.connect(SCHEDULED_DB)
+            owner_clause, owner_params = _email_cache_owner_clause(owner)
             cached = {
                 r[0]: r[1] for r in conn.execute(
-                    "SELECT from_address, last_built_at FROM sender_signatures"
+                    f"SELECT from_address, last_built_at FROM sender_signatures WHERE {owner_clause}",
+                    owner_params,
                 ).fetchall()
             }
             conn.close()
@@ -915,7 +919,7 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
 
             def _fetch_bodies(_msgs):
                 bodies = []
-                conn2 = _imap_connect(None)
+                conn2 = _imap_connect(None, owner=owner or "")
                 try:
                     conn2.select("INBOX", readonly=True)
                     for mm in _msgs:
@@ -956,14 +960,17 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
                 "EXCLUDE: greetings ('Hi', 'Dear'), closing phrases on their "
                 "own ('Best regards'), the sender's name on its own line, the "
                 "body content, quoted/forwarded threads (lines starting with "
-                "'>' or 'On ... wrote:' or 'From: ... Sent:').\n\n"
-                f"EMAILS FROM {addr}:\n{joined}"
+                "'>' or 'On ... wrote:' or 'From: ... Sent:')."
             )
 
             try:
                 raw = await llm_call_async(
                     url=url, model=model,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=guarded_mail_prompt(
+                        prompt,
+                        "Return the signature text common to the emails above, or NONE.",
+                        ("emails from one sender", f"EMAILS FROM {addr}:\n{joined}"),
+                    ),
                     temperature=0.0, max_tokens=600,
                     headers=headers, timeout=60,
                 )
@@ -994,9 +1001,9 @@ async def action_learn_sender_signatures(owner: str, **kwargs) -> Tuple[str, boo
                 conn = _sql3.connect(SCHEDULED_DB)
                 conn.execute(
                     "INSERT OR REPLACE INTO sender_signatures "
-                    "(from_address, signature_text, sample_count, last_built_at, model_used, source) "
-                    "VALUES (?, ?, ?, ?, ?, ?)",
-                    (addr, cached_sig, len(bodies), _dt.utcnow().isoformat(), model, "llm"),
+                    "(from_address, owner, signature_text, sample_count, last_built_at, model_used, source) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (addr, (owner or "").strip(), cached_sig, len(bodies), _dt.utcnow().isoformat(), model, "llm"),
                 )
                 conn.commit()
                 conn.close()
@@ -1057,7 +1064,7 @@ async def action_daily_brief(owner: str, **kwargs) -> Tuple[str, bool]:
         recent_subjects: list[tuple[str, str]] = []
         try:
             import email as _email
-            conn = _imap_connect(None)
+            conn = _imap_connect(None, owner=owner or "")
             try:
                 conn.select("INBOX", readonly=True)
                 status, data = conn.search(None, "UNSEEN")
@@ -1493,7 +1500,7 @@ async def action_check_email_urgency(owner: str, **kwargs) -> Tuple[str, bool]:
         from datetime import datetime as _dt, timedelta as _td
         from pathlib import Path as _P
         from core.database import SessionLocal as _SL, EmailAccount as _EA
-        from routes.email_helpers import _imap_connect, _decode_header
+        from routes.email_helpers import _imap_connect, _decode_header, guarded_mail_prompt
         from src.endpoint_resolver import resolve_endpoint, resolve_utility_fallback_candidates
         from src.llm_core import llm_call_async_with_fallback
 
@@ -1561,7 +1568,7 @@ async def action_check_email_urgency(owner: str, **kwargs) -> Tuple[str, bool]:
             def _scan_one(account=acc, cache_uids=cache.get("uids", {})):
                 """Sync IMAP work runs in a thread."""
                 results = []
-                conn = _imap_connect(account.id)
+                conn = _imap_connect(account.id, owner=owner or "")
                 try:
                     conn.select("INBOX", readonly=True)
                     # IMAP date is the only practical pre-filter — UNSEEN AND
@@ -1683,14 +1690,17 @@ async def action_check_email_urgency(owner: str, **kwargs) -> Tuple[str, bool]:
                     "junk, cold sales, generic ads, or no-personal-action bulk mail.\n"
                     "Important: 'I'm outside', 'I am outside', 'waiting outside', 'at the door', "
                     "'locked out', or 'can't get in' means score 3 unless clearly historical.\n\n"
-                    f"User's rules:\n{urgency_prompt}\n\n"
-                    f"Email:\nFrom: {item.get('from','')}\nSubject: {item.get('subject','')}\n"
-                    f"Snippet:\n{item.get('body','')}\n"
+                    f"User's rules:\n{urgency_prompt}"
                 )
                 try:
                     raw = await llm_call_async_with_fallback(
                         candidates,
-                        [{"role": "user", "content": prompt}],
+                        guarded_mail_prompt(
+                            prompt,
+                            "Triage the email above. Return ONLY the JSON object.",
+                            ("email to triage", f"From: {item.get('from','')}\nSubject: {item.get('subject','')}\n"
+                                                f"Snippet:\n{item.get('body','')}"),
+                        ),
                         temperature=0.1, max_tokens=220, timeout=30,
                     )
                     # Tolerant JSON-parse: strip code fences if present.

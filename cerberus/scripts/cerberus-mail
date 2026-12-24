@@ -294,6 +294,7 @@ def cmd_send(args) -> None:
     import smtplib
     from email.mime.text import MIMEText
     from email.mime.multipart import MIMEMultipart
+    from src.email_tls import MailTLSError, explain_tls_errors, mail_ssl_context
 
     body = sys.stdin.read()
     if not body and not args.allow_empty:
@@ -327,7 +328,13 @@ def cmd_send(args) -> None:
         }, args)
         return
 
-    with smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"] or 465)) as smtp:
+    try:
+        with explain_tls_errors(cfg["smtp_host"]):
+            conn = smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"] or 465),
+                                    context=mail_ssl_context(cfg["smtp_host"]))
+    except MailTLSError as e:
+        fail(str(e))
+    with conn as smtp:
         smtp.login(cfg["smtp_user"], cfg["smtp_password"])
         smtp.sendmail(cfg["from_address"], recipients, outer.as_string())
     emit({"ok": True, "from": cfg["from_address"], "recipients": recipients}, args)
