@@ -49,7 +49,7 @@ one server serves every device.
 git clone https://github.com/ItsEliias/Cerberus.git
 cd Cerberus/cerberus
 cp .env.example .env            # then edit secrets (see below)
-docker compose up -d            # starts cerberus + opensandbox + chromadb + searxng
+docker compose up -d            # starts cerberus + opensandbox + chroma + searxng
 ```
 
 ### 2. The sandbox API key (server)

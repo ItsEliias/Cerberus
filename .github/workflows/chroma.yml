@@ -1,0 +1,109 @@
+name: ChromaDB
+
+# Updates a real install from before the volume fix, then replaces the
+# container, and checks each time that Cerberus still finds its documents.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/chroma.yml"
+      - "cerberus/docker-compose.yml"
+      - "cerberus/scripts/import_chroma_data.py"
+      - "cerberus/src/chroma_*.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chroma-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: cerberus
+
+env:
+  # The last commit whose compose file lost the data.
+  OLD_COMMIT: 6d6c6325a90459f65797305315893652bd022a0e
+  CHROMADB_HOST: 127.0.0.1
+
+jobs:
+  keeps-data:
+    name: Data survives (${{ matrix.old }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        old: [old install running, old install stopped, new install]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+      - name: Prepare
+        run: |
+          grep -E '^(httpx|numpy)==' requirements.txt > /tmp/requirements.txt
+          pip install -q -r /tmp/requirements.txt
+          cat > /tmp/chroma.sh <<'SH'
+          set -euo pipefail
+          store() {  # store add <text> | store has <text>
+            python - "$@" <<'PY'
+          import sys, time
+          from src.chroma_client import get_chroma_client
+          for _ in range(60):
+              try:
+                  client = get_chroma_client()
+                  break
+              except Exception as exc:
+                  error = exc
+                  time.sleep(0.5)
+          else:
+              raise SystemExit(f"ChromaDB did not start: {error}")
+          docs = client.get_or_create_collection("cerberus_rag")
+          if sys.argv[1] == "add":
+              n = docs.count()
+              docs.add(ids=[f"d{n}"], embeddings=[[float(n), 1.0, 0.0]], documents=[sys.argv[2]], metadatas=[{"owner": "admin"}])
+          found = docs.query(query_embeddings=[[0.0, 1.0, 0.0]], n_results=docs.count(), include=["documents"])["documents"][0] if docs.count() else []
+          print("found:", found)
+          assert sys.argv[2] in found
+          PY
+          }
+          SH
+      - name: Install the old version and index a document
+        if: matrix.old != 'new install'
+        run: |
+          source /tmp/chroma.sh
+          git fetch -q --depth 1 origin "$OLD_COMMIT"
+          git show "$OLD_COMMIT:cerberus/docker-compose.yml" > old-compose.yml
+          docker compose -f old-compose.yml up -d chromadb
+          store add "from before the update"
+          if [ "${{ matrix.old }}" = "old install stopped" ]; then docker compose -f old-compose.yml stop chromadb; fi
+      - name: Update
+        run: |
+          source /tmp/chroma.sh
+          docker compose up -d chroma
+          docker compose logs chroma-import
+          if [ "${{ matrix.old }}" != "new install" ]; then store has "from before the update"; fi
+          store add "from after the update"
+      - name: Replace the container
+        run: |
+          source /tmp/chroma.sh
+          before=$(docker compose ps -q chroma)
+          docker compose down
+          docker compose up -d chroma
+          [ "$(docker compose ps -q chroma)" != "$before" ]
+          store has "from after the update"
+          if [ "${{ matrix.old }}" != "new install" ]; then
+            store has "from before the update"
+            # The old container is left as it was, in case someone needs it.
+            docker inspect cerberus-chromadb-1 --format '{{.State.Status}}' | grep -x exited
+          fi
+      - name: Reachable from the app's container
+        run: |
+          docker run --rm --network cerberus_default docker.io/library/python:3.12-slim \
+            python -c 'import urllib.request as u; print(u.urlopen("http://chromadb:8000/api/v2/heartbeat", timeout=10).read())'
+      - name: Logs
+        if: failure()
+        run: docker compose logs; docker ps -a; docker volume ls
