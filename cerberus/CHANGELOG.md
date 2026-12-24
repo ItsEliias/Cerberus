@@ -17,6 +17,7 @@ Check these before updating. Your data is upgraded in place.
 - **"Nobody" chats are kept in memory only.** Old chats with that name that still hold messages show up in the sidebar, so delete the ones you don't want.
 - **The code sandbox now makes its own key** instead of using one shared by every install. Run `docker compose up -d` once so the server and Cerberus both pick it up. If Cerberus runs on another machine than the server and you never set a key, copy `data/sandbox_api_key` from the server to Settings → Sandbox.
 - **The search tool (SearXNG) moves to its 24 October 2026 release**, which stops trusting certificates from a certificate authority whose keys leaked that month. Run `docker compose up -d` to get it. Your search settings are kept.
+- **Document search data in Docker now survives an update.** It used to sit inside the ChromaDB container, so replacing that container emptied it. A plain `docker compose up -d` copies it to where it is kept. Don't add `--remove-orphans` that first time: it deletes the old container before the copy. Afterwards the old container stays behind, stopped, and Compose calls it an orphan. Once document search works you can remove it with `docker compose up -d --remove-orphans`. The service is now called `chroma`. `./start-macos.sh` always kept its data and is unchanged.
 - **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
 
 ### Changed

@@ -90,7 +90,7 @@ services:
     depends_on:
       searxng:
         condition: service_healthy
-      chromadb:
+      chroma:
         condition: service_started
     restart: unless-stopped
 
@@ -141,15 +141,42 @@ services:
       - cerberus
     restart: unless-stopped
 
-  chromadb:
-    image: docker.io/chromadb/chroma:latest
+  # Was called `chromadb`, with its volume at a path the image no longer uses, so
+  # the data was lost with the container. chroma-import copies it over from such
+  # a container. That only works while `up` leaves the old container alone, so
+  # don't name a service `chromadb` again.
+  chroma:
+    # Pinned, because the image decides where it writes. It must be the path the
+    # volume is mounted at. .github/workflows/chroma.yml checks a new tag.
+    image: docker.io/chromadb/chroma:1.5.9@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
     ports:
       - "${CHROMADB_BIND:-127.0.0.1}:8100:8000"
     volumes:
-      - chromadb-data:/chroma/chroma
+      - chromadb-data:/data
     environment:
       - ANONYMIZED_TELEMETRY=FALSE
+    networks:
+      default:
+        aliases:
+          - chromadb
+    depends_on:
+      chroma-import:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  # Runs once before chroma starts, and does nothing on a new install. It has no
+  # network. The Docker socket is how it reads the old container.
+  chroma-import:
+    image: docker.io/library/python:3.12-slim
+    command: ["python", "-I", "/import_chroma_data.py"]
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - chromadb-data:/data
+      - ./scripts/import_chroma_data.py:/import_chroma_data.py:ro,z
+    environment:
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
+    restart: "no"
 
   searxng:
     # Pinned, not :latest — cerberus waits on searxng's healthcheck

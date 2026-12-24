@@ -85,7 +85,7 @@ def get_chroma_client():
             _unreachable_until = time.monotonic() + _UNREACHABLE_TTL
             raise RuntimeError(
                 f"ChromaDB is not reachable at {probe_host}:{probe_port}. Start the ChromaDB "
-                f"service (e.g. `docker compose up chromadb`) or set CHROMADB_HOST / "
+                f"service (e.g. `docker compose up chroma`) or set CHROMADB_HOST / "
                 f"CHROMADB_PORT to point at a running instance."
             )
 
