@@ -66,10 +66,10 @@ jobs:
       APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.1.0-dev' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ github.event.inputs.python-version || '3.12' }}
 
@@ -163,7 +163,7 @@ jobs:
           ls -lh dist/*.tar.gz
 
       - name: Upload tarball artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Cerberus-linux-${{ matrix.profile }}
           path: cerberus/dist/Cerberus-*-linux-x64.tar.gz
@@ -179,7 +179,7 @@ jobs:
       contents: write
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist-artifacts
 

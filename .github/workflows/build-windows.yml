@@ -71,10 +71,10 @@ jobs:
       APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.1.0-dev' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ github.event.inputs.python-version || '3.12' }}
 
@@ -144,14 +144,14 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${env:APP_VERSION}" "/DProfile=${env:CERBERUS_DESKTOP_PROFILE}" installer/cerberus.iss
 
       - name: Upload onedir zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Cerberus-onedir-${{ matrix.profile }}
           path: cerberus/dist/Cerberus-*-win64.zip
           if-no-files-found: error
 
       - name: Upload installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Cerberus-Setup-${{ matrix.profile }}
           path: cerberus/dist-installer/Cerberus-Setup-*.exe
@@ -166,7 +166,7 @@ jobs:
       contents: write
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist-artifacts
 
