@@ -893,6 +893,12 @@ def _as_content_blocks(content) -> List[Dict]:
     return []
 
 
+def _is_untrusted_context(content) -> bool:
+    if isinstance(content, list):
+        return any(isinstance(b, dict) and _is_untrusted_context(b.get("text")) for b in content)
+    return isinstance(content, str) and content.startswith("UNTRUSTED SOURCE DATA\n")
+
+
 def _sanitize_llm_messages(messages: List[Dict]) -> List[Dict]:
     """Strip Cerberus-only metadata before sending messages to providers.
 
@@ -1005,6 +1011,12 @@ def _sanitize_llm_messages(messages: List[Dict]) -> List[Dict]:
 
         last = merged[-1]
         if last.get("role") == "user" and item.get("role") == "user":
+            # Never fold the user's own words into a block of source data: the
+            # model must see where the data ends and the request begins.
+            if _is_untrusted_context(last.get("content")) and not _is_untrusted_context(item.get("content")):
+                merged.append({"role": "assistant", "content": "Reference context received."})
+                merged.append(item)
+                continue
             last_copy = dict(last)
             lc = last_copy.get("content")
             ic = item.get("content")

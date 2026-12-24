@@ -12,7 +12,7 @@ import logging
 import httpx
 
 from core.database import McpServer, SessionLocal
-from core.middleware import require_admin
+from core.middleware import is_internal_tool_request, require_admin
 from src.constants import DATA_DIR, MCP_OAUTH_DIR
 from src.mcp_manager import McpManager
 
@@ -108,6 +108,13 @@ def _load_disabled_map():
         db.close()
 
 
+def _reject_internal_tool_mutation(request: Request) -> None:
+    """MCP servers, their tool policy and their OAuth grants are changed by a
+    person in Settings, never by an agent turn through the internal tool bridge."""
+    if is_internal_tool_request(request):
+        raise HTTPException(403, "Change MCP servers and tool policy in Settings > Integrations, not from chat")
+
+
 def setup_mcp_routes(mcp_manager: McpManager):
     """Setup MCP routes with the provided manager."""
 
@@ -165,6 +172,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         registering a stdio server is equivalent to executing arbitrary
         binaries on the host."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         server_id = str(uuid.uuid4())[:8]
 
         # Validate
@@ -175,11 +183,15 @@ def setup_mcp_routes(mcp_manager: McpManager):
         if transport == "http" and not url:
             raise HTTPException(400, "url is required for HTTP transport")
 
-        # Parse JSON fields
+        # Parse JSON fields. A bad args value is refused, not replaced by []:
+        # the command would start without the limits its arguments set (a
+        # filesystem server's allowed folder, a read-only flag).
         try:
             parsed_args = json.loads(args) if args else []
         except json.JSONDecodeError:
-            parsed_args = []
+            raise HTTPException(400, 'args must be valid JSON, e.g. ["-y", "pkg"]')
+        if not isinstance(parsed_args, list):
+            raise HTTPException(400, 'args must be a JSON array, e.g. ["-y", "pkg"]')
         try:
             parsed_env = json.loads(env) if env else {}
         except json.JSONDecodeError:
@@ -282,6 +294,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def reconnect_server(server_id: str, request: Request):
         """Reconnect to an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -318,6 +331,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def toggle_server(server_id: str, request: Request, is_enabled: str = Form(...)):
         """Enable or disable an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -351,6 +365,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def delete_server(server_id: str, request: Request):
         """Remove an MCP server."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -399,6 +414,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         Expects JSON body: {"disabled": ["tool_name_1", "tool_name_2"]}
         """
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -423,6 +439,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     def oauth_authorize(server_id: str, request: Request):
         """Show OAuth authorization page with Google sign-in link."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         db = SessionLocal()
         try:
             srv = db.query(McpServer).filter(McpServer.id == server_id).first()
@@ -469,7 +486,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
                 return RedirectResponse(auth_url)
             else:
                 # Remote device — show paste-back page
-                return HTMLResponse(_oauth_authorize_page(auth_url, server_id, host))
+                return HTMLResponse(_oauth_authorize_page(auth_url, server_id))
         finally:
             db.close()
 
@@ -478,6 +495,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
         """Handle OAuth callback. Generic MCP OAuth flows resolve via the
         pending-state registry; Google flows fall through to the legacy path."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         from src.mcp_oauth import resolve_pending
         if resolve_pending(state, code):
             return HTMLResponse(_oauth_result_page(
@@ -492,6 +510,7 @@ def setup_mcp_routes(mcp_manager: McpManager):
     async def oauth_exchange(server_id: str, request: Request, callback_url: str = Form(...)):
         """Manual code exchange — user pastes the callback URL from their browser."""
         require_admin(request)
+        _reject_internal_tool_mutation(request)
         try:
             parsed = urllib.parse.urlparse(callback_url)
             params = urllib.parse.parse_qs(parsed.query)
@@ -603,13 +622,14 @@ def setup_mcp_routes(mcp_manager: McpManager):
     return router
 
 
-def _oauth_authorize_page(auth_url: str, server_id: str, host: str) -> str:
+def _oauth_authorize_page(auth_url: str, server_id: str) -> str:
     """Page with Google sign-in link and URL paste-back form for remote access."""
-    # Escape values interpolated into the page: `host` comes from the request
-    # Host header and `server_id` from the OAuth state — neither is trusted.
+    # Escape values interpolated into the page: `server_id` comes from the
+    # request path and is not trusted. The form posts to a relative address, so
+    # the pasted authorization code goes back over the connection the page came
+    # from instead of being forced onto plain http.
     auth_url = html.escape(auth_url, quote=True)
     server_id = html.escape(server_id, quote=True)
-    host = html.escape(host, quote=True)
     return f"""<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8"><title>Authorize — Cerberus</title>
@@ -652,7 +672,7 @@ def _oauth_authorize_page(auth_url: str, server_id: str, host: str) -> str:
   </div>
   <a class="auth-link" href="{auth_url}" target="_blank" rel="noopener">Sign in with Google</a>
   <div class="divider"></div>
-  <form method="POST" action="http://{host}/api/mcp/oauth/exchange/{server_id}">
+  <form method="POST" action="/api/mcp/oauth/exchange/{server_id}">
     <p>Paste the URL from your browser after signing in:</p>
     <input type="text" name="callback_url" placeholder="http://localhost:7000/api/mcp/oauth/callback?code=..." required>
     <br><button type="submit">Connect</button>

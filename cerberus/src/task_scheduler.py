@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, Tuple
 
+from src.task_action_policy import is_admin_only_task_action, owner_has_admin_task_privileges
 from src.task_retry import RETRY_DELAYS_S, TaskModelError, next_attempt, parse_error_event
 
 logger = logging.getLogger(__name__)
@@ -246,6 +247,24 @@ def _digest_windows(now):
         ("this_week", now + timedelta(days=2), now + timedelta(days=7)),
         ("next_30_days", now + timedelta(days=7), now + timedelta(days=30)),
     ]
+
+
+def _checkin_calendar_events(db, owner, start, end):
+    """Calendar events in [start, end] for ONE owner, for the check-in digest.
+
+    Ownership lives on CalendarCal.owner; events inherit it via calendar_id.
+    With auth off there is one person and their rows may carry no owner.
+    """
+    from core.database import CalendarCal, CalendarEvent
+    from src.auth_helpers import _auth_disabled
+    q = db.query(CalendarEvent).filter(
+        CalendarEvent.dtstart >= start,
+        CalendarEvent.dtstart <= end,
+        CalendarEvent.status != "cancelled",
+    )
+    if owner or not _auth_disabled():
+        q = q.join(CalendarCal, CalendarEvent.calendar_id == CalendarCal.id).filter(CalendarCal.owner == owner)
+    return q.order_by(CalendarEvent.dtstart).all()
 
 
 class TaskScheduler:
@@ -694,6 +713,28 @@ class TaskScheduler:
                     stale.finished_at = _utcnow()
                     stale.error = f"Task no longer active (status={task.status if task else 'deleted'})"
                     db.commit()
+                return
+
+            # The routes and manage_tasks refuse admin-only actions for other
+            # users. Check again here so rows that predate the rule, or whose
+            # owner lost admin, can't run through a schedule, event, chain or
+            # webhook either.
+            if (
+                is_admin_only_task_action(task.task_type, task.action)
+                and not owner_has_admin_task_privileges(task.owner)
+            ):
+                msg = f"Action '{task.action}' requires admin privileges"
+                blocked = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if blocked:
+                    blocked.status = "error"
+                    blocked.result = msg
+                    blocked.error = msg
+                    blocked.finished_at = _utcnow()
+                task.status = "paused"
+                task.next_run = None
+                task.last_run = _utcnow()
+                db.commit()
+                logger.warning("Paused admin-only task %s: owner %r is not an admin", task_id, task.owner)
                 return
 
             # Flip the run from queued → running. Reset started_at to the
@@ -1176,18 +1217,14 @@ class TaskScheduler:
         # Calendar: today+tomorrow, this week, month ahead
         # Pull directly from DB so we can include event_type and importance.
         try:
-            from core.database import SessionLocal as _SL, CalendarEvent as _CE
+            from core.database import SessionLocal as _SL
             _db = _SL()
             try:
                 for label, start, end in _digest_windows(now):
                     # Strip timezone for naive DB comparison
                     _s = start.replace(tzinfo=None) if start.tzinfo else start
                     _e = end.replace(tzinfo=None) if end.tzinfo else end
-                    evs = _db.query(_CE).filter(
-                        _CE.dtstart >= _s,
-                        _CE.dtstart <= _e,
-                        _CE.status != "cancelled",
-                    ).order_by(_CE.dtstart).all()
+                    evs = _checkin_calendar_events(_db, task.owner, _s, _e)
                     if not evs:
                         continue
                     # Group by importance for richer output
@@ -1308,22 +1345,26 @@ class TaskScheduler:
                     except Exception:
                         pass
 
-        # Build the data dump and hand it to the LLM
+        # Build the data dump and hand it to the LLM. Email subjects, feed titles,
+        # invites and MCP replies are written by other people, and nobody is
+        # watching this run, so the data goes in its own untrusted message and
+        # the turn gets no tools: a planted line has nothing to call.
         data_dump = f"Current time: {time_str}\n\n"
         for key, val in raw.items():
             data_dump += f"--- {key} ---\n{val}\n\n"
 
+        from src.prompt_security import untrusted_context_message
+        from src.tool_policy import data_only_policy
         context = (
-            data_dump +
-            f"---\n\n{task.prompt}\n\n"
-            "Write the check-in. YOU decide what matters, what to skip, how to format. "
+            f"{task.prompt}\n\n"
+            "Write the check-in from the data in the message above. YOU decide what matters, what to skip, how to format. "
             "Only show future events. Calendar events are pre-tagged with importance: "
             "[!!] critical, [!] high, plain = normal, ' ·' = low. "
             "GROUP your output by importance — lead with critical/high, then normal, "
             "skip low entirely unless explicitly relevant. Mention event type (work/health/travel/etc) "
             "where it adds context (e.g. 'leave 1h early for travel'). "
             "Flag anything coming up that needs prep (birthdays, deadlines, holidays). "
-            "Use tools to take action if needed. Keep it concise — no raw data dumps."
+            "You have no tools in this run: if something needs doing, say so. Keep it concise — no raw data dumps."
         )
 
         return await self._run_agent_loop(
@@ -1331,6 +1372,8 @@ class TaskScheduler:
             system_prompt=(crew.personality or "").strip() if crew else None,
             disabled_tools=None, relevant_tools=None,
             override_user_message=context,
+            untrusted_data=untrusted_context_message("scheduled check-in data", data_dump),
+            tool_policy=data_only_policy(),
         )
 
     async def _execute_llm_task(self, task, db) -> str:
@@ -1648,7 +1691,9 @@ class TaskScheduler:
                               system_prompt: str | None = None,
                               disabled_tools: set | None = None,
                               relevant_tools: set | None = None,
-                              override_user_message: str | None = None) -> str:
+                              override_user_message: str | None = None,
+                              untrusted_data: dict | None = None,
+                              tool_policy=None) -> str:
         """Run the full agent loop with tool access, collecting the final text."""
         from src.agent_loop import stream_agent_loop
 
@@ -1656,6 +1701,7 @@ class TaskScheduler:
         user_content = override_user_message or task.prompt
         messages = [
             {"role": "system", "content": system_content},
+            *([untrusted_data] if untrusted_data else []),
             {"role": "user", "content": user_content},
         ]
 
@@ -1714,6 +1760,7 @@ class TaskScheduler:
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
             approval_origin="task",
+            tool_policy=tool_policy,
         ):
             failure = parse_error_event(event_str)
             if failure:
