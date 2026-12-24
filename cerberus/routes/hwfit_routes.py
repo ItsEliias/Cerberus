@@ -1,8 +1,9 @@
 import re
 from copy import deepcopy
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
+from core.middleware import require_admin
 from routes._validators import validate_remote_host, validate_ssh_port
 
 
@@ -11,6 +12,12 @@ from routes._validators import validate_remote_host, validate_ssh_port
 # "metal" routes through the Apple-Silicon path (GGUF-only, llama.cpp/Ollama),
 # the CPU backends through the RAM/offload path, cuda/rocm through vLLM.
 _MANUAL_BACKENDS = {"cuda", "rocm", "metal", "cpu_x86", "cpu_arm"}
+
+
+def _require_admin_for_remote(request: Request) -> None:
+    """A probe of another host opens an SSH connection with the server's key."""
+    if request.query_params.get("host"):
+        require_admin(request)
 
 
 def _validate_detection_target(host: str = "", ssh_port: str = "") -> tuple[str, str]:
@@ -108,7 +115,7 @@ def _apply_manual_hardware(system, manual_mode="", manual_gpu_count="", manual_v
 
 
 def setup_hwfit_routes():
-    router = APIRouter(prefix="/api/hwfit", tags=["hwfit"])
+    router = APIRouter(prefix="/api/hwfit", tags=["hwfit"], dependencies=[Depends(_require_admin_for_remote)])
 
     @router.get("/system")
     def get_system(host: str = "", ssh_port: str = "", platform: str = "", fresh: bool = False):

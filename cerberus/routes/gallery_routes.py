@@ -18,7 +18,7 @@ from src.upload_limits import (
     GALLERY_UPLOAD_MAX_BYTES,
     GALLERY_TRANSFORM_UPLOAD_MAX_BYTES,
 )
-from src.constants import GENERATED_IMAGES_DIR
+from src.constants import DATA_DIR, GENERATED_IMAGES_DIR
 
 from routes.gallery_helpers import (
     GalleryPatch, _extract_exif, _image_to_dict, _owner_filter, _human_size,
@@ -1577,8 +1577,16 @@ def setup_gallery_routes() -> APIRouter:
             cut = remove(crop)
         except ImportError:
             try:
+                # This model ships its own Python code. Only run it from a
+                # commit the operator chose, never whatever the repo holds now.
+                revision = os.getenv("CERBERUS_RMBG_REVISION", "").strip()
+                if not re.fullmatch(r"[0-9a-f]{40}", revision):
+                    raise RuntimeError("CERBERUS_RMBG_REVISION is not a full commit id")
                 from transformers import pipeline
-                pipe = pipeline("image-segmentation", model="briaai/RMBG-1.4", trust_remote_code=True)
+                pipe = pipeline(
+                    "image-segmentation", model="briaai/RMBG-1.4", revision=revision,
+                    code_revision=revision, trust_remote_code=True,
+                )
                 mask_img = pipe(crop, return_mask=True).convert("L")
                 tmp = crop.copy()
                 tmp.putalpha(mask_img)
@@ -1620,7 +1628,7 @@ def setup_gallery_routes() -> APIRouter:
         if not image_b64:
             raise HTTPException(400, "No image provided")
 
-        import base64, io, tempfile, os
+        import base64, io, os
         from PIL import Image, ImageFilter, ImageEnhance
         import numpy as np
 
@@ -1632,7 +1640,8 @@ def setup_gallery_routes() -> APIRouter:
             from gfpgan import GFPGANer
             import cv2
 
-            model_path = os.path.join(tempfile.gettempdir(), "gfpgan_models")
+            # Not the shared temp folder: another local user could put weights there.
+            model_path = os.path.join(DATA_DIR, "models", "gfpgan")
             os.makedirs(model_path, exist_ok=True)
 
             restorer = GFPGANer(

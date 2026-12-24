@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Tuple
 
 from src.auth_helpers import owner_filter
-from core.platform_compat import IS_WINDOWS, find_bash
+from core.platform_compat import IS_WINDOWS, find_bash, validate_ssh_target
 from core.constants import internal_api_base
 from src.constants import DATA_DIR, DEEP_RESEARCH_DIR, TIDY_CALENDAR_STATE_FILE, EMAIL_URGENCY_CACHE_DIR, COOKBOOK_STATE_FILE
 
@@ -322,6 +322,10 @@ async def action_ssh_command(owner: str, command: str = "", host: str = "localho
                 return await _run_subprocess([bash, "-c", command], timeout=120, label="Command")
             return await _run_subprocess(command, shell=True, timeout=120, label="Command")
         return await _run_subprocess(["bash", "-c", command], timeout=120, label="Command")
+    try:
+        host, _ = validate_ssh_target(host)
+    except ValueError as e:
+        return str(e), False
     return await _run_subprocess(
         ["ssh", "-o", "ConnectTimeout=10", host, command], timeout=120, label="Command",
     )
@@ -336,6 +340,10 @@ async def action_run_script(owner: str, script: str = "", host: str = "", **kwar
         if IS_WINDOWS and find_bash():
             return await _run_subprocess([find_bash(), "-c", script], timeout=300, label="Script")
         return await _run_subprocess(script, shell=True, timeout=300, label="Script")
+    try:
+        target_host, _ = validate_ssh_target(target_host)
+    except ValueError as e:
+        return str(e), False
     return await _run_subprocess(["ssh", target_host, script], timeout=300, label="Script")
 
 
