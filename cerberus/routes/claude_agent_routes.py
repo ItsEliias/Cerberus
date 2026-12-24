@@ -19,7 +19,7 @@ from core.middleware import require_admin
 from src import claude_agent
 from src.agent_tools.agent_sandbox import IMAGE
 from src.agent_tools.sandbox_check import check_all, passed
-from src.auth_helpers import get_current_user
+from src.auth_helpers import get_current_user, owner_account_gone
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +34,16 @@ def _require_person(request: Request) -> str:
 def setup_claude_agent_routes() -> APIRouter:
     router = APIRouter(prefix="/api/claude-agent", tags=["claude-agent"])
 
+    def _taken(config: dict, user: str) -> bool:
+        """Is it on for another account? One that was deleted or renamed doesn't count."""
+        return config["enabled"] and config["owner"] != user and not owner_account_gone(config["owner"])
+
     async def _status(user: str) -> dict:
         config = claude_agent.load_config()
         ready = await asyncio.to_thread(claude_agent.preflight)
         return {
             "enabled": config["enabled"] and config["owner"] == user,
-            "other_owner": config["enabled"] and config["owner"] != user,
+            "other_owner": _taken(config, user),
             "minutes": config["minutes"],
             "ready": ready["ok"],
             "error": None if ready["ok"] else f"{ready['error']} {ready.get('action', '')}".strip(),
@@ -62,7 +66,7 @@ def setup_claude_agent_routes() -> APIRouter:
         if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
             raise HTTPException(400, "enabled must be true or false")
         config = claude_agent.load_config()
-        if config["enabled"] and config["owner"] != user:
+        if _taken(config, user):
             raise HTTPException(409, "Another account turned this on. It has to turn it off first.")
         claude_agent.save_config(
             enabled=body["enabled"], owner=user, minutes=body.get("minutes", config["minutes"]),

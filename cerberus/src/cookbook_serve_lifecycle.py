@@ -98,6 +98,14 @@ async def _stop_serve(session_id: str, remote_host: str = "", ssh_port: str = ""
     returned 404 and the result was logged as "failed").
     """
     import shlex
+    from core.platform_compat import validate_ssh_target, validate_tmux_session
+    try:
+        session_id = validate_tmux_session(session_id)
+        if remote_host:
+            remote_host, ssh_port = validate_ssh_target(remote_host, ssh_port or None)
+    except ValueError as e:
+        logger.warning(f"cookbook_serve_lifecycle: not stopping {session_id!r}: {e}")
+        return False
     if remote_host:
         port_flag = f"-p {shlex.quote(str(ssh_port))} " if ssh_port and str(ssh_port) != "22" else ""
         cmd = (
@@ -179,7 +187,7 @@ async def _tick() -> None:
         try:
             from core.atomic_io import atomic_write_json
             state["tasks"] = tasks
-            atomic_write_json(state_path, state)
+            atomic_write_json(state_path, state, mode=0o600)
         except Exception as e:
             logger.warning(f"cookbook_serve_lifecycle: state write failed: {e}")
 

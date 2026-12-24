@@ -1,4 +1,5 @@
 """Skill URL importer — GitHub path parsing."""
+import httpx
 import pytest
 
 from services.memory.skill_importer import (
@@ -46,35 +47,65 @@ def test_rejects_non_github():
         parse_skill_source("https://example.com/skill.md")
 
 
-def test_fetch_bytes_rejects_cross_host_redirect(monkeypatch):
-    class _Resp:
-        url = "https://evil.example/secret"
-        status_code = 200
-        content = b"x"
+def _response(url, status=200, *, headers=None, **kwargs):
+    return httpx.Response(status, headers=headers, request=httpx.Request("GET", url), **kwargs)
 
-        def raise_for_status(self):
-            return None
 
-    class _Client:
-        def __init__(self, *args, **kwargs):
-            pass
+def _mock_get(monkeypatch, responses):
+    """Serve ``responses[url]``; returns the list of URLs that were requested."""
+    seen = []
 
-        def __enter__(self):
-            return self
+    def fake(url, **kwargs):
+        assert kwargs["block_private"] is True
+        assert kwargs["max_bytes"]
+        seen.append(url)
+        return responses[url]
 
-        def __exit__(self, *args):
-            return False
+    monkeypatch.setattr("services.memory.skill_importer.safe_get", fake)
+    return seen
 
-        def get(self, url, headers=None):
-            return _Resp()
 
-    monkeypatch.setattr("services.memory.skill_importer.httpx.Client", _Client)
-    monkeypatch.setattr(
-        "services.memory.skill_importer.check_outbound_url",
-        lambda url: (True, ""),
-    )
+@pytest.mark.parametrize("target", [
+    "https://evil.example/secret", "http://169.254.169.254/latest/", "file:///etc/passwd", "//evil.example/x",
+])
+def test_fetch_bytes_never_requests_a_redirect_target_off_github(monkeypatch, target):
+    url = "https://raw.githubusercontent.com/o/r/main/SKILL.md"
+    seen = _mock_get(monkeypatch, {url: _response(url, 302, headers={"location": target})})
     with pytest.raises(SkillImportError, match="redirect target"):
-        _fetch_bytes("https://raw.githubusercontent.com/o/r/main/SKILL.md")
+        _fetch_bytes(url)
+    assert seen == [url]
+
+
+def test_fetch_bytes_follows_a_redirect_inside_github(monkeypatch):
+    first = "https://raw.githubusercontent.com/o/r/main/SKILL.md"
+    second = "https://raw.githubusercontent.com/o/renamed/main/SKILL.md"
+    _mock_get(monkeypatch, {
+        first: _response(first, 301, headers={"location": "/o/renamed/main/SKILL.md"}),
+        second: _response(second, content=b"# skill"),
+    })
+    assert _fetch_bytes(first) == b"# skill"
+
+
+@pytest.mark.parametrize("url", [
+    "http://169.254.169.254/skills.sh", "http://127.0.0.1:7000/?x=skills.sh",
+    "https://skills.sh.evil.example/o/r/s", "https://evil.example/skills.sh/a",
+])
+def test_only_the_real_skills_sh_host_is_fetched(monkeypatch, url):
+    seen = _mock_get(monkeypatch, {})
+    with pytest.raises(SkillImportError):
+        parse_skill_source(url)
+    assert seen == []
+
+
+def test_skills_sh_link_resolves_through_its_redirect(monkeypatch):
+    link = "https://skills.sh/o/r/pdf"
+    target = "https://github.com/o/r/tree/main/skills/pdf"
+    _mock_get(monkeypatch, {
+        link: _response(link, 302, headers={"location": target}),
+        target: _response(target, text="<html>"),
+    })
+    src = parse_skill_source(link)
+    assert (src.owner, src.repo, src.ref, src.path) == ("o", "r", "main", "skills/pdf")
 
 
 def test_assert_github_url_allows_api_host():
@@ -89,39 +120,12 @@ def test_list_github_dir_accepts_api_github_response(monkeypatch):
         "services.memory.skill_importer._fetch_text",
         lambda url: "# skill\n",
     )
-    monkeypatch.setattr(
-        "services.memory.skill_importer.check_outbound_url",
-        lambda url: (True, ""),
-    )
-
-    class _Resp:
-        url = "https://api.github.com/repos/o/r/contents?ref=main"
-        status_code = 200
-
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return [{
-                "name": "SKILL.md",
-                "type": "file",
-                "download_url": "https://raw.githubusercontent.com/o/r/main/SKILL.md",
-            }]
-
-    class _Client:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def get(self, url, headers=None):
-            return _Resp()
-
-    monkeypatch.setattr("services.memory.skill_importer.httpx.Client", _Client)
+    url = "https://api.github.com/repos/o/r/contents?ref=main"
+    _mock_get(monkeypatch, {url: _response(url, json=[{
+        "name": "SKILL.md",
+        "type": "file",
+        "download_url": "https://raw.githubusercontent.com/o/r/main/SKILL.md",
+    }])})
 
     out = {}
     src = ResolvedSource(owner="o", repo="r", ref="main", path="")
@@ -129,50 +133,18 @@ def test_list_github_dir_accepts_api_github_response(monkeypatch):
     assert "SKILL.md" in out
 
 
-def _mock_httpx_client(monkeypatch, response):
-    class _Client:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def get(self, url, headers=None):
-            return response
-
-    monkeypatch.setattr("services.memory.skill_importer.httpx.Client", _Client)
-    monkeypatch.setattr(
-        "services.memory.skill_importer.check_outbound_url",
-        lambda url: (True, ""),
-    )
-
-
 def test_list_github_dir_surfaces_rate_limit(monkeypatch):
-    class _Resp:
-        url = "https://api.github.com/repos/o/r/contents?ref=main"
-        status_code = 403
-
-        def json(self):
-            return {"message": "API rate limit exceeded for 203.0.113.1"}
-
-    _mock_httpx_client(monkeypatch, _Resp())
+    url = "https://api.github.com/repos/o/r/contents?ref=main"
+    _mock_get(monkeypatch, {
+        url: _response(url, 403, json={"message": "API rate limit exceeded for 203.0.113.1"}),
+    })
     src = ResolvedSource(owner="o", repo="r", ref="main", path="")
     with pytest.raises(SkillImportError, match="rate limit"):
         _list_github_dir(src, "", {})
 
 
 def test_fetch_bytes_surfaces_github_error_detail(monkeypatch):
-    class _Resp:
-        url = "https://raw.githubusercontent.com/o/r/main/SKILL.md"
-        status_code = 403
-        content = b""
-
-        def json(self):
-            return {"message": "Forbidden"}
-
-    _mock_httpx_client(monkeypatch, _Resp())
-    with pytest.raises(SkillImportError, match="GitHub request failed \\(403\\): Forbidden"):
-        _fetch_bytes("https://raw.githubusercontent.com/o/r/main/SKILL.md")
+    url = "https://raw.githubusercontent.com/o/r/main/SKILL.md"
+    _mock_get(monkeypatch, {url: _response(url, 403, json={"message": "Forbidden"})})
+    with pytest.raises(SkillImportError, match=r"GitHub request failed \(403\): Forbidden"):
+        _fetch_bytes(url)

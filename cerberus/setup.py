@@ -86,7 +86,6 @@ def create_default_admin():
 
     try:
         import bcrypt
-        import json
 
         # Priority: env vars > interactive prompt > random password
         username = os.getenv("CERBERUS_ADMIN_USER", "").strip().lower()
@@ -104,17 +103,21 @@ def create_default_admin():
             password = password or __import__("secrets").token_urlsafe(18)
 
         username = username or "admin"
+        if len(password.encode("utf-8")) > 72:
+            print("  [error] The admin password must be at most 72 bytes")
+            return "failed"
         hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
         auth_data = {
             "users": {
                 username: {
                     "password_hash": hashed,
+                    "password_policy": "bcrypt-72-v1",
                     "is_admin": True,
                 }
             }
         }
-        with open(auth_path, "w", encoding="utf-8") as f:
-            json.dump(auth_data, f, indent=2)
+        from core.atomic_io import SECRET_FILE_MODE, atomic_write_json
+        atomic_write_json(auth_path, auth_data, indent=2, mode=SECRET_FILE_MODE)
 
         if sys.stdin.isatty() and not os.getenv("CERBERUS_ADMIN_PASSWORD"):
             print(f"  [ok] Admin account created ({username})")

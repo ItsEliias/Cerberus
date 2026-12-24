@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import case, func, or_
 from core.database import SessionLocal, Document, DocumentVersion
 from core.database import Session as DbSession
-from src.auth_helpers import get_current_user
+from src.auth_helpers import get_current_user, _auth_disabled
 from src.constants import MAIL_ATTACHMENTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -624,7 +624,7 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
         user = get_current_user(request)
         db = SessionLocal()
         try:
-            if not user:
+            if not user and not _auth_disabled():
                 raise HTTPException(403, "Authentication required")
             # v2 review HIGH-9: raise 403 explicitly when the caller
             # can't see this session, instead of returning [] which the
@@ -714,7 +714,7 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
 
             # Preserve everything up through the title (front-matter marker +
             # first H1) and replace the rest with the freshly extracted text.
-            head_re = re.compile(r'^(<!--[^>]+-->\s*\n+#[^\n]*\n+)', re.MULTILINE)
+            head_re = re.compile(r'^(<!--[^>]+-->\s*\n#[^\n]*\n+)', re.MULTILINE)
             head_match = head_re.match(content)
             head = head_match.group(1) if head_match else (content.splitlines()[0] + "\n\n# " + (doc.title or "PDF") + "\n\n")
             doc.current_content = head + body_text.strip() + "\n"
@@ -1173,13 +1173,13 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
             )
 
             # Parse verdicts
-            import re
-            match = re.search(r'\[.*?\]', response, re.DOTALL)
-            if not match:
+            start = response.find('[')
+            end = response.find(']', start)
+            if start < 0 or end < 0:
                 raise HTTPException(500, "AI returned invalid response")
 
             import json as _json
-            verdicts = _json.loads(match.group())
+            verdicts = _json.loads(response[start:end + 1])
 
             deleted = 0
             reviewed = 0
@@ -1910,9 +1910,11 @@ def setup_document_routes(session_manager, upload_handler=None) -> APIRouter:
             references = in_reply_to
             if _imap:
                 try:
-                    with _imap(doc.source_email_account_id or None) as conn:
+                    # Owner-scoped, and by UID: fetch() takes a sequence number,
+                    # which would address the reply to some other sender.
+                    with _imap(doc.source_email_account_id or None, owner=user or "") as conn:
                         conn.select(_q(doc.source_email_folder), readonly=True)
-                        status, data = conn.fetch(doc.source_email_uid.encode(), "(RFC822.HEADER)")
+                        status, data = conn.uid("FETCH", doc.source_email_uid.encode(), "(RFC822.HEADER)")
                     if status == "OK" and data and data[0]:
                         raw_hdr = data[0][1]
                         m = _email_mod.message_from_bytes(raw_hdr)

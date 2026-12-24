@@ -12,10 +12,12 @@ import re
 from pathlib import Path
 
 from core.atomic_io import atomic_write_json, atomic_write_text
-from core.auth import AuthManager
-from src.constants import DEEP_RESEARCH_DIR, MEMORY_FILE, SKILLS_DIR
+from core.auth import AuthManager, PASSWORD_MAX_BYTES, password_too_long, username_error
+from src.constants import DATA_DIR, DEEP_RESEARCH_DIR, MEMORY_FILE, SKILLS_DIR
 from src.rate_limiter import RateLimiter
-from src.settings_scrub import scrub_settings
+from src.auth_helpers import _auth_disabled
+from src.settings_scrub import project_user_settings, scrub_settings
+from src.url_safety import AsyncPinnedTransport
 from src.settings import (
     load_settings as _load_settings,
     save_settings as _save_settings,
@@ -79,6 +81,108 @@ class SetOpenRegistrationRequest(BaseModel):
 SESSION_COOKIE = "cerberus_session"
 
 
+def _secure_cookie(request: Request) -> bool:
+    """Whether to mark the session cookie ``Secure``.
+
+    An explicit SECURE_COOKIES=true or false wins. Unset or empty follows the
+    request: HTTPS directly, or X-Forwarded-Proto from a TLS proxy such as
+    `tailscale serve` or cloudflared. core/middleware.py uses the same test to
+    send HSTS, so a browser that gets a Secure cookie is also kept on HTTPS.
+    """
+    configured = os.getenv("SECURE_COOKIES", "").strip().lower()
+    if configured in ("true", "false"):
+        return configured == "true"
+    # Chained proxies send a list; the client-facing hop comes first.
+    forwarded = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return request.url.scheme == "https" or forwarded == "https"
+
+
+def _check_new_password(password: str) -> None:
+    if len(password) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters")
+    if password_too_long(password):
+        raise HTTPException(400, f"Password must be at most {PASSWORD_MAX_BYTES} bytes")
+
+
+def _name_has_leftover_data(username: str) -> bool:
+    """True when rows are still filed under a name that has no account, for
+    example one deleted before former names were recorded."""
+    from sqlalchemy import func
+    from core.database import Base, SessionLocal
+    from routes.prefs_routes import _load as load_prefs
+
+    name = (username or "").strip().lower()
+    prefs = (load_prefs() or {}).get("_users")
+    if isinstance(prefs, dict) and any(str(k).strip().lower() == name for k in prefs):
+        return True
+    with SessionLocal() as db:
+        return any(
+            db.query(m.class_.owner).filter(func.lower(m.class_.owner) == name).first() is not None
+            for m in Base.registry.mappers if hasattr(m.class_, "owner")
+        )
+
+
+def _rename_mail_rows(old: str, new: str) -> None:
+    """Scheduled mail and mail caches live in their own SQLite file."""
+    import sqlite3
+    from contextlib import closing
+    from routes.email_helpers import SCHEDULED_DB
+
+    if not os.path.isfile(SCHEDULED_DB):
+        return
+    with closing(sqlite3.connect(SCHEDULED_DB)) as conn, conn:
+        tables = [t for (t,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        for table in tables:
+            if any(col[1] == "owner" for col in conn.execute(f'PRAGMA table_info("{table}")')):
+                conn.execute(f'UPDATE OR REPLACE "{table}" SET owner=? WHERE lower(owner)=?', (new, old))
+
+
+async def _stop_account_work(request: Request, username: str) -> None:
+    """Stop what is running for a deleted account and forget its devices.
+
+    Work that would start later checks the account itself, see
+    owner_account_gone().
+    """
+    from src import agent_runs
+    from core.database import PushToken, ScheduledTask, SessionLocal
+
+    state = request.app.state
+
+    def is_theirs(owner) -> bool:
+        return str(owner or "").strip().lower() == username
+
+    async def stop_tasks():
+        scheduler = getattr(state, "task_scheduler", None)
+        if scheduler is None:
+            return
+        with SessionLocal() as db:
+            ids = [i for i, owner in db.query(ScheduledTask.id, ScheduledTask.owner) if is_theirs(owner)]
+        for task_id in ids:
+            await scheduler.stop_task(task_id)
+
+    async def stop_research():
+        handler = getattr(state, "research_handler", None)
+        if handler is not None:
+            handler.cancel_owner(username)
+
+    async def stop_chats():
+        sessions = getattr(getattr(state, "session_manager", None), "sessions", None) or {}
+        for session_id, sess in list(sessions.items()):
+            if is_theirs(getattr(sess, "owner", None)):
+                agent_runs.stop(session_id)
+
+    async def forget_devices():
+        with SessionLocal() as db:
+            db.query(PushToken).filter(PushToken.owner == username).delete()
+            db.commit()
+
+    for step in (stop_tasks, stop_research, stop_chats, forget_devices):
+        try:
+            await step()
+        except Exception as e:
+            logger.warning("After deleting '%s', %s failed: %s", username, step.__name__, e)
+
+
 def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
     router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -97,8 +201,10 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
             raise HTTPException(429, "Too many requests — try again later")
         if auth_manager.is_configured:
             raise HTTPException(400, "Already configured")
-        if len(body.password) < 8:
-            raise HTTPException(400, "Password must be at least 8 characters")
+        _check_new_password(body.password)
+        name_error = username_error(body.username)
+        if name_error:
+            raise HTTPException(400, name_error)
         ok = await asyncio.to_thread(auth_manager.setup, body.username, body.password)
         if not ok:
             raise HTTPException(500, "Setup failed")
@@ -113,10 +219,14 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
             raise HTTPException(400, "Run setup first")
         if not auth_manager.signup_enabled:
             raise HTTPException(403, "Registration is disabled. Ask an admin for an account.")
-        if len(body.password) < 8:
-            raise HTTPException(400, "Password must be at least 8 characters")
-        if len(body.username.strip()) < 1:
-            raise HTTPException(400, "Username is required")
+        _check_new_password(body.password)
+        name_error = username_error(body.username)
+        if name_error:
+            raise HTTPException(400, name_error)
+        # Data outlives the account it was filed under, so a stranger must not
+        # sign up under a name that was in use. An admin can still create it.
+        if auth_manager.former_name(body.username) or await asyncio.to_thread(_name_has_leftover_data, body.username):
+            raise HTTPException(409, "Username already taken")
         ok = await asyncio.to_thread(auth_manager.create_user, body.username, body.password, is_admin=False)
         if not ok:
             raise HTTPException(409, "Username already taken")
@@ -144,7 +254,7 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
             value=token,
             httponly=True,
             samesite="lax",
-            secure=os.getenv("SECURE_COOKIES", "false").lower() == "true",
+            secure=_secure_cookie(request),
             path="/",
         )
         if body.remember:
@@ -182,8 +292,7 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         user = _get_current_user(request)
         if not user:
             raise HTTPException(401, "Not authenticated")
-        if len(body.new_password) < 8:
-            raise HTTPException(400, "Password must be at least 8 characters")
+        _check_new_password(body.new_password)
         current_token = request.cookies.get(SESSION_COOKIE)
         ok = await asyncio.to_thread(auth_manager.change_password, user, body.current_password, body.new_password)
         if not ok:
@@ -263,8 +372,10 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         user = _get_current_user(request)
         if not user or not auth_manager.is_admin(user):
             raise HTTPException(403, "Admin only")
-        if len(body.password) < 8:
-            raise HTTPException(400, "Password must be at least 8 characters")
+        _check_new_password(body.password)
+        name_error = username_error(body.username)
+        if name_error:
+            raise HTTPException(400, name_error)
         ok = auth_manager.create_user(body.username, body.password, body.is_admin)
         if not ok:
             raise HTTPException(409, "Username already taken")
@@ -275,8 +386,16 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         user = _get_current_user(request)
         if not user or not auth_manager.is_admin(user):
             raise HTTPException(403, "Admin only")
-        body = await request.json()
-        ok = auth_manager.set_privileges(username, body)
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "Request body must be a JSON object")
+        if not isinstance(body, dict):
+            raise HTTPException(400, "Request body must be a JSON object")
+        try:
+            ok = auth_manager.set_privileges(username, body)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         if not ok:
             raise HTTPException(404, "User not found or is admin")
         return {"ok": True, "privileges": auth_manager.get_privileges(username)}
@@ -290,12 +409,19 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         new_username = (body.username or "").strip().lower()
         if not new_username:
             raise HTTPException(400, "Username required")
+        name_error = username_error(new_username)
+        if name_error:
+            raise HTTPException(400, name_error)
         if old_username == new_username:
             return {"ok": True, "username": new_username, "renamed_self": old_username == user}
         if old_username not in auth_manager.users:
             raise HTTPException(404, "User not found")
         if new_username in auth_manager.users:
             raise HTTPException(409, "Username already taken")
+        if auth_manager.former_name(new_username) == "deleted":
+            raise HTTPException(
+                409, "That name belonged to a deleted account whose data is still stored. Choose another name."
+            )
 
         # Gate on auth first. Every mutation below is contingent on this
         # succeeding — doing it last meant a rejected rename (e.g. reserved
@@ -455,6 +581,40 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         except Exception as e:
             logger.warning("Failed to rename skills owner references %s -> %s: %s", old_username, new_username, e)
 
+        # Uploads, indexed personal documents, scheduled mail and per-user
+        # state files are also filed under the username.
+        def _rename_state_files():
+            def slug(name):
+                return "".join(c if (c.isalnum() or c in "-_.@") else "_" for c in name)
+            for prefix in ("note_pings", "email_urgency_state"):
+                old_path = Path(DATA_DIR) / f"{prefix}_{slug(old_username)}.json"
+                new_path = Path(DATA_DIR) / f"{prefix}_{slug(new_username)}.json"
+                if old_path.is_file() and not new_path.exists():
+                    old_path.rename(new_path)
+
+        def _rename_rag_rows():
+            from src import rag_singleton
+            docs = getattr(request.app.state, "personal_docs_manager", None)
+            rag = getattr(docs, "rag_manager", None) or rag_singleton.rag_instance
+            if rag is not None:
+                rag.rename_owner(old_username, new_username)
+
+        def _rename_uploads():
+            handler = getattr(request.app.state, "upload_handler", None)
+            if handler is not None:
+                handler.rename_owner(old_username, new_username)
+
+        for step in (
+            _rename_uploads,
+            lambda: _rename_mail_rows(old_username, new_username),
+            _rename_state_files,
+            _rename_rag_rows,
+        ):
+            try:
+                await asyncio.to_thread(step)
+            except Exception as e:
+                logger.warning("Failed to move stored data %s -> %s: %s", old_username, new_username, e)
+
         # The in-memory session cache (session_manager.sessions) stores each
         # session's owner at load time. Without this patch the renamed user's
         # sessions are invisible on the next /api/sessions call because
@@ -531,6 +691,7 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
         # cached token keeps authenticating until some other token op or a
         # restart clears the cache. Mirror what the token routes do.
         _invalidate_api_token_cache()
+        await _stop_account_work(request, body.username.strip().lower())
         return {"ok": True}
 
     # ---- Feature visibility (admin-managed) ----
@@ -558,14 +719,18 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
 
     @router.get("/settings")
     async def get_settings(request: Request):
-        """Returns app settings. Admins get the full set; non-admins get
-        a scrubbed copy with secret keys blanked. The frontend uses this
-        for keybinds + TTS prefs, so it stays callable without admin."""
+        """Return app settings: everything for admins, the keys the frontend
+        needs for other signed-in users, and a copy without secrets when auth
+        is switched off."""
         user = _get_current_user(request)
+        if not user and not _auth_disabled():
+            raise HTTPException(401, "Not authenticated")
         settings = _load_settings()
-        if user and auth_manager.is_admin(user):
+        if not user:
+            return scrub_settings(settings)
+        if auth_manager.is_admin(user):
             return settings
-        return scrub_settings(settings)
+        return project_user_settings(settings)
 
     @router.post("/settings")
     async def set_settings(request: Request):
@@ -695,7 +860,9 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
                 elif auth_type == "header":
                     headers[integ.get("auth_header") or "Authorization"] = api_key
             try:
-                async with httpx.AsyncClient(timeout=8.0) as client:
+                async with httpx.AsyncClient(
+                    timeout=8.0, transport=AsyncPinnedTransport(max_bytes=1_000_000)
+                ) as client:
                     r = await client.post(
                         full_url,
                         content="Connectivity test from Cerberus. If you see this on your phone, ntfy is wired up correctly.",
@@ -735,7 +902,9 @@ def setup_auth_routes(auth_manager: AuthManager) -> APIRouter:
                 }]
             }
             try:
-                async with httpx.AsyncClient(timeout=8.0) as client:
+                async with httpx.AsyncClient(
+                    timeout=8.0, transport=AsyncPinnedTransport(max_bytes=1_000_000)
+                ) as client:
                     r = await client.post(webhook_url, json=payload)
                 if r.is_success:
                     return {"ok": True, "message": "Test embed sent — check your Discord channel to confirm it arrived."}

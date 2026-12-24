@@ -166,16 +166,18 @@ def is_personal_request(request) -> bool:
 def allowed_for(request, sess, *, compare_mode: bool = False) -> bool:
     """Should this chat message go to agent mode? False means the normal chat."""
     from src.auth_helpers import get_current_user
-    from src.tool_security import is_gateway_session
+    from src.tool_security import is_gateway_session, owner_is_admin_or_single_user
 
     config = load_config()
+    user = get_current_user(request) or ""
     return bool(
         config["enabled"]
         and claude_subscription.is_claude_subscription_base(getattr(sess, "endpoint_url", ""))
         and not compare_mode
         and not is_gateway_session(sess)
         and is_personal_request(request)
-        and (get_current_user(request) or "") == config["owner"]
+        and user == config["owner"]
+        and owner_is_admin_or_single_user(user)  # it may have changed since
     )
 
 
@@ -222,7 +224,7 @@ def write_mcp_config(folder: str, sandbox_id: str) -> str:
             "CERBERUS_AGENT_SANDBOX_ID": sandbox_id,
             "CERBERUS_AGENT_SCREENSHOT": os.path.join(folder, SCREENSHOT_NAME),
             "SANDBOX_URL": sandbox_backend.SANDBOX_URL,
-            "SANDBOX_API_KEY": sandbox_backend.SANDBOX_API_KEY,
+            "SANDBOX_API_KEY": sandbox_backend.sandbox_api_key(),
             "PYTHONPATH": str(root),
         },
     }}}

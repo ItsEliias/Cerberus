@@ -240,7 +240,7 @@ class TestGetContextLength:
             calls.append(args)
             raise AssertionError("/models should not be queried for configured proxy context")
 
-        monkeypatch.setattr(model_context.httpx, "get", fake_get)
+        monkeypatch.setattr(model_context, "model_get", fake_get)
 
         endpoint = "http://100.117.136.97:34521/v1/chat/completions"
         first = model_context.get_context_length(endpoint, "unknown-proxy-model")

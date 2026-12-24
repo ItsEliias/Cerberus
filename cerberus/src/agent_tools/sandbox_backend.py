@@ -23,7 +23,9 @@ Environment variables read at import time:
                      Default: python:3.11-slim
   SANDBOX_TIMEOUT  — sandbox lifetime in seconds
                      Default: 300 (5 min)
-  SANDBOX_API_KEY  — API key forwarded to the server (optional for local dev)
+  SANDBOX_API_KEY  — API key forwarded to the server
+                     Default: the key the compose server made in
+                     data/sandbox_api_key (see sandbox_api_key())
   SANDBOX_EGRESS_ALLOWLIST — comma-separated hostnames the sandbox may reach
                              Default: (empty — no outbound network)
 """
@@ -39,6 +41,8 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import AsyncIterator, Iterable, List, Optional
 from urllib.parse import urlparse
+
+from src.constants import SANDBOX_API_KEY_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +63,32 @@ EGRESS_ALLOWLIST: List[str] = (
     if _EGRESS_ENV else []
 )
 
+# The key every install used to share, so it protects nothing.
 _DEFAULT_API_KEY = "cerberus-local-dev"
 
 # Validated once at module load so misconfiguration is caught before the first
 # execution attempt, not silently deferred to runtime.
 _SANDBOX_URL_SAFE: bool = True  # set False by _validate_sandbox_config()
+
+
+def sandbox_api_key() -> str:
+    """The key to send: the configured one, else the one the server made.
+
+    docker-compose.yml has the server write a random key to the data folder when
+    none is set. It is read for each sandbox because the server may start after
+    Cerberus. With no key file the server predates this and still takes the old
+    shared default.
+    """
+    if SANDBOX_API_KEY and SANDBOX_API_KEY != _DEFAULT_API_KEY:
+        return SANDBOX_API_KEY
+    try:
+        with open(SANDBOX_API_KEY_FILE, encoding="utf-8") as f:
+            return f.read().strip() or _DEFAULT_API_KEY
+    except FileNotFoundError:
+        return _DEFAULT_API_KEY
+    except OSError as exc:
+        logger.warning("could not read %s: %s", SANDBOX_API_KEY_FILE, exc)
+        return _DEFAULT_API_KEY
 
 
 def _is_safe_sandbox_host(hostname: str) -> bool:
@@ -97,8 +122,8 @@ def _validate_sandbox_config() -> None:
 
     Logs an ERROR and sets _SANDBOX_URL_SAFE=False if SANDBOX_URL resolves to
     a potential external address, so run_in_sandbox() can fail fast.
-    Logs a WARNING if SANDBOX_API_KEY is still the default development value
-    while the sandbox is enabled for production use.
+    Logs a WARNING if the sandbox is enabled and the only key is the old shared
+    default.
     """
     global _SANDBOX_URL_SAFE
     try:
@@ -117,12 +142,11 @@ def _validate_sandbox_config() -> None:
         _SANDBOX_URL_SAFE = False
 
     _sandbox_enabled = os.environ.get("CERBERUS_SANDBOX_ENABLED", "true").lower() != "false"
-    if _sandbox_enabled and SANDBOX_API_KEY == _DEFAULT_API_KEY:
+    if _sandbox_enabled and sandbox_api_key() == _DEFAULT_API_KEY:
         logger.warning(
-            "SANDBOX_API_KEY is still the default development value %r. "
-            "Set SANDBOX_API_KEY to a strong secret before exposing the sandbox "
-            "to any non-local network.",
-            _DEFAULT_API_KEY,
+            "SANDBOX_API_KEY is still the shared default. Update and restart the "
+            "sandbox server (docker compose up -d) so it makes its own key, or set "
+            "OPENSANDBOX_API_KEY in .env.",
         )
 
 
@@ -161,7 +185,7 @@ def _build_connection_config(request_timeout_s: float = SANDBOX_TIMEOUT_S):
         # The SDK prefers direct connections, which only work inside Docker here.
         warnings.simplefilter("ignore", DeprecationWarning)
         return ConnectionConfig(
-            api_key=SANDBOX_API_KEY,
+            api_key=sandbox_api_key(),
             domain=domain,
             protocol=protocol,
             request_timeout=timedelta(seconds=request_timeout_s),
@@ -226,8 +250,15 @@ async def create_sandbox(
             **options,
         )
     except SandboxException as exc:
+        hint = ""
+        if getattr(exc, "status_code", None) in (401, 403):
+            hint = (
+                ". The server refused the API key. Copy the one in "
+                "data/sandbox_api_key on the server (or OPENSANDBOX_API_KEY in its "
+                ".env) to Settings → Sandbox, then restart Cerberus."
+            )
         raise SandboxUnavailableError(
-            f"sandbox: server returned error — {exc}"
+            f"sandbox: server returned error — {exc}{hint}"
         ) from exc
     except Exception as exc:
         raise SandboxUnavailableError(

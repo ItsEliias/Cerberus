@@ -28,6 +28,10 @@ def db(tmp_path, monkeypatch):
     maker = sessionmaker(bind=engine)
     monkeypatch.setattr(cdb, "SessionLocal", maker)
     monkeypatch.setattr(inbox_routes, "SessionLocal", maker)
+    # A task may only call an endpoint its owner could pick in a chat.
+    with maker() as session:
+        session.add(cdb.ModelEndpoint(id="m", name="m", base_url="http://m/v1", is_enabled=True))
+        session.commit()
     yield maker
     engine.dispose()
 

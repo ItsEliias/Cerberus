@@ -147,16 +147,19 @@ else
   echo "▶ Python packages up to date — skipping install"
 fi
 
-# chromadb-client (HTTP-only) conflicts with the full chromadb package. If
-# it got installed (e.g., from an older requirements-optional.txt), remove
-# it to prevent ChromaDB from silently failing in HTTP-only mode.
-if "$VENV_PY" -m pip show chromadb-client >/dev/null 2>&1; then
-    echo "▶ Cleaning up conflicting chromadb-client package…"
-    CHROMA_VERSION="$("$VENV_PY" -c 'from importlib.metadata import version; print(version("chromadb-client"))')"
-    # They share files, so both go. The pins matter: without them this replaces
-    # other packages with newer ones that document and memory search can't use.
-    "$VENV_PY" -m pip uninstall -y chromadb-client chromadb
-    "$VENV_PY" -m pip install -c requirements.txt "chromadb==$CHROMA_VERSION"
+# Older installs still carry chromadb/chromadb-client and the orjson they pull
+# in. orjson has unpatched memory-safety flaws and nothing here needs it any
+# more, so take all three out (pip install -r never removes packages).
+STALE_PKGS=""
+for pkg in chromadb-client chromadb orjson; do
+    if "$VENV_PY" -m pip show "$pkg" >/dev/null 2>&1; then
+        STALE_PKGS="$STALE_PKGS $pkg"
+    fi
+done
+if [ -n "$STALE_PKGS" ]; then
+    echo "▶ Removing packages that are no longer used:$STALE_PKGS"
+    # shellcheck disable=SC2086  # word splitting is intended
+    "$VENV_PY" -m pip uninstall -y $STALE_PKGS
 fi
 
 # 4. First-run setup: creates data dirs and prints an initial admin password
@@ -200,33 +203,125 @@ else
     echo "▶ Non-ARM macOS detected; skipping Apfel server bootstrap."
 fi
 
-# ChromaDB backs the tool index and vector RAG. chromadb ships in the venv, so
-# start a local server before launching. Skip when one is already reachable, or
-# when CHROMADB_HOST points at a remote host.
+# ChromaDB backs the tool index and vector RAG. Use the standalone Rust CLI
+# binary (pinned cli-1.4.4, matching commit 11f3c7435e / server 1.5.9) so
+# local vector storage runs without Python chromadb or vulnerable orjson.
+# Skip local bootstrap when one is already reachable or CHROMADB_HOST is remote.
 CHROMA_PID=""
 CHROMA_HOST="${CHROMADB_HOST:-localhost}"   # what the app connects to
 CHROMA_PORT="${CHROMADB_PORT:-8100}"
+CHROMA_CLI_TAG="cli-1.4.4"
 # Bind + probe on IPv4 loopback: the app's "localhost" resolves to 127.0.0.1,
 # but binding chroma to the literal "localhost" can land on IPv6 ::1, which the
 # app can't then reach. Pin both to 127.0.0.1.
-CHROMA_BIN="$(dirname "$VENV_PY")/chroma"
 case "$CHROMA_HOST" in
     localhost|127.0.0.1) CHROMA_BIND="127.0.0.1" ;;
     0.0.0.0)             CHROMA_BIND="0.0.0.0" ;;
     *)                   CHROMA_BIND="" ;;   # remote host - don't start locally
 esac
+
+ensure_standalone_chroma_bin() {
+    CHROMA_BIN=""
+    if [ -n "${CERBERUS_CHROMA_BIN:-}" ] && [ -x "$CERBERUS_CHROMA_BIN" ]; then
+        CHROMA_BIN="$CERBERUS_CHROMA_BIN"
+        return 0
+    fi
+    local target_dir="$PWD/data/bin"
+    local target_bin="$target_dir/chroma"
+    local asset=""
+    local expected_sha=""
+    case "$MACHINE_ARCH" in
+        arm64)
+            asset="chroma-macos-arm64"
+            expected_sha="3daa51a58f3792092e53b1a2ab574478665d07868fbd6cd6730a60a1794663e5"
+            ;;
+        x86_64)
+            asset="chroma-macos-intel"
+            expected_sha="cdd321ef684e6b86226faae4023c7b07a68ec1363460cecf9ac3ce5a843cff57"
+            ;;
+        *)
+            echo "  ⚠ Unsupported macOS architecture ($MACHINE_ARCH) for standalone Chroma CLI."
+            return 1
+            ;;
+    esac
+
+    if [ -x "$target_bin" ] && printf '%s  %s\n' "$expected_sha" "$target_bin" | shasum -a 256 -c - >/dev/null 2>&1; then
+        CHROMA_BIN="$target_bin"
+        return 0
+    fi
+
+    if ! mkdir -p "$target_dir"; then
+        echo "  ⚠ Could not create directory $target_dir for standalone ChromaDB binary." >&2
+        return 1
+    fi
+    local tmp_bin=""
+    _CHROMA_TMP_BIN=""
+    local prev_int_trap prev_term_trap prev_exit_trap
+    prev_int_trap="$(trap -p INT)"
+    prev_term_trap="$(trap -p TERM)"
+    prev_exit_trap="$(trap -p EXIT)"
+    _cleanup_chroma_tmp() {
+        if [ -n "${_CHROMA_TMP_BIN:-}" ] && [ -e "$_CHROMA_TMP_BIN" ]; then
+            rm -f "$_CHROMA_TMP_BIN"
+        fi
+        _CHROMA_TMP_BIN=""
+    }
+    _restore_chroma_traps() {
+        trap - RETURN
+        if [ -n "$prev_int_trap" ]; then eval "$prev_int_trap"; else trap - INT; fi
+        if [ -n "$prev_term_trap" ]; then eval "$prev_term_trap"; else trap - TERM; fi
+        if [ -n "$prev_exit_trap" ]; then eval "$prev_exit_trap"; else trap - EXIT; fi
+    }
+    trap '_cleanup_chroma_tmp; _restore_chroma_traps' RETURN
+    trap '_cleanup_chroma_tmp; exit 130' INT
+    trap '_cleanup_chroma_tmp; exit 143' TERM
+    trap '_cleanup_chroma_tmp' EXIT
+
+    if ! tmp_bin="$(mktemp "${target_dir}/chroma.tmp.XXXXXX")"; then
+        echo "  ⚠ Could not create temporary file in $target_dir for standalone ChromaDB binary." >&2
+        return 1
+    fi
+    _CHROMA_TMP_BIN="$tmp_bin"
+    local url="https://github.com/chroma-core/chroma/releases/download/${CHROMA_CLI_TAG}/${asset}"
+    echo "▶ Downloading standalone ChromaDB server (${CHROMA_CLI_TAG}, ${asset})..."
+    if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 3 "$url" -o "$tmp_bin"; then
+        _cleanup_chroma_tmp
+        echo "  ⚠ Could not download standalone ChromaDB binary (offline or GitHub unavailable)."
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$expected_sha" "$tmp_bin" | shasum -a 256 -c - >/dev/null 2>&1; then
+        _cleanup_chroma_tmp
+        echo "  ⚠ Checksum verification failed for ${asset}; refusing to run unverified binary."
+        return 1
+    fi
+    if ! chmod 0755 "$tmp_bin"; then
+        _cleanup_chroma_tmp
+        echo "  ⚠ Failed to set executable permissions on ${tmp_bin}; refusing to run unverified binary." >&2
+        return 1
+    fi
+    if ! mv "$tmp_bin" "$target_bin"; then
+        _cleanup_chroma_tmp
+        echo "  ⚠ Failed to install verified standalone ChromaDB binary at ${target_bin}; refusing to run unverified binary." >&2
+        return 1
+    fi
+    _CHROMA_TMP_BIN=""
+    CHROMA_BIN="$target_bin"
+    return 0
+}
+
+CHROMA_BIN=""
 if (exec 3<>"/dev/tcp/127.0.0.1/$CHROMA_PORT") 2>/dev/null; then
     echo "▶ ChromaDB already running on 127.0.0.1:$CHROMA_PORT - using it."
 elif [ -z "$CHROMA_BIND" ]; then
     echo "▶ CHROMADB_HOST=$CHROMA_HOST is remote - not starting a local ChromaDB."
-elif [ -x "$CHROMA_BIN" ]; then
+elif ensure_standalone_chroma_bin && [ -x "$CHROMA_BIN" ]; then
     CHROMA_LOG="${TMPDIR:-/tmp}/cerberus-chromadb.log"
-    echo "▶ Starting ChromaDB in the background on $CHROMA_BIND:$CHROMA_PORT…"
+    echo "▶ Starting standalone ChromaDB in the background on $CHROMA_BIND:$CHROMA_PORT..."
     echo "  logging to $CHROMA_LOG"
     nohup "$CHROMA_BIN" run --host "$CHROMA_BIND" --port "$CHROMA_PORT" --path "$PWD/data/chroma" >"$CHROMA_LOG" 2>&1 &
     CHROMA_PID=$!
 else
-    echo "▶ ChromaDB CLI not found in venv; skipping (tool index will be degraded)."
+    echo "▶ Standalone ChromaDB binary unavailable; skipping (tool index and RAG will run in keyword-only mode)."
 fi
 
 # 5. Launch. Bind to loopback by default; opt into LAN/Tailscale with

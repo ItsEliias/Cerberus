@@ -39,6 +39,7 @@ from core.platform_compat import (
     detached_popen_kwargs,
     find_bash,
     git_bash_path,
+    validate_ssh_target,
 )
 
 
@@ -73,15 +74,11 @@ _SAFE_VENV_RE = re.compile(r"^[A-Za-z0-9_./~-]+$")
 
 def _ssh_base_argv(host: str, ssh_port: str | None) -> list[str]:
     """Build an ssh argv prefix for remote probes without local-shell parsing."""
-    if not host or not str(host).strip() or str(host).lstrip().startswith("-"):
-        raise ValueError("invalid ssh host")
+    host, port = validate_ssh_target(host, ssh_port)
     argv = ["ssh", "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=no"]
-    if ssh_port and str(ssh_port).strip() not in ("", "22"):
-        port = str(ssh_port).strip()
-        if not _SSH_PORT_RE.match(port) or not (1 <= int(port) <= 65535):
-            raise ValueError("invalid ssh port")
+    if port and port != "22":
         argv += ["-p", port]
-    argv.append(str(host).strip())
+    argv.append(host)
     return argv
 
 
@@ -89,7 +86,7 @@ def _venv_activate_prefix(venv: str | None) -> str:
     """Return a remote activation prefix while preserving shell expansion of ~."""
     if not venv:
         return ""
-    if not _SAFE_VENV_RE.match(venv):
+    if not _SAFE_VENV_RE.fullmatch(venv):
         raise ValueError("invalid venv path")
     act = venv if venv.endswith("/bin/activate") else venv.rstrip("/") + "/bin/activate"
     return f". {act} && "

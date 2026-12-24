@@ -5,6 +5,7 @@ import re
 import uuid
 import json
 import hashlib
+import hmac
 import socket
 import time as _time
 import logging
@@ -20,6 +21,7 @@ from core.middleware import require_admin
 from src.llm_core import _detect_provider, _host_match, ANTHROPIC_MODELS
 from src import model_settings
 from src.tls_overrides import llm_verify
+from src.secret_storage import SecretStorageError, get_app_key_bytes
 from src.settings import load_settings as _load_settings, save_settings as _save_settings
 from src.endpoint_resolver import (
     normalize_base as _normalize_base,
@@ -28,6 +30,7 @@ from src.endpoint_resolver import (
     build_headers,
 )
 from src.auth_helpers import _auth_disabled, owner_filter
+from src.url_safety import check_outbound_url, model_get, model_post
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +180,24 @@ def _container_loopback_reachable(base_url: str, timeout: float = 0.2) -> bool:
         return True
     except OSError:
         return False
+
+
+def _reject_unsafe_endpoint_url(base_url: str) -> None:
+    """SSRF guard for user-supplied model endpoint URLs.
+
+    Local-first: loopback and LAN endpoints stay allowed by default. Non-HTTP(S)
+    schemes and cloud metadata addresses are always rejected. Set
+    MODELENDPOINT_BLOCK_PRIVATE_IPS=true for full lockdown. This gives a clear
+    error when an endpoint is saved. ``model_get`` / ``model_post`` apply the same
+    policy again at every connect and don't follow redirects.
+    Ported from odysseus 0dbf457.
+    """
+    ok, reason = check_outbound_url(
+        base_url,
+        block_private=os.getenv("MODELENDPOINT_BLOCK_PRIVATE_IPS", "false").lower() == "true",
+    )
+    if not ok:
+        raise HTTPException(400, f"Rejected endpoint URL: {reason}")
 
 
 def _rewrite_loopback_for_docker(base_url: str, *, container_local: bool = False) -> str:
@@ -615,7 +636,7 @@ def _probe_single_model(base: str, api_key: str, model_id: str, timeout: int = 1
 
     try:
         t0 = _time.time()
-        r = httpx.post(target_url, headers=h, json=payload, timeout=timeout)
+        r = model_post(target_url, headers=h, json=payload, timeout=timeout)
         latency = round((_time.time() - t0) * 1000)
         if r.is_success:
             return {"status": "ok", "latency_ms": latency}
@@ -708,7 +729,7 @@ def _probe_endpoint(base_url: str, api_key: str = None, timeout: int = 5) -> Lis
         if api_key:
             headers["x-api-key"] = api_key
         try:
-            r = httpx.get(url, headers=headers, timeout=timeout, verify=llm_verify())
+            r = model_get(url, headers=headers, timeout=timeout, verify=llm_verify())
             r.raise_for_status()
             data = r.json()
             models = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -729,7 +750,7 @@ def _probe_endpoint(base_url: str, api_key: str = None, timeout: int = 5) -> Lis
     url = _safe_build_models_url(base)
     headers = _safe_build_headers(api_key, base)
     try:
-        r = httpx.get(url, headers=headers, timeout=timeout, verify=llm_verify())
+        r = model_get(url, headers=headers, timeout=timeout, verify=llm_verify())
         r.raise_for_status()
         data = r.json()
         # OpenAI format: {"data": [{"id": "model-name"}]}
@@ -764,7 +785,7 @@ def _probe_endpoint(base_url: str, api_key: str = None, timeout: int = 5) -> Lis
         parsed = urlparse(base)
         if parsed.port == 11434 or "ollama" in (parsed.hostname or "").lower():
             root = base[:-3].rstrip("/") if base.endswith("/v1") else base
-            r = httpx.get(root + "/api/tags", timeout=timeout, verify=llm_verify())
+            r = model_get(root + "/api/tags", timeout=timeout, verify=llm_verify())
             r.raise_for_status()
             data = r.json()
             models = [m.get("name") or m.get("model") for m in (data.get("models") or []) if m.get("name") or m.get("model")]
@@ -832,7 +853,7 @@ def _ping_endpoint(base_url: str, api_key: str = None, timeout: float = 1.5) -> 
                     break
             for path in ("/api/version", "/api/tags"):
                 try:
-                    r = httpx.get(root + path, timeout=timeout, verify=llm_verify())
+                    r = model_get(root + path, timeout=timeout, verify=llm_verify())
                     result = _result_from_response(r)
                     if result["reachable"]:
                         return result
@@ -843,7 +864,7 @@ def _ping_endpoint(base_url: str, api_key: str = None, timeout: float = 1.5) -> 
         pass
 
     try:
-        r = httpx.get(base, headers=headers, timeout=timeout, verify=llm_verify())
+        r = model_get(base, headers=headers, timeout=timeout, verify=llm_verify())
         result = _result_from_response(r)
         if result["reachable"]:
             return result
@@ -851,7 +872,7 @@ def _ping_endpoint(base_url: str, api_key: str = None, timeout: float = 1.5) -> 
         if 400 <= sc < 500 and sc not in (401, 403):
             models_url = _safe_build_models_url(base)
             try:
-                r2 = httpx.get(models_url, headers=headers, timeout=timeout, verify=llm_verify())
+                r2 = model_get(models_url, headers=headers, timeout=timeout, verify=llm_verify())
                 result2 = _result_from_response(r2)
                 if result2["reachable"]:
                     return result2
@@ -960,7 +981,12 @@ def _api_key_fingerprint(api_key: Optional[str]) -> str:
     key = (api_key or "").strip()
     if not key:
         return ""
-    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
+    # Keyed, so the label can't be used to test guesses at a short key.
+    try:
+        app_key = get_app_key_bytes()
+    except SecretStorageError:
+        return ""  # app key lost; listing endpoints must still work
+    return hmac.new(app_key, b"api-key-label:" + key.encode("utf-8"), hashlib.sha256).hexdigest()[:8]
 
 
 def setup_model_routes(model_discovery):
@@ -1595,6 +1621,7 @@ def setup_model_routes(model_discovery):
         # server. Cookbook local serves are launched inside Cerberus itself, so
         # keep those container-local when the frontend marks them as such.
         base_url = _rewrite_loopback_for_docker(base_url, container_local=_truthy(container_local))
+        _reject_unsafe_endpoint_url(base_url)
 
         # Auto-generate name from URL if not provided
         if not name.strip():
@@ -1786,6 +1813,7 @@ def setup_model_routes(model_discovery):
         from src.endpoint_resolver import resolve_url
         base_url = resolve_url(base_url)
         base_url = _rewrite_loopback_for_docker(base_url)
+        _reject_unsafe_endpoint_url(base_url)
         requested_kind = _normalize_endpoint_kind(endpoint_kind)
         configured_timeout = _parse_positive_int(model_refresh_timeout, minimum=1, maximum=60)
         probe_timeout = _explicit_model_list_timeout(base_url, requested_kind, configured_timeout)
@@ -2146,6 +2174,9 @@ def setup_model_routes(model_discovery):
                             _new_base = _new_base[: -len(_suffix)].rstrip("/")
                     _new_base = _normalize_base(_new_base)
                     if _new_base:
+                        # PATCH rewrites the stored base_url, so it needs the
+                        # same guard as create/test: no bypass via update.
+                        _reject_unsafe_endpoint_url(_new_base)
                         ep.base_url = _new_base
             else:
                 ep.is_enabled = not ep.is_enabled
@@ -2328,7 +2359,10 @@ def setup_model_routes(model_discovery):
         settings = _load_settings()
         disabled = set(settings.get("disabled_tools", []))
         tools = []
-        for tag in sorted(TOOL_TAGS):
+        # Include disabled names outside TOOL_TAGS (the browser, some email
+        # tools): the page saves the whole list, and is the only place left
+        # to switch them back on.
+        for tag in sorted(TOOL_TAGS | {t for t in disabled if isinstance(t, str)}):
             tools.append({"id": tag, "enabled": tag not in disabled})
         return {"tools": tools}
 
@@ -2339,6 +2373,10 @@ def setup_model_routes(model_discovery):
     def update_tools(body: ToolsUpdate, request: Request):
         """Update which tools are disabled."""
         require_admin(request)
+        from core.middleware import is_internal_tool_request
+        if is_internal_tool_request(request):
+            # Checked on the token: owner impersonation can carry an admin name.
+            raise HTTPException(403, "Change tool policy in Settings > Agent Tools, not from chat")
         settings = _load_settings()
         settings["disabled_tools"] = body.disabled
         _save_settings(settings)

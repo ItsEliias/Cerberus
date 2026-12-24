@@ -225,6 +225,79 @@ def build_headers(api_key: Optional[str], base: str) -> Dict[str, str]:
     return headers
 
 
+def _endpoint_url_identity(value: Optional[str]) -> Optional[tuple]:
+    """(scheme, host, port, path) of a plain http(s) URL, else None."""
+    value = str(value or "").strip()
+    try:
+        parsed = urlparse(value)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or "?" in value or "#" in value or parsed.params):
+            return None
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        return parsed.scheme, parsed.hostname.lower(), port, parsed.path.rstrip("/")
+    except ValueError:
+        return None
+
+
+def find_registered_endpoint(db, endpoint_url: Optional[str], owner: Optional[str] = None):
+    """The enabled endpoint, visible to ``owner``, that this URL stands for.
+
+    The whole URL has to be the endpoint's base or its chat URL. A partial
+    match is not enough: "http://evil/?u=https://api.openai.com/v1" contains
+    a registered base, and must not be handed that endpoint's key.
+    """
+    from src.auth_helpers import owner_filter
+
+    wanted = _endpoint_url_identity(endpoint_url)
+    sentinel = str(endpoint_url or "").strip()
+    query = db.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)  # noqa: E712
+    for ep in owner_filter(query, ModelEndpoint, owner).all():
+        base = normalize_base(ep.base_url)
+        for candidate in (base, base + "/chat/completions", build_chat_url(base)):
+            if wanted is not None and wanted == _endpoint_url_identity(candidate):
+                return ep
+            # Subscription endpoints use a fixed marker, not an http(s) URL.
+            if wanted is None and sentinel == candidate and _endpoint_url_identity(candidate) is None:
+                return ep
+    return None
+
+
+def endpoint_url_denial(db, endpoint_url: Optional[str], owner: Optional[str]) -> Optional[str]:
+    """Why ``owner`` may not have the server call ``endpoint_url``, or None.
+
+    Admins and single-user installs may use any URL. Everyone else has to pick
+    a registered endpoint, as when they start a chat.
+    """
+    from src.tool_security import owner_is_admin_or_single_user
+
+    if not owner or not endpoint_url or owner_is_admin_or_single_user(owner):
+        return None
+    if find_registered_endpoint(db, endpoint_url, owner) is not None:
+        return None
+    return "Choose a registered model endpoint"
+
+
+def _own_model_pick_denied(setting_prefix: str, owner: str, settings: Dict) -> bool:
+    """True when the user's own endpoint or model settings lead to a model
+    their account may not use. The admin's global picks are always fine."""
+    from src.model_policy import allowed_models_for_owner, is_model_allowed
+    from src.settings import get_user_setting
+
+    own_models = []
+    for prefix in {setting_prefix, "utility", "default"}:
+        pick, shared = (
+            tuple(str(get(f"{prefix}_{part}") or "").strip() for part in ("endpoint_id", "model"))
+            for get in (lambda key: get_user_setting(key, owner, settings.get(key)), settings.get)
+        )
+        if pick != shared:
+            own_models.append(pick[1])
+    if not own_models:
+        return False
+    allowed = allowed_models_for_owner(owner)
+    return not all(is_model_allowed(m, allowed) for m in own_models)
+
+
 def resolve_endpoint(
     setting_prefix: str,
     fallback_url: Optional[str] = None,
@@ -251,6 +324,8 @@ def resolve_endpoint(
         return fallback_url, fallback_model, fallback_headers
 
     owner_str = owner or ""
+    if owner_str and _own_model_pick_denied(setting_prefix, owner_str, settings):
+        owner_str = ""  # ignore the user's own picks, keep the admin's settings
     def _stg(key: str) -> str:
         return (get_user_setting(key, owner_str, settings.get(key, "")) or "").strip()
 
@@ -405,10 +480,15 @@ def _resolve_fallback_candidates(setting_key: str, owner: Optional[str] = None) 
         chain = get_user_setting(setting_key, owner or "", settings.get(setting_key) or []) or []
     except Exception:
         return out
+    # The chat chain runs in place of the model the user picked.
+    from src.model_policy import allowed_models_for_owner, is_model_allowed
+    allowed = None
+    if owner and setting_key == "default_model_fallbacks" and chain:
+        allowed = allowed_models_for_owner(owner)
     for entry in chain:
         if not isinstance(entry, dict):
             continue
         resolved = resolve_endpoint_by_id(entry.get("endpoint_id", ""), entry.get("model", ""), owner=owner)
-        if resolved:
+        if resolved and is_model_allowed(resolved[1], allowed):
             out.append(resolved)
     return out

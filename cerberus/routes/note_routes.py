@@ -1,6 +1,7 @@
 # routes/note_routes.py
 """Google Keep-style notes / checklists API."""
 
+import asyncio
 import json
 import uuid
 import logging
@@ -10,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from core.database import SessionLocal, Note
-from src.auth_helpers import get_current_user
+from src.auth_helpers import require_user
 from src.constants import DATA_DIR
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -296,7 +297,7 @@ async def dispatch_reminder(
     email_error = ""
     if channel == "email":
         try:
-            from routes.email_routes import _get_email_config
+            from routes.email_routes import _get_email_config, EmailNotConfiguredError
             from email.mime.text import MIMEText
             from email.mime.multipart import MIMEMultipart
             from datetime import datetime as _dt
@@ -305,7 +306,14 @@ async def dispatch_reminder(
             # configured in Integrations). Falls back to the default
             # account when no explicit choice is saved.
             _acc_id = (settings.get("reminder_email_account_id") or "").strip() or None
-            cfg = _get_email_config(account_id=_acc_id, owner=owner or "")
+            try:
+                cfg = _get_email_config(account_id=_acc_id, owner=owner or "")
+            except EmailNotConfiguredError:
+                # The setting is global, so for everyone but its owner it names
+                # someone else's account. Use this user's own default instead.
+                if not _acc_id:
+                    raise
+                cfg = _get_email_config(owner=owner or "")
             if not (cfg.get("smtp_host") and cfg.get("smtp_user") and cfg.get("smtp_password")):
                 try:
                     from core.database import SessionLocal as _SL, EmailAccount as _EA
@@ -332,8 +340,8 @@ async def dispatch_reminder(
             # previous "silently no-op when cfg has no smtp_host" was invisible).
             logger.info(
                 f"dispatch_reminder[email] note_id={note_id} owner={owner!r} "
-                f"smtp_host={cfg.get('smtp_host')!r} smtp_user={cfg.get('smtp_user')!r} "
-                f"from={from_addr!r} recipient={recipient!r} "
+                f"smtp_host={bool(cfg.get('smtp_host'))} smtp_user={bool(cfg.get('smtp_user'))} "
+                f"from={bool(from_addr)} recipient={bool(recipient)} "
                 f"account_name={cfg.get('account_name')!r}"
             )
             missing = []
@@ -443,14 +451,18 @@ async def dispatch_reminder(
                         # addresses (169.254.x.x) by default; set
                         # REMINDER_WEBHOOK_BLOCK_PRIVATE_IPS=true to also block
                         # RFC-1918 ranges for locked-down deployments.
-                        import os as _os
-                        from src.url_safety import check_outbound_url as _chk
-                        _block = _os.getenv("REMINDER_WEBHOOK_BLOCK_PRIVATE_IPS", "false").lower() == "true"
-                        _ok, _reason = _chk(url, block_private=_block)
+                        from src.url_safety import (
+                            AsyncPinnedTransport, check_outbound_url as _chk, env_blocks_private,
+                        )
+                        _block = env_blocks_private("REMINDER_WEBHOOK_BLOCK_PRIVATE_IPS")
+                        _ok, _reason = await asyncio.to_thread(_chk, url, block_private=_block)
                         if not _ok:
                             webhook_error = f"Webhook URL rejected: {_reason}"
                         else:
-                            async with httpx.AsyncClient(timeout=10.0) as client:
+                            async with httpx.AsyncClient(
+                                timeout=10.0,
+                                transport=AsyncPinnedTransport(block_private=_block, max_bytes=1_000_000),
+                            ) as client:
                                 resp = await client.post(url, content=rendered.encode(), headers=hdrs)
                                 webhook_sent = resp.is_success
                                 if not webhook_sent:
@@ -464,6 +476,7 @@ async def dispatch_reminder(
     if channel == "ntfy":
         try:
             from src.integrations import load_integrations
+            from src.url_safety import AsyncPinnedTransport, env_blocks_private
             import httpx
             intg = next(
                 (i for i in load_integrations()
@@ -478,7 +491,12 @@ async def dispatch_reminder(
                 api_key = intg.get("api_key", "")
                 if api_key:
                     hdrs["Authorization"] = f"Bearer {api_key}"
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                # Same address policy as the webhook channel above.
+                transport = AsyncPinnedTransport(
+                    block_private=env_blocks_private("REMINDER_WEBHOOK_BLOCK_PRIVATE_IPS"),
+                    max_bytes=1_000_000,
+                )
+                async with httpx.AsyncClient(timeout=10.0, transport=transport) as client:
                     resp = await client.post(f"{base}/{topic}", content=ntfy_body, headers=hdrs)
                     ntfy_sent = resp.is_success
                     if not ntfy_sent:
@@ -567,7 +585,10 @@ def setup_note_routes(task_scheduler=None):
     router = APIRouter(prefix="/api/notes", tags=["notes"])
 
     def _owner(request: Request) -> Optional[str]:
-        return get_current_user(request)
+        # require_user, not get_current_user: a request with no identity must be
+        # a 401 when auth is on, not be read as single-user mode and handed
+        # every account's notes. With auth off it still resolves to None.
+        return require_user(request) or None
 
     def _is_admin_or_single_user(request: Request, user: str | None) -> bool:
         if user == "internal-tool":
@@ -802,8 +823,7 @@ def setup_note_routes(task_scheduler=None):
         Returns {synthesis, email_sent}.
         """
         # Gate against anonymous callers — LLM synthesis can burn tokens.
-        from src.auth_helpers import require_user as _ru
-        user = _ru(request)
+        user = require_user(request)
         body = await request.json()
         note_id = str(body.get("note_id") or "").strip()
         if not note_id:

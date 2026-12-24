@@ -352,6 +352,27 @@ class UploadHandler:
                 return dict(info)
         return None
 
+    def rename_owner(self, old_owner: str, new_owner: str) -> int:
+        """Move upload rows to a renamed account. Returns how many moved."""
+        old_key = str(old_owner or "").strip().lower()
+        new_key = str(new_owner or "").strip().lower()
+        if not old_key or not new_key or old_key == new_key:
+            return 0
+        with self._index_lock:
+            index = self._load_upload_index()
+            updated, moved = {}, 0
+            for key, info in index.items():
+                if isinstance(info, dict) and str(info.get("owner") or "").strip().lower() == old_key:
+                    info = {**info, "owner": new_key}
+                    key = f"{new_key}:{info['hash']}" if info.get("hash") else key
+                    if key in updated or key in index:
+                        key = f"{key}:{info.get('id') or moved}"
+                    moved += 1
+                updated[key] = info
+            if moved:
+                self._atomic_write_json(os.path.join(self.upload_dir, "uploads.json"), updated)
+            return moved
+
     def _find_upload_path(self, upload_id: str) -> Optional[str]:
         """Find an upload file by ID while staying inside upload_dir."""
         if not self.validate_upload_id(upload_id):

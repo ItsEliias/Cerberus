@@ -7,6 +7,9 @@ Routes:
   POST /api/claude-subscription/provision  — Create or update the endpoint row.
   GET  /api/claude-subscription/status     — Preflight check (binary + auth).
   DELETE /api/claude-subscription/remove   — Remove the endpoint row.
+
+Admin only, like every other model endpoint route: the Claude login on this
+machine belongs to its owner, not to everyone with an account here.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request
 
 from core.database import ModelEndpoint, SessionLocal
+from core.middleware import require_admin
 from src.auth_helpers import get_current_user
 from src.claude_subscription import (
     CLAUDE_SUBSCRIPTION_PROVIDER,
@@ -53,6 +57,7 @@ def setup_claude_subscription_routes() -> APIRouter:
         Also includes a `provisioned` field indicating whether the endpoint
         row has already been added to this user's model list.
         """
+        require_admin(request)
         owner = get_current_user(request) or None
         result = preflight_check()
         # Augment with provisioned state so the Settings card can show the
@@ -73,6 +78,7 @@ def setup_claude_subscription_routes() -> APIRouter:
         No API key is required.  The endpoint uses the sentinel URL that
         the provider dispatcher recognises as the subprocess adapter.
         """
+        require_admin(request)
         owner = get_current_user(request) or None
         pre = preflight_check()
         if not pre["ok"]:
@@ -124,6 +130,7 @@ def setup_claude_subscription_routes() -> APIRouter:
     @router.delete("/remove")
     def remove(request: Request):
         """Remove the Claude (Subscription) endpoint row."""
+        require_admin(request)
         owner = get_current_user(request) or None
         db = SessionLocal()
         try:

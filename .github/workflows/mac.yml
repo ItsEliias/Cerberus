@@ -1,7 +1,7 @@
 name: Mac
 
-# Does what an owner does: starts from the main branch, pastes the update command
-# into zsh, and waits for Cerberus to answer. Mac runners have no Docker, so the
+# Does what an owner does: pastes the update command into zsh and waits for
+# Cerberus to answer, on a Mac with no Cerberus and on one with an old install. Mac runners have no Docker, so the
 # sandbox isn't covered here (agent-sandbox.yml covers it on Linux).
 on:
   pull_request:
@@ -20,31 +20,50 @@ concurrency:
 
 jobs:
   update:
-    name: Update and start on a Mac
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Update and start on a Mac, start: old}
+          - {name: Install and start on a new Mac, start: none}
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     timeout-minutes: 45
     env:
       BRANCH: ${{ github.head_ref }}
     steps:
-      - name: Install the main branch, as it is today
+      - run: sw_vers; /bin/bash --version | head -1; /bin/zsh --version
+      - name: Install Cerberus as it was on 22 December 2026
+        if: matrix.start == 'old'
         run: |
-          sw_vers; /bin/bash --version | head -1; /bin/zsh --version
+          # Before every install had its own sandbox key, and with the ChromaDB
+          # and orjson packages that were removed since.
           git clone -q https://github.com/ItsEliias/Cerberus.git "$HOME/Cerberus"
-          mkdir -p "$HOME/Cerberus/cerberus/data" && echo mine > "$HOME/Cerberus/cerberus/data/keep.txt"
+          cd "$HOME/Cerberus" && git reset -q --hard 9be1c09 && cd cerberus
+          brew list python@3.12 >/dev/null 2>&1 || brew install -q python@3.12
+          /opt/homebrew/bin/python3.12 -m venv venv
+          ./venv/bin/python -m pip install -q -r requirements.txt
+          ./venv/bin/python -m pip show -q orjson
+          mkdir -p data && echo mine > data/keep.txt
       - name: Paste the update command
         run: |
           echo "curl -fsSL https://raw.githubusercontent.com/ItsEliias/Cerberus/$BRANCH/cerberus/update-macos.sh -o /tmp/update-cerberus.sh && bash /tmp/update-cerberus.sh $BRANCH" > "$RUNNER_TEMP/paste.zsh"
           /bin/zsh -n "$RUNNER_TEMP/paste.zsh"
           cd "$HOME"
-          CERBERUS_NO_OPEN=1 nohup /bin/zsh "$RUNNER_TEMP/paste.zsh" > "$RUNNER_TEMP/update.log" 2>&1 &
+          # The Return answers "To install it, press Return".
+          echo > "$RUNNER_TEMP/return"
+          CERBERUS_NO_OPEN=1 nohup /bin/zsh "$RUNNER_TEMP/paste.zsh" < "$RUNNER_TEMP/return" > "$RUNNER_TEMP/update.log" 2>&1 &
           for i in $(seq 180); do
             curl -fs http://127.0.0.1:7860/api/health && break
             grep -q '^✗' "$RUNNER_TEMP/update.log" && break
             sleep 10
           done
           curl -fsS http://127.0.0.1:7860/api/health
-          cat "$HOME"/cerberus-backups/*/data/keep.txt "$HOME/Cerberus/cerberus/data/keep.txt"
+          [ "$(git -C "$HOME/Cerberus" branch --show-current)" = "$BRANCH" ]
+      - name: The old data is backed up and still there
+        if: matrix.start == 'old'
+        run: cat "$HOME"/cerberus-backups/*/data/keep.txt "$HOME/Cerberus/cerberus/data/keep.txt"
       - name: The pinned packages are the ones in use
         run: |
           cd "$HOME/Cerberus/cerberus"
@@ -52,15 +71,18 @@ jobs:
           for name in tokenizers onnxruntime fastembed; do
             ./venv/bin/python -m pip freeze | grep -x "$(grep -o "^$name==[^ ;]*" requirements.txt)"
           done
+          ! ./venv/bin/python -m pip freeze | grep -iE "^(orjson|chromadb)"
       - name: What it printed
         if: always()
         run: cat "$RUNNER_TEMP/update.log"
       - name: Its tests, with this Mac's tools
+        if: matrix.start == 'old'
         run: |
           cd "$HOME/Cerberus/cerberus"
           ./venv/bin/python -m pip install -q pytest pytest-asyncio
           ./venv/bin/python -m pytest -v tests/test_update_macos.py tests/test_claude_agent.py tests/test_pdf_ocr.py
       - name: Install Claude Code the way the script does
+        if: matrix.start == 'old'
         run: |
           cd "$HOME/Cerberus/cerberus"
           version="$(sed -n 's/^CLAUDE_VERSION="\([^"]*\)".*/\1/p' update-macos.sh)"

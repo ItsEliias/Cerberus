@@ -29,6 +29,8 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+from src.text_scanning import iter_delimited
+
 logger = logging.getLogger(__name__)
 
 
@@ -321,6 +323,10 @@ procedure can fix), output the single token NO_SKILL and nothing else.
 """
 
 
+_SKILL_FENCE_OPEN_RE = re.compile(r"```(?:json)?\s*\n(?=\{)")
+_SKILL_FENCE_CLOSE_RE = re.compile(r"\}\s*\n```")
+
+
 def _extract_skill_json(teacher_response: str) -> Optional[Dict[str, Any]]:
     """Find the first ```json {...}``` block and parse it.
 
@@ -331,11 +337,11 @@ def _extract_skill_json(teacher_response: str) -> Optional[Dict[str, Any]]:
     if not isinstance(teacher_response, str) or not teacher_response:
         return None
     import json
-    m = re.search(r"```(?:json)?\s*\n(\{[\s\S]*?\})\s*\n```", teacher_response)
-    if not m:
+    block = next(iter_delimited(teacher_response, _SKILL_FENCE_OPEN_RE, _SKILL_FENCE_CLOSE_RE), None)
+    if block is None:
         return None
     try:
-        data = json.loads(m.group(1))
+        data = json.loads(teacher_response[block[0].end():block[1].start() + 1])
         if not isinstance(data, dict):
             return None
         return data

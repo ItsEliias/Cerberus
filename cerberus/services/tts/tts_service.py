@@ -6,11 +6,11 @@ import os
 import wave
 import logging
 import hashlib
-import httpx
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
 from src.constants import TTS_CACHE_DIR
+from src.url_safety import model_post
 
 # All voices shipped with Kokoro-82M v1.0
 KOKORO_VOICES: List[Dict[str, str]] = [
@@ -156,7 +156,7 @@ class TTSService:
         }
 
         try:
-            r = httpx.post(url, json=payload, headers=headers, timeout=60)
+            r = model_post(url, json=payload, headers=headers, timeout=60)
             r.raise_for_status()
             logger.info(f"API TTS: {len(r.content)} bytes from {base_url}")
             return r.content

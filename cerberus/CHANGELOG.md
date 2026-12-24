@@ -4,17 +4,33 @@ All notable changes to Cerberus. Pairs with the CC changelog panel (PR #81).
 
 ## [Unreleased]
 
+### Upgrade notes: security fixes from odysseus
+
+Check these before updating. Your data is upgraded in place.
+
+- **Back up `data/.app_key` together with `data/`.** More saved secrets are now encrypted with it. Without it the app starts, but saves no new passwords or keys until you restore it or set `CERBERUS_ACCEPT_LOST_APP_KEY=1`.
+- **Mail servers with a self-signed certificate** need `EMAIL_CA_BUNDLE` (preferred) or `EMAIL_TLS_INSECURE_HOSTS`. A mail bridge on the same machine keeps working without either.
+- **API tokens open only the paths of their scope.** A chat client needs the `chat` scope.
+- **Admin only from now on:** Codex cookbook actions, starting desktop apps, gateway schedules, and the finance, goals and projects panels.
+- **From chat, the agent can no longer** add MCP servers that run a command (allow some with `CERBERUS_MCP_ALLOWED_COMMANDS`, or add them in Settings) or turn tools back on.
+- **Files the agent keeps live in `data/agent_workspace`.** Move files it saved directly in `data/` there if it should open them again.
+- **"Nobody" chats are kept in memory only.** Old chats with that name that still hold messages show up in the sidebar, so delete the ones you don't want.
+- **The code sandbox now makes its own key** instead of using one shared by every install. Run `docker compose up -d` once so the server and Cerberus both pick it up. If Cerberus runs on another machine than the server and you never set a key, copy `data/sandbox_api_key` from the server to Settings → Sandbox.
+- **The search tool (SearXNG) moves to its 24 October 2026 release**, which stops trusting certificates from a certificate authority whose keys leaked that month. Run `docker compose up -d` to get it. Your search settings are kept.
+- **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
+
 ### Changed
 - The agent's browser now runs in an OpenSandbox container, one per chat, and can't reach your computer or home network. It no longer runs on the host, so it needs the sandbox server
 - Docker: the Claude login now lives in its own volume instead of your home folder's `~/.claude`. Sign in once with `docker compose exec -u "${PUID:-1000}" cerberus claude auth login`
 - Fixed: `start-macos.sh` replaced pinned packages with newer ones, which turned off document and memory search
-- `update-macos.sh` — one command that backs up your data, updates Cerberus and starts it again on a Mac
+- `update-macos.sh` — one command that installs Cerberus on a Mac, or backs up your data, updates it and starts it again
 - Sandbox ports are kept off your network when you start Cerberus with `start-macos.sh`. In Docker or on Linux, set `SANDBOX_PUBLISH_HOST` as `.env.example` explains
-- Claude (Subscription) uses the model you pick, checks your login with Claude Code itself, and refuses logins billed per token
+- Claude (Subscription) uses the model you pick, checks your login with Claude Code itself, and refuses logins billed per token. Only an admin can add it
 
 ### Added
 
 #### Security
+- Removed the ChromaDB Python package and the orjson library it brought in; Cerberus now talks to ChromaDB with its own client. On macOS, `start-macos.sh` downloads a checksum-verified ChromaDB server
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 - Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service

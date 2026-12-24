@@ -153,6 +153,20 @@ class VectorRAG:
 
         return collections
 
+    def rename_owner(self, old_owner: str, new_owner: str) -> int:
+        """Move indexed chunks to a renamed account. Returns how many moved."""
+        if not self.healthy or not old_owner or not new_owner:
+            return 0
+        moved = 0
+        for _lane, collection in self._collections_for_delete():
+            found = collection.get(where={"owner": old_owner}, include=["metadatas"])
+            ids = found.get("ids") or []
+            if ids:
+                metas = [{**(m or {}), "owner": new_owner} for m in found.get("metadatas") or []]
+                collection.update(ids=ids, metadatas=metas)
+                moved += len(ids)
+        return moved
+
     # ------------------------------------------------------------------
     # Document operations
     # ------------------------------------------------------------------
@@ -304,7 +318,7 @@ class VectorRAG:
 
             candidates.sort(key=lambda c: c["similarity"], reverse=True)
             top = dedupe_results(candidates, limit=k)
-            logger.info(f"Hybrid search for '{query[:60]}': {len(top)} results")
+            logger.info(f"Hybrid search: {len(top)} results")
             return top
 
         except Exception as e:

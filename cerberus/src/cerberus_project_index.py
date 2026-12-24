@@ -6,6 +6,7 @@ import fnmatch
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -49,12 +50,17 @@ def _summaries_dir(data_dir: Path) -> Path:
     return path
 
 
+def _project_file_name(project_id: str) -> str:
+    """Project ids are free text, so keep them from naming another folder."""
+    return re.sub(r"[/\\\x00]", "_", str(project_id)) + ".json"
+
+
 def index_path(data_dir: Path, project_id: str) -> Path:
-    return _indexes_dir(data_dir) / f"{project_id}.json"
+    return _indexes_dir(data_dir) / _project_file_name(project_id)
 
 
 def summary_path(data_dir: Path, project_id: str) -> Path:
-    return _summaries_dir(data_dir) / f"{project_id}.json"
+    return _summaries_dir(data_dir) / _project_file_name(project_id)
 
 
 def load_index(data_dir: Path, project_id: str) -> Optional[Dict[str, Any]]:
@@ -192,8 +198,19 @@ def _is_important(rel_path: str) -> Optional[str]:
     return None
 
 
+def _stays_inside(root: Path, path: Path) -> bool:
+    """False for a link that leads out of the project, such as a README.md
+    pointing at a private file elsewhere on the machine."""
+    try:
+        return path.resolve().is_relative_to(root.resolve())
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
 def _read_snippet(root: Path, rel_path: str, ws: Dict[str, Any], max_chars: int = 400) -> Optional[str]:
     fp = root / rel_path
+    if not _stays_inside(root, fp):
+        return None
     ext = fp.suffix.lower()
     if ext not in _allowed_text_ext(ws):
         return None
@@ -254,6 +271,9 @@ def scan_directory(root: Path, data_dir: Path) -> Dict[str, Any]:
                 truncated = True
                 break
             fp = Path(dirpath) / fname
+            if fp.is_symlink() and not _stays_inside(root, fp):
+                ignored[0] += 1
+                continue
             if _should_skip_file(fp, ws, count_ignored=ignored):
                 continue
             try:

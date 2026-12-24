@@ -140,10 +140,11 @@ async def _fetch_activity(owner: str, days: int = 7) -> Optional[Dict[str, Any]]
         return None
 
 
-async def _fetch_pending_count() -> Optional[int]:
+async def _fetch_pending_count(owner: str) -> Optional[int]:
     try:
+        from routes.gateway_status_routes import _own_approvals
         from src import agent_approval as _aa
-        return await asyncio.to_thread(_aa.count_pending)
+        return len(await asyncio.to_thread(_own_approvals, _aa.list_all_pending(), owner))
     except Exception as exc:
         logger.warning("mobile.summary: pending-count fetch failed: %s", exc)
         return None
@@ -184,7 +185,7 @@ def setup_mobile_routes() -> APIRouter:
             _fetch_profile(owner),
             _fetch_agents(owner),
             _fetch_activity(owner, days=7),
-            _fetch_pending_count(),
+            _fetch_pending_count(owner),
             _fetch_gateway_status(),
             return_exceptions=False,
         )

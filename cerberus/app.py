@@ -59,24 +59,33 @@ from core.constants import (
     REQUEST_TIMEOUT, OPENAI_API_KEY, AUTH_FILE,
 )
 from core.database import SessionLocal, ApiToken
-from core.middleware import SecurityHeadersMiddleware, is_cors_preflight
+from core.middleware import (
+    RejectCrossSiteWrites, SecurityHeadersMiddleware, get_application_route_path, is_cors_preflight,
+)
 from core.auth import AuthManager, normalize_known_username
 from core.exceptions import (
     SessionNotFoundError, InvalidFileUploadError,
     LLMServiceError, WebSearchError,
 )
 
+from sqlalchemy.exc import StatementError
+from src.secret_storage import SecretStorageError
+
 import bcrypt as _bcrypt
 
+from src.api_token_policy import api_token_denial
 from src.app_helpers import abs_join
-from src.generated_images import GENERATED_IMAGE_HEADERS, resolve_generated_image_path
+from src.generated_images import (
+    GENERATED_IMAGE_HEADERS,
+    check_generated_image_access,
+    resolve_generated_image_path,
+)
 from starlette.responses import RedirectResponse
 
 # ========= LOGGING =========
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-)
+from src.log_safety import configure_logging
+
+configure_logging(logging.INFO, '%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # ========= APP =========
@@ -108,6 +117,9 @@ app.add_middleware(
         "X-TZ-Offset",
     ],
 )
+
+# ========= CROSS-SITE REQUESTS =========
+app.add_middleware(RejectCrossSiteWrites, allowed_origins=allowed_origins)
 
 # ========= RESPONSE COMPRESSION (gzip) =========
 # The frontend's text assets (style.css, index.html, the JS bundles) shipped
@@ -183,7 +195,6 @@ if AUTH_ENABLED:
         "/api/auth/logout",
         "/api/auth/status",
         "/api/auth/features",
-        "/api/auth/settings",
         "/api/auth/integrations/presets",
         "/api/health",
         "/api/version",
@@ -192,14 +203,6 @@ if AUTH_ENABLED:
     }
     AUTH_EXEMPT_PREFIXES = [
         "/static",
-        # Command Center is loaded in an iframe from the Cerberus sidebar.
-        # Chrome refuses to send SameSite=Lax session cookies on iframe
-        # navigations, so a cookie-gated route would 302 to /login and the
-        # browser would block framing it. The upstream React app is bound
-        # to localhost via the proxy and surfaces a view of data the parent
-        # Cerberus app already trusts; allowing the iframe path through the
-        # auth gate restores Chrome/Vivaldi parity with Safari.
-        "/command-center",
     ]
     # Dynamic paths whose own handler proves identity via a path-embedded
     # secret instead of the session/bearer auth. The route handler at
@@ -217,7 +220,7 @@ if AUTH_ENABLED:
     def _is_auth_exempt(path: str) -> bool:
         if path in AUTH_EXEMPT_EXACT:
             return True
-        if any(path.startswith(p) for p in AUTH_EXEMPT_PREFIXES):
+        if any(path == p or path.startswith(p + "/") for p in AUTH_EXEMPT_PREFIXES):
             return True
         return any(p.match(path) for p in AUTH_EXEMPT_PATTERNS)
 
@@ -232,6 +235,7 @@ if AUTH_ENABLED:
 
     def _token_cache_invalidate():
         nonlocal_dict = app.state.__dict__
+        nonlocal_dict["_token_cache_version"] = nonlocal_dict.get("_token_cache_version", 0) + 1
         nonlocal_dict["_token_cache_dirty"] = True
     app.state.invalidate_token_cache = _token_cache_invalidate
     app.state._token_cache = _token_cache
@@ -239,8 +243,13 @@ if AUTH_ENABLED:
 
     def _refresh_token_cache():
         """Rebuild the prefix→[(id,hash)] map from the DB."""
+        global _token_cache
         from collections import defaultdict
         new_map = defaultdict(list)
+        # A token revoked while the query below runs bumps the version, and the
+        # cache then stays dirty instead of keeping that token until some later
+        # change.
+        version = getattr(app.state, "_token_cache_version", 0)
         db = SessionLocal()
         try:
             rows = db.query(ApiToken).filter(ApiToken.is_active == True).all()
@@ -257,9 +266,10 @@ if AUTH_ENABLED:
                 new_map[r.token_prefix].append((r.id, r.token_hash, owner_key, scopes))
         finally:
             db.close()
-        _token_cache.clear()
-        _token_cache.update(new_map)
-        app.state._token_cache_dirty = False
+        _token_cache = dict(new_map)
+        app.state._token_cache = _token_cache
+        if getattr(app.state, "_token_cache_version", 0) == version:
+            app.state._token_cache_dirty = False
 
     # Headers that prove a request was forwarded by a proxy/tunnel (cloudflared,
     # nginx, Caddy, Tailscale Funnel, …). cloudflared connects to the app FROM
@@ -291,7 +301,7 @@ if AUTH_ENABLED:
 
     class AuthMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request: Request, call_next):
-            path = request.url.path
+            path = get_application_route_path(request.scope)
             # A genuine CORS preflight (OPTIONS + Access-Control-Request-Method)
             # carries no credentials by design and must reach CORSMiddleware to be
             # answered. AuthMiddleware is the outermost middleware, so gating the
@@ -355,7 +365,12 @@ if AUTH_ENABLED:
                             matched_owner = owner
                             matched_scopes = scopes or []
                             break
+                    if matched_owner and matched_owner not in auth_manager.users:
+                        matched_id = None  # account deleted since the last cache rebuild
                     if matched_id:
+                        denial = api_token_denial(path, matched_scopes)
+                        if denial:
+                            return JSONResponse(status_code=403, content={"error": denial, "detail": denial})
                         # Update last_used_at off the hot path. Doing it
                         # inline used to keep the request open across an
                         # extra commit; do it fire-and-forget instead.
@@ -394,8 +409,16 @@ if AUTH_ENABLED:
                     return JSONResponse(status_code=401, content={"error": "Not authenticated"})
                 return RedirectResponse(url="/login", status_code=302)
 
-            # Attach current username to request state for downstream routes
-            request.state.current_user = auth_manager.get_username_for_token(token)
+            # Attach current username to request state for downstream routes.
+            # The session can expire or be revoked between the check above and
+            # this lookup. No name means no access: many routes read a missing
+            # user as "auth is off" and would return every account's data.
+            username = auth_manager.get_username_for_token(token)
+            if not username:
+                if path.startswith("/api/"):
+                    return JSONResponse(status_code=401, content={"error": "Not authenticated"})
+                return RedirectResponse(url="/login", status_code=302)
+            request.state.current_user = username
             request.state.api_token = False
             return await call_next(request)
 
@@ -437,28 +460,15 @@ app.mount("/static", _RevalidatingStatic(directory="static"), name="static")
 @app.get("/api/generated-image/{filename}")
 async def serve_generated_image(filename: str, request: Request):
     """Serve generated images from the data directory."""
-    img_path = resolve_generated_image_path(filename)
     # SECURITY: filename is the only key, so anyone who knows / guesses a
-    # 12-hex content hash could pull another user's image bytes. Require
-    # auth and verify ownership via the gallery row (when one exists).
-    try:
-        from src.auth_helpers import get_current_user
-        from core.database import SessionLocal as _SL, GalleryImage as _GI
-        _user = get_current_user(request)
-        if _user:
-            _db = _SL()
-            try:
-                _row = _db.query(_GI).filter(_GI.filename == filename).first()
-                # Generated-but-not-yet-imported images have no row → allow.
-                # Row exists with a different owner → 404 (don't confirm existence).
-                if _row is not None and _row.owner and _row.owner != _user:
-                    raise HTTPException(status_code=404, detail="Image not found")
-            finally:
-                _db.close()
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+    # 12-hex content hash could pull another user's image bytes. Ownership is
+    # settled before the disk is touched, and a check that can't run refuses.
+    from src.auth_helpers import _auth_disabled, effective_user
+    if not _auth_disabled():
+        await _asyncio.to_thread(
+            check_generated_image_access, filename, effective_user(request)
+        )
+    img_path = resolve_generated_image_path(filename)
     ext = filename.rsplit('.', 1)[-1].lower()
     mime = {
         "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
@@ -467,7 +477,7 @@ async def serve_generated_image(filename: str, request: Request):
         "mkv": "video/x-matroska", "m4v": "video/mp4",
     }.get(ext, "application/octet-stream")
     # Generated-image filenames are content hashes → the bytes for a given
-    # filename never change. Cache them hard so the gallery doesn't
+    # filename never change. Let the browser cache them hard so the gallery doesn't
     # re-download every full-size image each time it's opened. `immutable`
     # tells the browser it never needs to revalidate within the max-age.
     return FileResponse(
@@ -520,6 +530,7 @@ memory_manager    = components["memory_manager"]
 memory_vector     = components.get("memory_vector")
 upload_handler    = components["upload_handler"]
 personal_docs_mgr = components["personal_docs_manager"]
+app.state.personal_docs_manager = personal_docs_mgr
 api_key_manager   = components["api_key_manager"]
 preset_manager    = components["preset_manager"]
 chat_processor    = components["chat_processor"]
@@ -544,6 +555,20 @@ async def session_not_found_handler(request: Request, exc: SessionNotFoundError)
 async def invalid_file_upload_handler(request: Request, exc: InvalidFileUploadError):
     return JSONResponse(status_code=400, content={"error": "INVALID_FILE_UPLOAD", "message": str(exc)})
 
+@app.exception_handler(SecretStorageError)
+async def secret_storage_error_handler(request: Request, exc: SecretStorageError):
+    # Saving a password or API key while the app key is missing. The message
+    # says what to restore; it holds no secret.
+    logger.error("Secret not saved: %s", exc)
+    return JSONResponse(status_code=503, content={"error": "SECRET_STORAGE_ERROR", "message": str(exc), "detail": str(exc)})
+
+@app.exception_handler(StatementError)
+async def wrapped_secret_storage_error_handler(request: Request, exc: StatementError):
+    # SQLAlchemy wraps what an encrypted column raises.
+    if isinstance(exc.orig, SecretStorageError):
+        return await secret_storage_error_handler(request, exc.orig)
+    raise exc
+
 @app.exception_handler(LLMServiceError)
 async def llm_service_error_handler(request: Request, exc: LLMServiceError):
     return JSONResponse(status_code=502, content={"error": "LLM_SERVICE_ERROR", "message": str(exc)})
@@ -565,6 +590,7 @@ app.include_router(auth_router)
 
 # Uploads
 from routes.upload_routes import setup_upload_routes
+app.state.upload_handler = upload_handler
 upload_router, upload_cleanup_func = setup_upload_routes(upload_handler)
 app.include_router(upload_router)
 upload_cleanup_task = None
@@ -693,6 +719,7 @@ app.include_router(setup_editor_draft_routes())
 # Scheduled tasks + event bus
 from src.task_scheduler import TaskScheduler
 task_scheduler = TaskScheduler(session_manager)
+app.state.task_scheduler = task_scheduler
 from src.event_bus import set_task_scheduler
 set_task_scheduler(task_scheduler)
 from routes.task_routes import setup_task_routes
@@ -992,8 +1019,10 @@ async def _proxy_command_center(request: Request, path: str = ""):
     upstream_path = "/" + path if path else "/"
     if request.url.query:
         upstream_path = f"{upstream_path}?{request.url.query}"
-    # Strip hop-by-hop + host headers before forwarding
-    _strip = {"host", "content-length", "connection", "accept-encoding"}
+    # Strip hop-by-hop + host headers before forwarding, and the caller's own
+    # credentials: the upstream is a separate service and never needs them.
+    _strip = {"host", "content-length", "connection", "accept-encoding",
+              "cookie", "authorization", "x-cerberus-internal-token", "x-cerberus-owner"}
     fwd_headers = {k: v for k, v in request.headers.items() if k.lower() not in _strip}
     body = await request.body()
     try:
@@ -1003,7 +1032,7 @@ async def _proxy_command_center(request: Request, path: str = ""):
     except _httpx.RequestError as e:
         return Response(f"command-center upstream unreachable: {e}", status_code=502, media_type="text/plain")
     _strip_resp = {"content-encoding", "transfer-encoding", "connection", "content-length",
-                   "x-frame-options", "content-security-policy"}
+                   "x-frame-options", "content-security-policy", "set-cookie"}
     resp_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in _strip_resp}
     content = upstream.content
     ctype = upstream.headers.get("content-type", "")
@@ -1088,23 +1117,14 @@ async def _startup_event():
     global upload_cleanup_task
     logger.info("Application starting up...")
     webhook_manager.set_loop(asyncio.get_running_loop())
-    # Wipe any leftover incognito sessions from previous process — they're
-    # ephemeral by design and must not survive a restart.
+    # Incognito sessions must not survive a restart.
     try:
-        from core.database import SessionLocal as _SL, Session as _DbSess, ChatMessage as _DbMsg
-        _db = _SL()
-        try:
-            _ghosts = _db.query(_DbSess).filter(_DbSess.name.in_(("Nobody", "Incognito"))).all()
-            for _g in _ghosts:
-                _db.query(_DbMsg).filter(_DbMsg.session_id == _g.id).delete()
-                _db.delete(_g)
-            if _ghosts:
-                _db.commit()
-                logger.info(f"Purged {len(_ghosts)} leftover incognito session(s)")
-        finally:
-            _db.close()
+        from src.session_actions import purge_incognito_sessions
+        _purged = purge_incognito_sessions(session_manager, startup=True)
+        if _purged:
+            logger.info("Purged %d leftover incognito session(s)", _purged)
     except Exception as e:
-        logger.debug(f"Incognito purge skipped: {e}")
+        logger.warning("Incognito purge skipped: %s", e)
     # Before anything can start a new turn: label the ones a restart cut off, and
     # bring back approval requests that are still waiting. Neither runs a tool.
     from src import agent_approval, agent_journal
@@ -1160,6 +1180,7 @@ async def _startup_event():
     async def _warmup_endpoints():
         try:
             import httpx
+            from src.url_safety import AsyncPinnedTransport, model_block_private
             # model_discovery has no get_endpoints(); that call raised
             # AttributeError every run and silently disabled warmup/keepalive.
             # Resolve the /models probe URLs via the real discovery API, off the
@@ -1170,7 +1191,8 @@ async def _startup_event():
             )
             for url in urls:
                 try:
-                    async with httpx.AsyncClient(timeout=5.0) as client:
+                    transport = AsyncPinnedTransport(block_private=model_block_private())
+                    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
                         await client.get(url)
                     logger.info(f"Warmup ping OK: {url}")
                 except Exception as e:

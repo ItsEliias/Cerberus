@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import posixpath
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -119,7 +120,8 @@ def is_under_container_workspace(path_str: str, ws: Optional[Dict[str, Any]] = N
         return True
     root = (ws or {}).get("workspace_container_root") or container_root()
     root = root.rstrip("/").replace("\\", "/")
-    norm = _norm_posix(path_str)
+    # Collapse ".." before comparing, or "/workspace/../etc" counts as inside.
+    norm = posixpath.normpath(_norm_posix(path_str)) if path_str else ""
     return norm == root or norm.startswith(root + "/") or norm.startswith("/workspace/")
 
 
@@ -265,6 +267,12 @@ def validate_project_path(path_str: str, ws: Dict[str, Any]) -> Tuple[Optional[P
         resolved = Path(raw).expanduser().resolve()
     except (OSError, ValueError) as exc:
         return None, f"Invalid path: {exc}"
+    if is_docker_mount_mode(ws):
+        # Checked again on the real path: a link inside the workspace passes
+        # the check above but can lead anywhere.
+        roots = {container_root(), ws.get("workspace_container_root") or container_root(), "/workspace"}
+        if not any(resolved.is_relative_to(Path(root).resolve()) for root in roots):
+            return None, "Project path leads outside the workspace"
     if not resolved.exists():
         return None, f"Path does not exist: {resolved} (is the workspace mount active?)"
     if not resolved.is_dir():

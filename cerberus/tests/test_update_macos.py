@@ -1,4 +1,4 @@
-"""update-macos.sh: it finds Cerberus, keeps the owner's data and changes safe,
+"""update-macos.sh: it finds or installs Cerberus, keeps the owner's data and changes safe,
 updates and starts it. Docker, Claude Code and Cerberus itself are stand-ins.
 
 .github/workflows/mac.yml runs this with a Mac's own bash and tools.
@@ -52,7 +52,7 @@ class Mac:
         self.env = {"HOME": str(self.home), "FAKES": str(self.fakes), "PATH": f"{self.fakes}:/usr/bin:/bin:/usr/sbin:/sbin",
                     "GIT_CONFIG_GLOBAL": str(tmp / "gitconfig"), "LANG": "en_US.UTF-8"}
         for name, body in {
-            "docker": _DOCKER, "claude": _CLAUDE, "open": "#!/bin/sh\n", "curl": "#!/bin/sh\n", "pgrep": "#!/bin/sh\nexit 1\n",
+            "docker": _DOCKER, "claude": _CLAUDE, "open": "#!/bin/sh\n", "brew": "#!/bin/sh\n", "curl": "#!/bin/sh\n", "pgrep": "#!/bin/sh\nexit 1\n",
             "mdfind": '#!/bin/sh\nfind "$HOME" -name start-macos.sh\n',
         }.items():
             self.fake(name, body)
@@ -217,6 +217,41 @@ def test_it_asks_when_it_cannot_find_the_folder(mac):
     dragged = str(mac.repo.parent).replace(" ", "\\ ")
     code, out = mac.run(f"{dragged} \n")
     assert code == 0 and "STARTED" in out, out
+
+
+def test_it_installs_when_there_is_none(mac):
+    shutil.rmtree(mac.home / "My Projects")
+    code, out = mac.run("\n")
+    assert code == 0 and "Cerberus/cerberus" in out and "STARTED" in out, out
+    app = mac.home / "Cerberus" / "cerberus"
+    assert _git(app, "branch", "--show-current") == BRANCH and (app / "app.py").read_text() == "two\n"
+    assert not mac.backups                     # there was nothing to copy
+    assert "opensandbox-server" in mac.log and "claude auth login" in mac.log
+
+    # Pasted again, it's an update. It asks nothing, though it never got to start.
+    code, out = mac.run()
+    assert code == 0 and "couldn't find" not in out and len(mac.backups) == 1, out
+
+
+def test_installing_never_replaces_a_folder(mac):
+    shutil.rmtree(mac.home / "My Projects")
+    (mac.home / "Cerberus").mkdir()
+    (mac.home / "Cerberus" / "notes.txt").write_text("mine")
+    code, out = mac.run("\n")
+    assert code == 1 and "already there" in out
+    assert (mac.home / "Cerberus" / "notes.txt").read_text() == "mine"
+
+
+def test_missing_mac_tools_stop_it_before_anything_changes(mac):
+    mac.fake("git", "#!/bin/sh\nexit 1\n")
+    code, out = mac.run()
+    assert code == 1 and "command line" in out
+    (mac.fakes / "git").unlink()
+    if shutil.which("brew", path="/usr/bin:/bin:/usr/sbin:/sbin"):
+        return
+    (mac.fakes / "brew").unlink()
+    code, out = mac.run()
+    assert code == 1 and "brew.sh" in out and not mac.backups
 
 
 def test_it_asks_which_copy(mac):

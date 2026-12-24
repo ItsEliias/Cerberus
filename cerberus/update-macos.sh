@@ -1,19 +1,22 @@
 #!/bin/bash
-# Cerberus: back up, update and start on a Mac.
+# Cerberus: install, or back up and update, then start it on a Mac.
 #
 #   ./update-macos.sh [branch]
 #
 # Works for both ways of running Cerberus: ./start-macos.sh and Docker. It never
 # discards your changes: it stops if there are any, copies your data to a dated
-# folder first, and only ever moves the code forward. Safe to run again.
+# folder first, and only ever moves the code forward. Safe to run again. If there
+# is no Cerberus on this Mac, it downloads it to ~/Cerberus.
 #
 # Written for the bash 3.2 that macOS ships.
 set -u
 
 BRANCH="${1:-cerberus}"
 CLAUDE_VERSION="2.1.354"   # keep in step with MIN_CLAUDE_VERSION in src/claude_agent.py
+URL="https://github.com/ItsEliias/Cerberus.git"
 BACKUP=""
 STOPPED=no
+FRESH=no
 
 say()  { printf '\n▶ %s\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
@@ -77,14 +80,28 @@ EOF
     fi
 }
 
+# On a new Mac, git is only a prompt to install Apple's command line tools.
+git --version >/dev/null 2>&1 \
+    || stop "Git isn't installed yet. If a window asks to install the command line developer tools, press Install, wait until it's done, then run this again. If there's no window, run xcode-select --install."
+
 say "Looking for Cerberus"
 find_folder
 if [ "$FOUND" -eq 0 ]; then
-    printf "\nI couldn't find Cerberus. Drag its folder from Finder into this window, then press Return: "
+    printf "\nI couldn't find Cerberus on this Mac.\n"
+    printf '  To install it in %s, press Return.\n' "$HOME/Cerberus"
+    printf '  If you already have it, drag its folder from Finder into this window, then press Return: '
     # Without -r, read undoes the backslashes that dragging adds.
     # shellcheck disable=SC2162
     IFS= read dragged || stop "There was no answer."
     dragged="$(printf '%s' "$dragged" | sed -e "s/[[:space:]]*\$//" -e "s/^['\"]//" -e "s/['\"]\$//")"
+    if [ -z "$dragged" ]; then
+        dragged="$HOME/Cerberus"
+        [ ! -e "$dragged" ] || stop "$dragged is already there, but it isn't a complete Cerberus. Move or rename it, then run this again."
+        say "Downloading Cerberus"
+        git clone --quiet --branch "$BRANCH" "$URL" "$dragged" \
+            || stop "Cerberus couldn't be downloaded. Check your internet connection, then run this again."
+        FRESH=yes
+    fi
     consider "$dragged"
     [ "$FOUND" -gt 0 ] || stop "That folder isn't Cerberus. It should have start-macos.sh in it."
 fi
@@ -107,7 +124,6 @@ note "$REPO"
 
 # ── Is it safe to update? ────────────────────────────────────────────────────
 
-have git || stop "Git isn't installed. Run xcode-select --install, then run this again."
 git rev-parse --git-dir >/dev/null 2>&1 \
     || stop "This copy of Cerberus wasn't downloaded with git, so it can't be updated in place."
 REMOTE="$(git config --get-regexp '^remote\..*\.url$' \
@@ -182,13 +198,17 @@ elif native_running && [ "$native" = yes ]; then MODE=native
 elif [ "$container" = yes ] && [ "$native" = no ]; then MODE=docker
 elif [ "$native" = yes ] && [ "$container" = no ]; then MODE=native
 elif [ "$DOCKER" = no ]; then MODE=native
+elif [ "$native$container" = nono ] && [ ! -e "$DATA/app.db" ]; then MODE=native   # never started yet
 else
     printf '\nHow do you start Cerberus?\n  1) ./start-macos.sh\n  2) Docker\n'
     ask "Type 1 or 2:"
     case "$REPLY" in 1) MODE=native ;; 2) MODE=docker ;; *) stop "Please answer 1 or 2." ;; esac
 fi
 if [ "$MODE" = docker ]; then note "Runs in Docker."; else note "Runs with ./start-macos.sh."; fi
-[ "$DOCKER" = yes ] || note "Docker isn't installed, so I'll leave out the Claude sandbox, which needs it."
+if [ "$MODE" = native ] && ! have brew; then
+    stop "Homebrew isn't installed, and Cerberus needs it. Install it from https://brew.sh, open a new Terminal window, then run this again."
+fi
+[ "$DOCKER" = yes ] || note "Docker isn't installed, so I'll leave out the Claude sandbox. To add it, install Docker Desktop, then run this again."
 
 # ── Check for the update before stopping anything ────────────────────────────
 
@@ -212,7 +232,7 @@ while native_running; do
     ask "Cerberus is running. Press Ctrl+C in its window to stop it, then press Return here."
 done
 
-if [ -d "$DATA" ]; then
+if [ -d "$DATA" ] && [ "$FRESH" = no ]; then
     say "Copying your data"
     folder="$HOME/cerberus-backups/$(date +%Y-%m-%d-%H%M%S)"
     while [ -e "$folder" ]; do folder="$folder-again"; done

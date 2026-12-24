@@ -82,8 +82,8 @@ The delta in attack surface per-tier:
 ### 2.2 Sandbox URL and API key
 
 `SANDBOX_URL` defaults to `http://localhost:8090`. The connection is internal only (loopback
-/ compose network). `SANDBOX_API_KEY` defaults to `"cerberus-local-dev"` — this is a
-placeholder and must be rotated to a secret in any multi-user or production deployment.
+/ compose network). The compose server makes a random key on first start and keeps it in
+`data/sandbox_api_key`; `OPENSANDBOX_API_KEY` in `.env` replaces it.
 
 ### 2.3 Sandbox gaps and residual risks
 

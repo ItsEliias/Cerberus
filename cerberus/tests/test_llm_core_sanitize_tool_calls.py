@@ -76,7 +76,7 @@ def test_sanitize_merges_consecutive_user_messages():
     assert out[4] == {"role": "assistant", "content": "Assistant message 2"}
 
 
-def test_sanitize_merges_search_results_and_user_query():
+def test_sanitize_keeps_search_results_apart_from_the_user_query():
     # Simulate the exact message sequence built by build_chat_context when web search is enabled:
     # preface (system policy + search results) + session messages (latest user query)
     messages = [
@@ -87,16 +87,15 @@ def test_sanitize_merges_search_results_and_user_query():
 
     out = _sanitize_llm_messages(messages)
 
-    # Assert that the consecutive user messages are successfully merged,
-    # preventing role alternation errors with strict LLM providers (e.g. Anthropic)
-    assert len(out) == 2
+    # Roles still alternate for strict providers (e.g. Anthropic), but the
+    # source data is not folded into the user's own message.
+    assert [m["role"] for m in out] == ["system", "user", "assistant", "user"]
     assert out[0] == {"role": "system", "content": "You are a helpful assistant."}
     assert out[1]["role"] == "user"
     assert out[1]["content"] == (
         "UNTRUSTED SOURCE DATA\nSource: web search results\n<<<UNTRUSTED_SOURCE_DATA>>>\nHere are some web search results about python.\n<<<END_UNTRUSTED_SOURCE_DATA>>>"
-        "\n\n"
-        "What is the latest version of python?"
     )
+    assert out[3]["content"] == "What is the latest version of python?"
 
 
 def test_build_anthropic_payload_alternating_roles():

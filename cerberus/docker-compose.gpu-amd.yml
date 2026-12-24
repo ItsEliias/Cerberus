@@ -51,11 +51,12 @@ services:
       - CHROMADB_HOST=chromadb
       - CHROMADB_PORT=8000
       - DATABASE_URL=${DATABASE_URL:-sqlite:///./data/app.db}
+      - CERBERUS_ACCEPT_LOST_APP_KEY=${CERBERUS_ACCEPT_LOST_APP_KEY:-0}
       - AUTH_ENABLED=${AUTH_ENABLED:-true}
       - CERBERUS_ADMIN_USER=${CERBERUS_ADMIN_USER:-admin}
       - CERBERUS_ADMIN_PASSWORD=${CERBERUS_ADMIN_PASSWORD:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1}
-      - SECURE_COOKIES=${SECURE_COOKIES:-false}
+      - SECURE_COOKIES=${SECURE_COOKIES:-}
       - EMBEDDING_URL=${EMBEDDING_URL:-}
       - EMBEDDING_MODEL=${EMBEDDING_MODEL:-}
       - EMBEDDING_API_KEY=${EMBEDDING_API_KEY:-}
@@ -63,12 +64,17 @@ services:
       - FASTEMBED_CACHE_PATH=${FASTEMBED_CACHE_PATH:-}
       - CLEANUP_INTERVAL_HOURS=${CLEANUP_INTERVAL_HOURS:-24}
       - CERBERUS_INPROCESS_POLLERS=${CERBERUS_INPROCESS_POLLERS:-1}
+      - EMAIL_CA_BUNDLE=${EMAIL_CA_BUNDLE:-}
+      - EMAIL_TLS_INSECURE_HOSTS=${EMAIL_TLS_INSECURE_HOSTS:-}
+      - EMAIL_BLOCK_PRIVATE_IPS=${EMAIL_BLOCK_PRIVATE_IPS:-}
+      - CERBERUS_MCP_ALLOWED_COMMANDS=${CERBERUS_MCP_ALLOWED_COMMANDS:-}
+      - CERBERUS_RMBG_REVISION=${CERBERUS_RMBG_REVISION:-}
       - CERBERUS_INPROCESS_TASKS=${CERBERUS_INPROCESS_TASKS:-1}
       - CERBERUS_SCRIPT_HOST=${CERBERUS_SCRIPT_HOST:-localhost}
       - CERBERUS_CHAT_UPLOAD_MAX_BYTES=${CERBERUS_CHAT_UPLOAD_MAX_BYTES:-10485760}
       - SANDBOX_URL=http://opensandbox-server:8090
       - CLAUDE_CONFIG_DIR=/app/.claude
-      - SANDBOX_API_KEY=${OPENSANDBOX_API_KEY:-cerberus-local-dev}
+      - SANDBOX_API_KEY=${OPENSANDBOX_API_KEY:-}
       - DATA_BRAVE_API_KEY=${DATA_BRAVE_API_KEY:-}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - GOOGLE_PSE_CX=${GOOGLE_PSE_CX:-}
@@ -122,8 +128,10 @@ services:
     # (depends_on: condition: service_healthy), so a broken upstream `latest`
     # tag blocks the whole app from starting. 2026.6.2 crashes on boot with
     # `KeyError: 'default_doi_resolver'`, failing the healthcheck (issue #1414).
-    # Bump this deliberately after verifying a newer tag boots clean.
-    image: docker.io/searxng/searxng:2026.5.31-7159b8aed
+    # The image has its own certificate stores, so it also needs a bump when a
+    # certificate authority is distrusted. .github/workflows/searxng.yml checks
+    # that a new tag starts clean and on top of an existing install.
+    image: docker.io/searxng/searxng:2026.10.24-ef0ec03da@sha256:7c7cbe509429e82755104b2a95f52085a98633c95d53f44e4e905fa3a59f08c8
     entrypoint:
       - /bin/sh
       - -c
@@ -214,18 +222,43 @@ services:
     # requirements.in are one release. Move them together.
     image: opensandbox/server:release-1.3.1
     container_name: cerberus-sandbox
+    # With no OPENSANDBOX_API_KEY, make a random key once and keep it in
+    # ./data/sandbox_api_key, where Cerberus reads it (sandbox_backend.py).
+    entrypoint:
+      - python
+      - -c
+      - |
+        import os, secrets, tempfile
+        key = os.environ.get("OPENSANDBOX_SERVER_API_KEY", "").strip()
+        if key in ("", "cerberus-local-dev"):
+            path = "/cerberus-data/sandbox_api_key"
+            try:
+                key = open(path).read().strip()
+            except FileNotFoundError:
+                key = ""
+            if not key:
+                key = secrets.token_urlsafe(32)
+                owner = os.stat("/cerberus-data")
+                fd, tmp = tempfile.mkstemp(dir="/cerberus-data")
+                with os.fdopen(fd, "w") as f:
+                    f.write(key)
+                    os.fchown(fd, owner.st_uid, owner.st_gid)
+                os.replace(tmp, path)
+            os.environ["OPENSANDBOX_SERVER_API_KEY"] = key
+        os.execvp("opensandbox-server", ["opensandbox-server", "--config", "/etc/opensandbox/config.toml"])
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/cerberus-data:z
     configs:
       - source: opensandbox-config
         target: /etc/opensandbox/config.toml
     environment:
       - SANDBOX_CONFIG_PATH=/etc/opensandbox/config.toml
-      - OPENSANDBOX_SERVER_API_KEY=${OPENSANDBOX_API_KEY:-cerberus-local-dev}
+      - OPENSANDBOX_SERVER_API_KEY=${OPENSANDBOX_API_KEY:-}
     restart: unless-stopped
 
 configs:

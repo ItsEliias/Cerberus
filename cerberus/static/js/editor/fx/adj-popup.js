@@ -298,7 +298,7 @@ export function createAdjPopupSystem({ composite, saveState, renderLayerPanel })
     pop.innerHTML = `
     <div class="ge-adj-head" data-adj-drag>
       <span class="ge-adj-icon">${ADJ_ICONS[type] || ''}</span>
-      <span class="ge-adj-title">${adjLayerLabel(type)}</span>
+      <span class="ge-adj-title">${String(adjLayerLabel(type)).replace(/[<>&]/g, '')}</span>
       <span class="ge-head-btns">
         <button class="ge-adj-min" type="button" title="Minimise">&minus;</button>
       </span>
@@ -437,8 +437,8 @@ export function createAdjPopupSystem({ composite, saveState, renderLayerPanel })
     const sliderRow = (key, label, min, max, value, suffix) => `
       <div class="ge-adj-row" data-adj-key="${key}">
         <label>${label}</label>
-        <input type="range" min="${min}" max="${max}" value="${value}" data-key="${key}" />
-        <span class="ge-adj-value">${value}${suffix || ''}</span>
+        <input type="range" min="${min}" max="${max}" value="${Number(value) || 0}" data-key="${key}" />
+        <span class="ge-adj-value">${Number(value) || 0}${suffix || ''}</span>
         <button class="ge-adj-revert" type="button" title="Reset this slider" data-revert-key="${key}">${revertIcon}</button>
       </div>
     `;
@@ -494,9 +494,9 @@ export function createAdjPopupSystem({ composite, saveState, renderLayerPanel })
       const cbRow = (key, leftCol, rightCol, label, value) => `
       <div class="ge-adj-row ge-adj-cb-row" data-adj-key="${key}">
         <span class="ge-adj-cb-dot" style="background:${leftCol}"></span>
-        <input type="range" min="-100" max="100" value="${value}" data-key="${key}" />
+        <input type="range" min="-100" max="100" value="${Number(value) || 0}" data-key="${key}" />
         <span class="ge-adj-cb-dot" style="background:${rightCol}"></span>
-        <span class="ge-adj-value">${value}</span>
+        <span class="ge-adj-value">${Number(value) || 0}</span>
         <button class="ge-adj-revert" type="button" title="Reset this slider" data-revert-key="${key}">${revertIcon}</button>
       </div>
     `;

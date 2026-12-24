@@ -39,6 +39,7 @@ def _clean(monkeypatch, tmp_path):
     monkeypatch.setattr(ca, "_current", None)
     monkeypatch.setattr(ca, "_running_chat", None)
     monkeypatch.setattr(ca, "_idle_task", None)
+    monkeypatch.setattr("src.tool_security.owner_is_admin_or_single_user", lambda user: user in (OWNER, ""))
 
 
 # ── Who may use it ───────────────────────────────────────────────────────────
@@ -63,6 +64,11 @@ def test_on_for_the_owner_only():
     ca.save_config(enabled=True, owner=OWNER)
     assert ca.allowed_for(_request(), _chat()) is True
     assert ca.allowed_for(_request(user="someone-else"), _chat()) is False
+
+
+def test_an_owner_who_is_no_longer_admin_loses_it():
+    ca.save_config(enabled=True, owner="was-admin")
+    assert ca.allowed_for(_request(user="was-admin"), _chat()) is False
 
 
 @pytest.mark.parametrize("request_,chat,compare", [
@@ -115,6 +121,34 @@ def test_other_agents_never_get_the_tool_server():
     assert "/api/claude-agent" in _APP_API_BLOCKLIST_PREFIXES
 
 
+@pytest.mark.parametrize("path", ["/api/claude-agent", "/api/claude-agent/check", "/api/claude-subscription/status"])
+def test_api_tokens_cannot_reach_it(path):
+    from src.api_token_policy import api_token_denial
+    assert api_token_denial(path, ["chat", "cookbook:write"])
+
+
+@pytest.mark.parametrize("method,path", [
+    ("get", "/status"), ("post", "/provision"), ("delete", "/remove"),
+])
+def test_only_an_admin_can_add_the_owners_claude_login(method, path):
+    from routes.claude_subscription_routes import setup_claude_subscription_routes
+    app = FastAPI()
+    app.state.auth_manager = SimpleNamespace(is_configured=True, is_admin=lambda user: False)
+
+    @app.middleware("http")
+    async def who(request, call_next):
+        request.state.current_user = "a-guest"
+        return await call_next(request)
+
+    app.include_router(setup_claude_subscription_routes())
+    assert getattr(TestClient(app), method)(f"/api/claude-subscription{path}").status_code == 403
+
+
+def test_agents_cannot_read_claudes_login_file():
+    from src.tool_execution import _is_sensitive_path
+    assert _is_sensitive_path("/Users/me/.claude/.credentials.json")
+
+
 # ── The switch ───────────────────────────────────────────────────────────────
 
 def _client(monkeypatch, user=OWNER, token=False):
@@ -149,6 +183,11 @@ def test_another_admin_cannot_take_it_over(monkeypatch):
     assert client.get("/api/claude-agent").json()["other_owner"] is True
     assert client.put("/api/claude-agent", json={"enabled": True}).status_code == 409
     assert ca.load_config()["owner"] == OWNER
+
+    # Unless that account is gone, or nobody could ever change it again.
+    monkeypatch.setattr(routes, "owner_account_gone", lambda owner: owner == OWNER)
+    assert client.put("/api/claude-agent", json={"enabled": True}).status_code == 200
+    assert ca.load_config()["owner"] == "second-admin"
 
 
 @pytest.mark.parametrize("user,token", [("internal-tool", False), (OWNER, True)])
@@ -190,7 +229,10 @@ def test_command_turns_everything_else_off():
 
 
 def test_server_key_is_in_a_private_file_and_not_on_the_command_line(monkeypatch, tmp_path):
-    monkeypatch.setattr(ca.sandbox_backend, "SANDBOX_API_KEY", "the-server-key")
+    # The key this install's sandbox server made for itself.
+    (tmp_path / "sandbox_api_key").write_text("the-server-key")
+    monkeypatch.setattr(ca.sandbox_backend, "SANDBOX_API_KEY", "")
+    monkeypatch.setattr(ca.sandbox_backend, "SANDBOX_API_KEY_FILE", str(tmp_path / "sandbox_api_key"))
     path = ca.write_mcp_config(str(tmp_path), "sbx-1")
     server = json.load(open(path))["mcpServers"]["sandbox"]
     assert server["env"]["CERBERUS_AGENT_SANDBOX_ID"] == "sbx-1"

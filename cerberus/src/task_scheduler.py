@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, Tuple
 
+from src.task_action_policy import is_admin_only_task_action, owner_has_admin_task_privileges
 from src.task_retry import RETRY_DELAYS_S, TaskModelError, next_attempt, parse_error_event
 
 logger = logging.getLogger(__name__)
@@ -246,6 +247,36 @@ def _digest_windows(now):
         ("this_week", now + timedelta(days=2), now + timedelta(days=7)),
         ("next_30_days", now + timedelta(days=7), now + timedelta(days=30)),
     ]
+
+
+def _checkin_calendar_events(db, owner, start, end):
+    """Calendar events in [start, end] for ONE owner, for the check-in digest.
+
+    Ownership lives on CalendarCal.owner; events inherit it via calendar_id.
+    With auth off there is one person and their rows may carry no owner.
+    """
+    from core.database import CalendarCal, CalendarEvent
+    from src.auth_helpers import _auth_disabled
+    q = db.query(CalendarEvent).filter(
+        CalendarEvent.dtstart >= start,
+        CalendarEvent.dtstart <= end,
+        CalendarEvent.status != "cancelled",
+    )
+    if owner or not _auth_disabled():
+        q = q.join(CalendarCal, CalendarEvent.calendar_id == CalendarCal.id).filter(CalendarCal.owner == owner)
+    return q.order_by(CalendarEvent.dtstart).all()
+
+
+def _check_task_model(db, owner, endpoint_url, model) -> None:
+    """Hold a scheduled run to its owner's limits, as a chat would be.
+
+    Checked at run time because the task row, or the limits, may have changed
+    since the task was saved."""
+    from src.endpoint_resolver import endpoint_url_denial
+    from src.model_policy import model_denial
+    denial = endpoint_url_denial(db, endpoint_url, owner) or model_denial(owner, model)
+    if denial:
+        raise RuntimeError(denial)
 
 
 class TaskScheduler:
@@ -574,7 +605,8 @@ class TaskScheduler:
             for r in note_q.all():
                 if r[0]:
                     owners.add(r[0])
-            return sorted(owners)
+            from src.auth_helpers import owner_account_gone
+            return sorted(o for o in owners if not owner_account_gone(o))
         except Exception:
             return []
         finally:
@@ -613,6 +645,7 @@ class TaskScheduler:
         db = SessionLocal()
         try:
             now = _utcnow()
+            from src.auth_helpers import owner_account_gone
             async with self._executing_lock:
                 # Snapshot under the lock so we don't race with mid-iteration adds.
                 executing_snapshot = set(self._executing)
@@ -623,8 +656,9 @@ class TaskScheduler:
                     ScheduledTask.id.notin_(executing_snapshot) if executing_snapshot else True,
                 ).all()
                 to_dispatch = []
+                gone = {o for o in {t.owner for t in due} if owner_account_gone(o)}
                 for task in due:
-                    if task.id in self._executing:
+                    if task.id in self._executing or task.owner in gone:
                         continue
                     self._executing.add(task.id)
                     to_dispatch.append(task.id)
@@ -684,7 +718,16 @@ class TaskScheduler:
 
         db = SessionLocal()
         try:
+            from src.auth_helpers import owner_account_gone
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
+            if task and owner_account_gone(task.owner):
+                stale = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if stale and stale.status == "queued":
+                    stale.status = "skipped"
+                    stale.finished_at = _utcnow()
+                    stale.error = "The task's owner no longer has an account"
+                    db.commit()
+                return
             if not task or task.status != "active":
                 # Task was paused/deleted while queued — record that outcome
                 # so the run row doesn't sit as "queued" forever.
@@ -694,6 +737,28 @@ class TaskScheduler:
                     stale.finished_at = _utcnow()
                     stale.error = f"Task no longer active (status={task.status if task else 'deleted'})"
                     db.commit()
+                return
+
+            # The routes and manage_tasks refuse admin-only actions for other
+            # users. Check again here so rows that predate the rule, or whose
+            # owner lost admin, can't run through a schedule, event, chain or
+            # webhook either.
+            if (
+                is_admin_only_task_action(task.task_type, task.action)
+                and not owner_has_admin_task_privileges(task.owner)
+            ):
+                msg = f"Action '{task.action}' requires admin privileges"
+                blocked = db.query(TaskRun).filter(TaskRun.id == run_id).first()
+                if blocked:
+                    blocked.status = "error"
+                    blocked.result = msg
+                    blocked.error = msg
+                    blocked.finished_at = _utcnow()
+                task.status = "paused"
+                task.next_run = None
+                task.last_run = _utcnow()
+                db.commit()
+                logger.warning("Paused admin-only task %s: owner %r is not an admin", task_id, task.owner)
                 return
 
             # Flip the run from queued → running. Reset started_at to the
@@ -1123,7 +1188,9 @@ class TaskScheduler:
         import re as _re
         lines = []
         for line in raw.split("\n"):
-            line = line.strip()
+            # Subjects come from whoever sent the mail: no long runs of spaces and
+            # no endless line may reach the backtracking pattern below.
+            line = " ".join(line[:2000].split())
             if not line:
                 continue
             # Skip header lines like "📬 [INBOX] 856 emails..."
@@ -1176,18 +1243,14 @@ class TaskScheduler:
         # Calendar: today+tomorrow, this week, month ahead
         # Pull directly from DB so we can include event_type and importance.
         try:
-            from core.database import SessionLocal as _SL, CalendarEvent as _CE
+            from core.database import SessionLocal as _SL
             _db = _SL()
             try:
                 for label, start, end in _digest_windows(now):
                     # Strip timezone for naive DB comparison
                     _s = start.replace(tzinfo=None) if start.tzinfo else start
                     _e = end.replace(tzinfo=None) if end.tzinfo else end
-                    evs = _db.query(_CE).filter(
-                        _CE.dtstart >= _s,
-                        _CE.dtstart <= _e,
-                        _CE.status != "cancelled",
-                    ).order_by(_CE.dtstart).all()
+                    evs = _checkin_calendar_events(_db, task.owner, _s, _e)
                     if not evs:
                         continue
                     # Group by importance for richer output
@@ -1224,6 +1287,7 @@ class TaskScheduler:
         try:
             import httpx
             from src.integrations import load_integrations
+            from src.url_safety import AsyncPinnedTransport
             for integ in load_integrations():
                 if not integ.get("enabled"):
                     continue
@@ -1243,7 +1307,8 @@ class TaskScheduler:
                 # Miniflux: fetch unread entries (cached 3 min across tasks)
                 if preset == "miniflux":
                     async def _fetch_miniflux(_base=base_url, _headers=dict(headers)):
-                        async with httpx.AsyncClient(timeout=10) as client:
+                        transport = AsyncPinnedTransport(max_bytes=20 * 1024 * 1024)
+                        async with httpx.AsyncClient(timeout=10, transport=transport) as client:
                             resp = await client.get(
                                 f"{_base}/v1/entries",
                                 params={"status": "unread", "limit": 15, "order": "published_at", "direction": "desc"},
@@ -1308,22 +1373,26 @@ class TaskScheduler:
                     except Exception:
                         pass
 
-        # Build the data dump and hand it to the LLM
+        # Build the data dump and hand it to the LLM. Email subjects, feed titles,
+        # invites and MCP replies are written by other people, and nobody is
+        # watching this run, so the data goes in its own untrusted message and
+        # the turn gets no tools: a planted line has nothing to call.
         data_dump = f"Current time: {time_str}\n\n"
         for key, val in raw.items():
             data_dump += f"--- {key} ---\n{val}\n\n"
 
+        from src.prompt_security import untrusted_context_message
+        from src.tool_policy import data_only_policy
         context = (
-            data_dump +
-            f"---\n\n{task.prompt}\n\n"
-            "Write the check-in. YOU decide what matters, what to skip, how to format. "
+            f"{task.prompt}\n\n"
+            "Write the check-in from the data in the message above. YOU decide what matters, what to skip, how to format. "
             "Only show future events. Calendar events are pre-tagged with importance: "
             "[!!] critical, [!] high, plain = normal, ' ·' = low. "
             "GROUP your output by importance — lead with critical/high, then normal, "
             "skip low entirely unless explicitly relevant. Mention event type (work/health/travel/etc) "
             "where it adds context (e.g. 'leave 1h early for travel'). "
             "Flag anything coming up that needs prep (birthdays, deadlines, holidays). "
-            "Use tools to take action if needed. Keep it concise — no raw data dumps."
+            "You have no tools in this run: if something needs doing, say so. Keep it concise — no raw data dumps."
         )
 
         return await self._run_agent_loop(
@@ -1331,6 +1400,8 @@ class TaskScheduler:
             system_prompt=(crew.personality or "").strip() if crew else None,
             disabled_tools=None, relevant_tools=None,
             override_user_message=context,
+            untrusted_data=untrusted_context_message("scheduled check-in data", data_dump),
+            tool_policy=data_only_policy(),
         )
 
     async def _execute_llm_task(self, task, db) -> str:
@@ -1356,6 +1427,7 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured")
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model so _execute_task_locked can persist it on
         # the run (tasks rarely pin a model, so this is the only record of
         # which model actually produced the output).
@@ -1639,7 +1711,7 @@ class TaskScheduler:
             msg["X-Cerberus-Ref"] = str(task.id)
             msg.set_content(result or "")
             _send_smtp_message(cfg, from_addr, [to_addr], msg.as_string(), timeout=30)
-            logger.info("Task %s emailed result to %s (%sb)", task.id, to_addr, len(result or ""))
+            logger.info("Task %s emailed result (%sb)", task.id, len(result or ""))
         except Exception as e:
             logger.error("Task %s email delivery failed: %s", task.id, e, exc_info=True)
             raise
@@ -1648,7 +1720,9 @@ class TaskScheduler:
                               system_prompt: str | None = None,
                               disabled_tools: set | None = None,
                               relevant_tools: set | None = None,
-                              override_user_message: str | None = None) -> str:
+                              override_user_message: str | None = None,
+                              untrusted_data: dict | None = None,
+                              tool_policy=None) -> str:
         """Run the full agent loop with tool access, collecting the final text."""
         from src.agent_loop import stream_agent_loop
 
@@ -1656,24 +1730,20 @@ class TaskScheduler:
         user_content = override_user_message or task.prompt
         messages = [
             {"role": "system", "content": system_content},
+            *([untrusted_data] if untrusted_data else []),
             {"role": "user", "content": user_content},
         ]
 
         # Resolve headers from the endpoint's API key
         headers = {}
         try:
-            from core.database import SessionLocal, ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
+            from core.database import SessionLocal
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             db2 = SessionLocal()
             try:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db2, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
             finally:
                 db2.close()
         except Exception:
@@ -1714,6 +1784,7 @@ class TaskScheduler:
             relevant_tools=relevant_tools,
             fallbacks=_task_fallbacks,
             approval_origin="task",
+            tool_policy=tool_policy,
         ):
             failure = parse_error_event(event_str)
             if failure:
@@ -1813,23 +1884,17 @@ class TaskScheduler:
             endpoint_url, model = self._resolve_defaults(db, task.owner)
         if not endpoint_url or not model:
             raise RuntimeError("No model/endpoint configured for research")
+        _check_task_model(db, task.owner, endpoint_url, model)
         # Record the resolved model for the run record (see _execute_task_locked).
         self._last_run_model = model
 
         # Resolve headers
         try:
-            from core.database import ModelEndpoint
-            from src.endpoint_resolver import normalize_base, build_headers
-            from src.auth_helpers import owner_filter
-            db2 = db
+            from src.endpoint_resolver import normalize_base, build_headers, find_registered_endpoint
             if not headers_from_resolver:
-                ep_q = db2.query(ModelEndpoint).filter(ModelEndpoint.is_enabled == True)
-                ep_q = owner_filter(ep_q, ModelEndpoint, task.owner or None)
-                eps = ep_q.all()
-                for ep in eps:
-                    if normalize_base(ep.base_url) in endpoint_url or endpoint_url in normalize_base(ep.base_url):
-                        headers = build_headers(ep.api_key, normalize_base(ep.base_url))
-                        break
+                ep = find_registered_endpoint(db, endpoint_url, task.owner or None)
+                if ep is not None:
+                    headers = build_headers(ep.api_key, normalize_base(ep.base_url))
         except Exception:
             pass
 
@@ -1969,6 +2034,15 @@ class TaskScheduler:
             logger.warning(f"Task {task.id}: MCP manager not available for delivery")
             return
 
+        # MCP servers hold the operator's logins, and regular users may not call
+        # their tools from chat. A task's output target must not get around that.
+        # The email server is fine: below, it is held to the owner's accounts.
+        from src.email_mcp_args import EMAIL_TOOL_PREFIX, with_email_owner
+        from src.tool_security import owner_is_admin_or_single_user
+        if not tool_name.startswith(EMAIL_TOOL_PREFIX) and not owner_is_admin_or_single_user(task.owner):
+            logger.warning(f"Task {task.id}: MCP delivery via {tool_name} refused, owner is not an admin")
+            return
+
         # Resolve recipient — prefer the configured email From (the established
         # "email yourself" pattern from daily_brief), fall back to task.owner.
         # `_get_email_config()` is the single source of truth that handles both
@@ -1976,7 +2050,7 @@ class TaskScheduler:
         recipient = None
         try:
             from routes.email_helpers import _get_email_config
-            cfg = _get_email_config() or {}
+            cfg = _get_email_config(owner=task.owner or "") or {}
             recipient = cfg.get("from_address") or None
         except Exception as _e:
             logger.debug(f"_deliver_via_mcp: email config lookup failed: {_e}")
@@ -2005,7 +2079,7 @@ class TaskScheduler:
                 "set an email From address in Settings or give the task an owner email."
             )
         try:
-            mcp_result = await mcp.call_tool(tool_name, args)
+            mcp_result = await mcp.call_tool(tool_name, with_email_owner(tool_name, args, task.owner))
             stderr = mcp_result.get("stderr", "")
             stdout = mcp_result.get("stdout", "")
             body_len = len(result or "")
@@ -2021,7 +2095,7 @@ class TaskScheduler:
                 # silent SMTP failure is easier to spot in the logs.
                 logger.info(
                     f"Task {task.id} delivered via MCP tool {tool_name} "
-                    f"(to={recipient or '<unset>'}, body={body_len}b, reply={stdout[:200]!r})"
+                    f"(recipient_set={bool(recipient)}, body={body_len}b, reply={stdout[:200]!r})"
                 )
         except Exception as e:
             logger.error(f"Task {task.id} MCP delivery failed: {e}")

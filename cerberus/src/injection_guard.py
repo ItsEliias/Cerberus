@@ -21,7 +21,6 @@ import os
 import re
 import threading
 from typing import Any, Dict, Iterable, List, Optional, Set
-from urllib.parse import unquote
 
 from src.prompt_security import GUARD_OPEN
 
@@ -60,6 +59,8 @@ _EMAIL_READ_TOOLS = frozenset({
 _LOCAL_SOURCE_PREFIXES = (
     "approved action", "saved memory", "past session recall", "skills", "available skills index",
     "active editor document", "retrieved documents",
+    # Set up by the owner and in every prompt, so they must not taint a chat.
+    "saved email writing style", "integrations", "MCP tools",
     "read_file", "grep", "manage_notes", "manage_documents", "manage_memory",
     "manage_contact", "resolve_contact", "search_chats",
 ) + _LOCAL_MCP_PREFIXES
@@ -77,6 +78,10 @@ _READ_ACTIONS = frozenset({
     "", "list", "get", "read", "view", "search", "show", "status", "find",
     "list_tools", "list_tool", "history", "endpoints", "call", "list_events",
     "get_event",
+})
+# These start or fetch programs and models on the host, outside the sandbox.
+_HOST_MODEL_TOOLS = frozenset({
+    "serve_model", "serve_preset", "download_model", "adopt_served_model",
 })
 _VAULT_TOOLS = frozenset({"vault_get", "vault_unlock"})
 _BROWSER_RISKY = ("evaluate", "run_code", "file_upload")
@@ -211,10 +216,14 @@ def history_marks_for_summary(history: Iterable[Any]) -> List[str]:
 # ── Approval rules ───────────────────────────────────────────────────────────
 
 def _args(content: Any) -> Dict[str, Any]:
-    if isinstance(content, dict):
-        return content
+    """The arguments as the tool itself will read them.
+
+    Uses the tools' own parser: they also accept {"body": {...}}, and a rule
+    that only looked at the outer object would not see the real action.
+    """
+    from src.tool_implementations import _parse_tool_args
     try:
-        parsed = json.loads(content or "{}")
+        parsed = _parse_tool_args(content or "{}")
     except (TypeError, ValueError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
@@ -346,7 +355,8 @@ def approval_reason(
         return "This command would run on your computer, outside the sandbox."
 
     if name == "app_api":
-        path = unquote(str(args.get("path") or "")).lower()
+        from src.tool_implementations import _canonical_app_api_path
+        path = (_canonical_app_api_path(args.get("path")) or "").lower()
         if _http_method(content) != "GET" and "/email" in path:
             return "Changes to your email need your OK."
 
@@ -358,7 +368,7 @@ def approval_reason(
         if not args and str(content or "").strip():
             return after  # free-form arguments: can't tell, so ask
         return None if action in _READ_ACTIONS else after
-    if name in _VAULT_TOOLS:
+    if name in _VAULT_TOOLS or name in _HOST_MODEL_TOOLS:
         return after
     if name in ("api_call", "app_api"):
         if _http_method(content) != "GET":

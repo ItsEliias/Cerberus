@@ -4,6 +4,15 @@ function _el(id) {
   return document.getElementById(id);
 }
 
+function _esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function _symbol(currency) {
   const c = String(currency || 'GBP').toUpperCase();
   if (c === 'GBP') return '£';
@@ -38,16 +47,16 @@ function _renderFinanceGoal(goal, container) {
   if (!container || !goal) return;
   const pct = goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : 0;
   container.innerHTML = `
-    <div class="cerberus-goal-card" data-goal-id="${goal.id}">
+    <div class="cerberus-goal-card" data-goal-id="${_esc(goal.id)}">
       <div class="cerberus-goal-card-head">
-        <h3 class="cerberus-goal-card-title">${goal.title || 'Finance Goal'}</h3>
+        <h3 class="cerberus-goal-card-title">${_esc(goal.title || 'Finance Goal')}</h3>
         <span class="cerberus-goal-card-pct">${pct}%</span>
       </div>
-      <p class="cerberus-goal-card-amount">${_fmtMoney(goal.current, goal.currency)} / ${_fmtMoney(goal.target, goal.currency)}</p>
+      <p class="cerberus-goal-card-amount">${_esc(_fmtMoney(goal.current, goal.currency))} / ${_esc(_fmtMoney(goal.target, goal.currency))}</p>
       <div class="cerberus-goal-card-bar"><div class="cerberus-goal-card-bar-fill" style="width:${pct}%"></div></div>
       <div class="cerberus-goal-card-edit">
-        <label>Current <input type="number" class="cerberus-goal-input" data-field="current" value="${goal.current}" min="0" step="1" /></label>
-        <label>Target <input type="number" class="cerberus-goal-input" data-field="target" value="${goal.target}" min="1" step="1" /></label>
+        <label>Current <input type="number" class="cerberus-goal-input" data-field="current" value="${_esc(goal.current)}" min="0" step="1" /></label>
+        <label>Target <input type="number" class="cerberus-goal-input" data-field="target" value="${_esc(goal.target)}" min="1" step="1" /></label>
         <button type="button" class="cerberus-goal-save-btn">Save</button>
       </div>
     </div>

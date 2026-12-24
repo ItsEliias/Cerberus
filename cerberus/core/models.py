@@ -78,6 +78,10 @@ class Session:
     # chat_routes can apply the gateway tool allowlist without re-querying
     # the DB on every turn.
     is_gateway: bool = False
+    # True while the current turn runs in incognito ("Nobody") mode. Set by the
+    # chat route on every request and never stored: SessionManager keeps the
+    # messages of such a turn in memory only.
+    incognito: bool = False
 
     def __post_init__(self):
         if self.headers is None:

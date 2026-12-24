@@ -931,7 +931,7 @@ function _buildJobCard(job) {
         <button class="research-job-cancel" title="Cancel research">${_cancelIcon}</button>
       </div>
       <div class="research-job-phase">${phase}</div>
-      <div class="research-job-synapse-host${_synapseMinimized ? ' synapse-collapsed' : ''}" data-synapse-host="${job.id}"></div>
+      <div class="research-job-synapse-host${_synapseMinimized ? ' synapse-collapsed' : ''}" data-synapse-host="${_esc(job.id)}"></div>
       <div class="research-progress-bar"><div class="research-progress-fill" style="width:${pct}%"></div></div>
     `;
     card.querySelector('.research-job-cancel').addEventListener('click', (e) => {
@@ -1039,7 +1039,7 @@ function _buildJobCard(job) {
     card.innerHTML = `
       <div class="research-job-header">
         <span class="research-job-query">${_esc(job.query)}</span>${job.category ? `<span class="research-cat-badge">${_esc(job.category)}</span>` : ""}
-        <span class="research-job-status">${job.status}</span>
+        <span class="research-job-status">${_esc(job.status)}</span>
       </div>
       ${errMsg}
       <div class="research-job-actions">
@@ -1114,7 +1114,7 @@ function _renderResult(job) {
 
   const bodyCls = `research-job-report-body${cat ? ' research-body-' + cat : ''}`;
   if (_markdownModule) {
-    html += `<div class="${bodyCls}">${_markdownModule.renderContent(job.result)}</div>`;
+    html += `<div class="${bodyCls}">${_markdownModule.mdToHtml(job.result)}</div>`;
   } else {
     html += `<div class="${bodyCls}"><pre>${_esc(job.result)}</pre></div>`;
   }
@@ -1231,7 +1231,8 @@ async function _chatAboutResearch(researchId, btn) {
 function _esc(s) {
   const d = document.createElement('div');
   d.textContent = s || '';
-  return d.innerHTML;
+  // innerHTML leaves quotes alone; this is also used inside attributes.
+  return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function _safeSourceHref(raw) {
