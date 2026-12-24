@@ -15,6 +15,7 @@ Check these before updating. Your data is upgraded in place.
 - **From chat, the agent can no longer** add MCP servers that run a command (allow some with `CERBERUS_MCP_ALLOWED_COMMANDS`, or add them in Settings) or turn tools back on.
 - **Files the agent keeps live in `data/agent_workspace`.** Move files it saved directly in `data/` there if it should open them again.
 - **"Nobody" chats are kept in memory only.** Old chats with that name that still hold messages show up in the sidebar, so delete the ones you don't want.
+- **The code sandbox now makes its own key** instead of using one shared by every install. Run `docker compose up -d` once so the server and Cerberus both pick it up. If Cerberus runs on another machine than the server and you never set a key, copy `data/sandbox_api_key` from the server to Settings → Sandbox.
 - **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
 
 ### Added
