@@ -17,7 +17,7 @@ import sqlite3 as _sql3
 import email as email_mod
 import email.header
 import email.utils
-import smtplib
+from types import SimpleNamespace
 import json
 import re
 import html
@@ -36,12 +36,14 @@ from src.constants import DATA_DIR
 
 from src.llm_core import llm_call_async
 from src.upload_limits import read_upload_limited, EMAIL_COMPOSE_UPLOAD_MAX_BYTES
+from src.url_safety import env_blocks_private
 
 from routes.email_helpers import (
     _strip_think, _extract_reply, _apply_email_style_mechanics, require_owner, require_user, _assert_owns_account,
     _q, _attach_compose_uploads, _cleanup_compose_uploads,
     _load_settings, _save_settings, _get_email_config,
     _send_smtp_message, _smtp_security_mode,
+    _check_mail_hosts, _private_mail_hosts_blocked, PinnedSMTP, PinnedSMTP_SSL,
     _IMAP_TIMEOUT_SECONDS, _open_imap_connection,
     _imap_connect, _imap, _decode_header, _detect_sent_folder, _detect_drafts_folder,
     _extract_attachment_text, _list_attachments_from_msg,
@@ -2847,6 +2849,10 @@ def setup_email_routes():
         overwritten when a non-empty value is provided, so saving the form
         without retyping the password no longer wipes it.
         """
+        saved = await asyncio.to_thread(_get_email_config, None, owner)
+        host_error = await asyncio.to_thread(_check_mail_hosts, data, owner, SimpleNamespace(**saved))
+        if host_error:
+            return {"success": False, "error": host_error}
         # Automation flags stay in settings.json (they're global, not per-account)
         settings = _load_settings()
         for key in ["email_auto_summarize", "email_auto_reply", "email_auto_tag", "email_auto_spam", "email_auto_calendar"]:
@@ -2973,6 +2979,9 @@ def setup_email_routes():
         name = (data.get("name") or "").strip()
         if not name:
             return {"ok": False, "error": "name required"}
+        host_error = await asyncio.to_thread(_check_mail_hosts, data, owner)
+        if host_error:
+            return {"ok": False, "error": host_error}
         db = SessionLocal()
         try:
             row = EmailAccount(
@@ -3024,6 +3033,9 @@ def setup_email_routes():
             row = db.get(EmailAccount, account_id)
             if not row:
                 return {"ok": False, "error": "Account not found"}
+            host_error = await asyncio.to_thread(_check_mail_hosts, data, owner, row)
+            if host_error:
+                return {"ok": False, "error": host_error}
             # Simple fields
             for key in ("name", "imap_host", "imap_user", "smtp_host", "smtp_user", "from_address"):
                 if key in data:
@@ -3100,6 +3112,7 @@ def setup_email_routes():
         # (see _migrate_encrypt_email_passwords); decrypt before use so
         # the test actually sends the real password to the server.
         acc_id = body.get("account_id")
+        saved_hosts = SimpleNamespace(imap_host="", smtp_host="")
         if acc_id:
             _assert_owns_account(acc_id, owner)
             from core.database import SessionLocal, EmailAccount
@@ -3109,6 +3122,7 @@ def setup_email_routes():
                 row = db.get(EmailAccount, acc_id)
                 if not row:
                     return {"ok": False, "imap": {"ok": False, "error": "Account not found"}}
+                saved_hosts = SimpleNamespace(imap_host=row.imap_host, smtp_host=row.smtp_host)
                 saved_body = {
                     "imap_host": row.imap_host or "",
                     "imap_port": row.imap_port or 993,
@@ -3129,6 +3143,11 @@ def setup_email_routes():
                 body = saved_body
             finally:
                 db.close()
+
+        host_error = await asyncio.to_thread(_check_mail_hosts, body, owner, saved_hosts)
+        if host_error:
+            return {"ok": False, "imap": {"ok": False, "error": host_error}, "smtp": None}
+        private_blocked = await asyncio.to_thread(_private_mail_hosts_blocked, owner)
 
         imap_result = {"ok": False}
         smtp_result = None
@@ -3155,6 +3174,7 @@ def setup_email_routes():
                     imap_port,
                     starttls=imap_starttls,
                     timeout=_IMAP_TIMEOUT_SECONDS,
+                    block_private=private_blocked and imap_host != saved_hosts.imap_host,
                 )
                 try:
                     conn.login(imap_user, imap_pass)
@@ -3171,11 +3191,14 @@ def setup_email_routes():
             smtp_security = _smtp_security_mode({"smtp_security": body.get("smtp_security"), "smtp_port": smtp_port})
             smtp_user = (body.get("smtp_user") or imap_user).strip()
             smtp_pass = body.get("smtp_password") or imap_pass
+            smtp_block_private = env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS") or (
+                private_blocked and smtp_host != saved_hosts.smtp_host
+            )
             try:
                 if smtp_security == "ssl":
-                    smtp = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10)
+                    smtp = PinnedSMTP_SSL(smtp_host, smtp_port, timeout=10, block_private=smtp_block_private)
                 else:
-                    smtp = smtplib.SMTP(smtp_host, smtp_port, timeout=10)
+                    smtp = PinnedSMTP(smtp_host, smtp_port, timeout=10, block_private=smtp_block_private)
                     if smtp_security == "starttls":
                         smtp.starttls()
                 try:

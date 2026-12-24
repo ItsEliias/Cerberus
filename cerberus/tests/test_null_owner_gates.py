@@ -54,7 +54,6 @@ def _null_owner_stubs(monkeypatch):
         wm.WebhookManager = MagicMock()
         wm.validate_webhook_url = MagicMock()
         wm.validate_events = MagicMock()
-        sys.modules["src.webhook_manager"] = wm
         monkeypatch.setitem(sys.modules, "src.webhook_manager", wm)
 
 from fastapi import HTTPException

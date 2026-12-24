@@ -710,7 +710,6 @@ def setup_task_routes(task_scheduler) -> APIRouter:
     @router.put("/{task_id}")
     async def update_task(request: Request, task_id: str, req: TaskUpdate):
         user = _owner(request)
-        _check_model_choice(request, user, req.endpoint_url, req.model)
         db = SessionLocal()
         try:
             task = db.query(ScheduledTask).filter(ScheduledTask.id == task_id).first()
@@ -725,6 +724,12 @@ def setup_task_routes(task_scheduler) -> APIRouter:
                 req.task_type if req.task_type is not None else task.task_type,
                 req.action if req.action is not None else task.action,
                 writes_content=any(v is not None for v in (req.prompt, req.task_type, req.action)),
+            )
+            # The form sends every field back, so only judge a choice that changed.
+            _check_model_choice(
+                request, user,
+                req.endpoint_url if req.endpoint_url != task.endpoint_url else None,
+                req.model if req.model != task.model else None,
             )
 
             if req.name is not None:

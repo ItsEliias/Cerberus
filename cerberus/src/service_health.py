@@ -146,8 +146,8 @@ def _detail_for(category: str) -> str:
 
 def _http_get(url: str, timeout: float = _PROBE_TIMEOUT):
     """Single network entry point for the HTTP probes (monkeypatched in tests)."""
-    import httpx
-    return httpx.get(url, timeout=timeout)
+    from src.url_safety import safe_get
+    return safe_get(url, timeout=timeout, max_bytes=1_000_000)
 
 
 def _bounded_map(items: List[Any], worker: Callable[[int, Any], Dict[str, Any]],

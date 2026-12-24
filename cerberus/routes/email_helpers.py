@@ -14,7 +14,6 @@ and `email_pollers.py` (the background loops):
 
 import os
 import imaplib
-import smtplib
 import email as email_mod
 import email.header
 import email.utils
@@ -33,7 +32,9 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 from src.auth_helpers import _auth_disabled, get_current_user, is_direct_loopback
+from src.mail_transport import PinnedIMAP4, PinnedIMAP4_SSL, PinnedSMTP, PinnedSMTP_SSL
 from src.secret_storage import decrypt as _decrypt
+from src.url_safety import check_outbound_host, env_blocks_private
 
 logger = logging.getLogger(__name__)
 
@@ -55,20 +56,56 @@ def _send_smtp_message(cfg: dict, from_addr: str, recipients: list[str], message
     user = cfg.get("smtp_user") or ""
     password = cfg.get("smtp_password") or ""
     security = _smtp_security_mode(cfg)
+    private_blocked = env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS")
 
     if security == "ssl":
-        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+        with PinnedSMTP_SSL(host, port, timeout=timeout, block_private=private_blocked) as smtp:
             if user and password:
                 smtp.login(user, password)
             smtp.sendmail(from_addr, recipients, message)
         return
 
-    with smtplib.SMTP(host, port, timeout=timeout) as smtp:
+    with PinnedSMTP(host, port, timeout=timeout, block_private=private_blocked) as smtp:
         if security == "starttls":
             smtp.starttls()
         if user and password:
             smtp.login(user, password)
         smtp.sendmail(from_addr, recipients, message)
+
+
+def _private_mail_hosts_blocked(owner: str) -> bool:
+    """Whether ``owner`` may point a mail account at a private address.
+
+    The server connects to the host for them and reports how it went, so for
+    signed-in non-admins that would be a way to probe the LAN. A local mail
+    server is normal for the admin and in single-user mode.
+    EMAIL_BLOCK_PRIVATE_IPS=true blocks it for everyone, =false for no one.
+    """
+    configured = os.environ.get("EMAIL_BLOCK_PRIVATE_IPS", "").strip().lower()
+    if configured in ("true", "false"):
+        return configured == "true"
+    if not owner or _auth_disabled():
+        return False
+    from core.auth import AuthManager
+    auth = AuthManager()
+    return bool(auth.is_configured) and not auth.is_admin(owner)
+
+
+def _check_mail_hosts(data: dict, owner: str, saved=None) -> str | None:
+    """Judge the mail hosts in ``data`` before they are saved or tested. Returns
+    an error message, or None. Hosts unchanged from ``saved`` keep working."""
+    private_blocked = _private_mail_hosts_blocked(owner)
+    for field, label in (("imap_host", "IMAP"), ("smtp_host", "SMTP")):
+        host = str(data.get(field) or "").strip()
+        if not host or host == (getattr(saved, field, None) or ""):
+            continue
+        ok, reason = check_outbound_host(host, block_private=private_blocked)
+        # Being offline is no reason to refuse: every connection is judged again.
+        # Without private access the name has to prove itself now.
+        if not ok and (private_blocked or not reason.startswith("host does not resolve")):
+            logger.warning("Rejected %s host for owner=%r: %s", label, owner, reason)
+            return f"{label} host is not allowed or does not resolve"
+    return None
 
 
 def _friendly_email_auth_error(protocol: str, host: str, error: object) -> str:
@@ -731,11 +768,13 @@ def _coerce_imap_timeout_seconds(raw: str | None) -> int:
 _IMAP_TIMEOUT_SECONDS = _coerce_imap_timeout_seconds(os.environ.get("CERBERUS_IMAP_TIMEOUT_SECONDS"))
 
 
-def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int = _IMAP_TIMEOUT_SECONDS):
+def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int = _IMAP_TIMEOUT_SECONDS,
+                          block_private: bool = False):
     """Open an IMAP connection using the configured security mode."""
     port = int(port or 993)
+    block_private = block_private or env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS")
     if starttls:
-        conn = imaplib.IMAP4(host, port, timeout=timeout)
+        conn = PinnedIMAP4(host, port, timeout=timeout, block_private=block_private)
         try:
             conn.starttls()
         except Exception:
@@ -747,9 +786,9 @@ def _open_imap_connection(host: str, port: int, *, starttls: bool, timeout: int 
                 pass
             raise
     elif port == 993:
-        conn = imaplib.IMAP4_SSL(host, port, timeout=timeout)
+        conn = PinnedIMAP4_SSL(host, port, timeout=timeout, block_private=block_private)
     else:
-        conn = imaplib.IMAP4(host, port, timeout=timeout)
+        conn = PinnedIMAP4(host, port, timeout=timeout, block_private=block_private)
     try:
         conn.sock.settimeout(timeout)
     except Exception:

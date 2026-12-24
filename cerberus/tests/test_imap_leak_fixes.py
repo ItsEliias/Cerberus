@@ -281,7 +281,7 @@ def test_open_imap_connection_shuts_down_on_starttls_failure(monkeypatch):
     ))
     conn.starttls = MagicMock(side_effect=RuntimeError("STARTTLS rejected"))
 
-    monkeypatch.setattr(helpers.imaplib, "IMAP4", lambda *a, **kw: conn)
+    monkeypatch.setattr(helpers, "PinnedIMAP4", lambda *a, **kw: conn)
 
     raised = False
     try:
@@ -318,7 +318,7 @@ def test_mcp_imap_connect_shuts_down_on_login_failure(monkeypatch):
         "shutdown_calls", captured.get("shutdown_calls", 0) + 1))
     conn.login = MagicMock(side_effect=imaplib.IMAP4.error(b"AUTHENTICATE failed."))
     monkeypatch.setattr(srv, "_load_config", lambda *a, **kw: _cfg_imap(ssl=True))
-    monkeypatch.setattr(srv.imaplib, "IMAP4_SSL", lambda *a, **kw: conn)
+    monkeypatch.setattr(srv, "PinnedIMAP4_SSL", lambda *a, **kw: conn)
 
     raised = False
     try:
@@ -339,7 +339,7 @@ def test_mcp_imap_connect_shuts_down_on_starttls_failure(monkeypatch):
         "shutdown_calls", captured.get("shutdown_calls", 0) + 1))
     conn.starttls = MagicMock(side_effect=RuntimeError("STARTTLS rejected"))
     monkeypatch.setattr(srv, "_load_config", lambda *a, **kw: _cfg_imap(ssl=False, starttls=True))
-    monkeypatch.setattr(srv.imaplib, "IMAP4", lambda *a, **kw: conn)
+    monkeypatch.setattr(srv, "PinnedIMAP4", lambda *a, **kw: conn)
 
     raised = False
     try:
@@ -370,7 +370,7 @@ def test_mcp_smtp_connect_closes_on_login_failure(monkeypatch):
     conn.login = MagicMock(side_effect=Exception("SMTP auth failed"))
     monkeypatch.setattr(srv, "_load_config", lambda *a, **kw: _cfg_smtp("ssl"))
     monkeypatch.setattr(srv, "_smtp_ready", lambda cfg: True)
-    monkeypatch.setattr(srv.smtplib, "SMTP_SSL", lambda *a, **kw: conn)
+    monkeypatch.setattr(srv, "PinnedSMTP_SSL", lambda *a, **kw: conn)
 
     raised = False
     try:
@@ -392,7 +392,7 @@ def test_mcp_smtp_connect_closes_on_starttls_failure(monkeypatch):
     conn.starttls = MagicMock(side_effect=Exception("STARTTLS rejected"))
     monkeypatch.setattr(srv, "_load_config", lambda *a, **kw: _cfg_smtp("starttls"))
     monkeypatch.setattr(srv, "_smtp_ready", lambda cfg: True)
-    monkeypatch.setattr(srv.smtplib, "SMTP", lambda *a, **kw: conn)
+    monkeypatch.setattr(srv, "PinnedSMTP", lambda *a, **kw: conn)
 
     raised = False
     try:

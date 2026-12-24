@@ -56,6 +56,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
     try:
         import httpx
+        from src.url_safety import image_http_client
         from src.settings import load_settings, get_setting
         from src.ai_interaction import _resolve_model
 
@@ -98,7 +99,9 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         if is_gpt_image:
             payload["quality"] = quality if quality in ("low", "medium", "high", "auto") else "medium"
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0)) as client:
+        async with image_http_client(
+            timeout=httpx.Timeout(connect=30.0, read=300.0, write=30.0, pool=30.0), model_endpoint=True
+        ) as client:
             resp = await client.post(images_url, json=payload, headers=headers)
 
             if resp.status_code != 200:

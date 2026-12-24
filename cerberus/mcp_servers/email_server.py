@@ -7,8 +7,6 @@ Connects to local Dovecot IMAP and reads from the AI summary cache.
 """
 
 import asyncio
-import imaplib
-import smtplib
 import email
 import email.header
 import email.utils
@@ -32,6 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 server = Server("email")
 EMAIL_SOCKET_TIMEOUT = float(os.environ.get("EMAIL_SOCKET_TIMEOUT", "20"))
+from src.mail_transport import PinnedIMAP4, PinnedIMAP4_SSL, PinnedSMTP, PinnedSMTP_SSL
+from src.url_safety import env_blocks_private
 from src.constants import DATA_DIR as _DATA_DIR, APP_DB, EMAIL_CACHE_DB, SETTINGS_FILE as _SETTINGS_FILE, MAIL_ATTACHMENTS_DIR
 DATA_DIR = Path(_DATA_DIR)
 
@@ -287,16 +287,18 @@ def _imap_connect(account: str | None = None):
     the mailbox (None = default)."""
     cfg = _load_config(account)
     if cfg["imap_ssl"]:
-        conn = imaplib.IMAP4_SSL(
+        conn = PinnedIMAP4_SSL(
             cfg["imap_host"],
             cfg["imap_port"],
             timeout=EMAIL_SOCKET_TIMEOUT,
+            block_private=env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS"),
         )
     else:
-        conn = imaplib.IMAP4(
+        conn = PinnedIMAP4(
             cfg["imap_host"],
             cfg["imap_port"],
             timeout=EMAIL_SOCKET_TIMEOUT,
+            block_private=env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS"),
         )
         if cfg["imap_starttls"]:
             try:
@@ -844,10 +846,11 @@ def _smtp_connect(account=None, cfg=None):
     if security not in {"ssl", "starttls", "none"}:
         security = "starttls" if port == 587 else "ssl"
     if security == "starttls":
-        conn = smtplib.SMTP(
+        conn = PinnedSMTP(
             cfg["smtp_host"],
             port,
             timeout=EMAIL_SOCKET_TIMEOUT,
+            block_private=env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS"),
         )
         try:
             conn.starttls()
@@ -860,16 +863,18 @@ def _smtp_connect(account=None, cfg=None):
                 pass
             raise
     elif security == "ssl":
-        conn = smtplib.SMTP_SSL(
+        conn = PinnedSMTP_SSL(
             cfg["smtp_host"],
             port,
             timeout=EMAIL_SOCKET_TIMEOUT,
+            block_private=env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS"),
         )
     else:
-        conn = smtplib.SMTP(
+        conn = PinnedSMTP(
             cfg["smtp_host"],
             port,
             timeout=EMAIL_SOCKET_TIMEOUT,
+            block_private=env_blocks_private("EMAIL_BLOCK_PRIVATE_IPS"),
         )
     if cfg["smtp_user"] and cfg["smtp_password"]:
         try:

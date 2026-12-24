@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from typing import Optional, Dict, List, Tuple
 from src import model_settings
 from src.model_context import get_context_length, DEFAULT_CONTEXT
+from src.url_safety import AsyncPinnedTransport, model_block_private, model_get, model_post
 from urllib.parse import urlparse
 from src import prompt_cache
 
@@ -228,16 +229,25 @@ def _clear_host_dead(url: str) -> None:
 # repeat calls to api.anthropic.com / api.openai.com / openrouter skip the
 # 100-500ms TCP+TLS handshake. Lazy init so we bind to the running event loop.
 _http_client: Optional[httpx.AsyncClient] = None
+_public_http_client: Optional[httpx.AsyncClient] = None
 _http_limits = httpx.Limits(max_connections=100, max_keepalive_connections=30, keepalive_expiry=30.0)
+
+def _new_http_client(*, block_private: bool) -> httpx.AsyncClient:
+    from src.tls_overrides import llm_verify
+    return httpx.AsyncClient(transport=AsyncPinnedTransport(
+        block_private=block_private, verify=llm_verify(), limits=_http_limits,
+    ))
 
 def _get_http_client() -> httpx.AsyncClient:
     """Return process-wide AsyncClient. Per-request timeout is passed at call time."""
-    global _http_client
+    global _http_client, _public_http_client
+    if model_block_private():
+        # Kept apart so a warm connection to a LAN address is never reused here.
+        if _public_http_client is None or _public_http_client.is_closed:
+            _public_http_client = _new_http_client(block_private=True)
+        return _public_http_client
     if _http_client is None or _http_client.is_closed:
-        from src.tls_overrides import llm_verify
-        _http_client = httpx.AsyncClient(
-            limits=_http_limits, http2=False, verify=llm_verify(),
-        )
+        _http_client = _new_http_client(block_private=False)
     return _http_client
 
 def _get_cached_response(cache_key: str) -> Optional[str]:
@@ -1151,7 +1161,7 @@ def list_model_ids(
             from src.endpoint_resolver import build_models_url
 
             models_url = build_models_url(base_chat_url)
-        r = httpx.get(models_url, headers=h, timeout=timeout)
+        r = model_get(models_url, headers=h, timeout=timeout)
         r.raise_for_status()
         data = r.json()
         model_ids = [m.get("id") for m in (data.get("data") or []) if m.get("id")]
@@ -1166,7 +1176,7 @@ def list_model_ids(
         try:
             if ":11434" in base_chat_url or "ollama" in base_chat_url.lower():
                 root = base_chat_url.replace("/v1/chat/completions", "").replace("/chat/completions", "").rstrip("/")
-                r = httpx.get(root + "/api/tags", timeout=timeout)
+                r = model_get(root + "/api/tags", timeout=timeout)
                 r.raise_for_status()
                 return [m.get("name") or m.get("model") for m in (r.json().get("models") or []) if m.get("name") or m.get("model")]
         except Exception:
@@ -1260,7 +1270,7 @@ def llm_call(url: str, model: str, messages: List[Dict], temperature: float = LL
     model_settings.apply(payload, url, model)
     try:
         note_model_activity(target_url, model)
-        r = httpx.post(target_url, headers=h, json=payload, timeout=timeout)
+        r = model_post(target_url, headers=h, json=payload, timeout=timeout)
     except Exception as e:
         raise HTTPException(502, f"POST {target_url} failed: {e}")
     if not r.is_success:
