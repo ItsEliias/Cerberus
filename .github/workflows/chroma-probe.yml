@@ -1,0 +1,36 @@
+name: Chroma probe (temporary)
+on:
+  push:
+    branches: [scratch/chroma-volume-probe]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: cerberus
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6.0.3
+        with:
+          persist-credentials: false
+      - run: docker version --format '{{.Server.Version}}'; docker compose version
+      - name: Image
+        run: |
+          docker compose pull -q chromadb
+          docker image inspect chromadb/chroma:latest --format '{{json .RepoDigests}} {{json .Config}} {{.Created}}'
+          docker run --rm --entrypoint sh chromadb/chroma:latest -c 'cat /config.yaml; cat /etc/os-release | head -3; ls -la / /chroma /data 2>&1; id; which cp mv kill mountpoint grep pidof ps sh bash'
+      - name: Write, then replace the container
+        run: |
+          docker compose up -d chromadb
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8100/api/v2/heartbeat && break; sleep 1; done
+          curl -fs http://127.0.0.1:8100/api/v2/version
+          base=http://127.0.0.1:8100/api/v2/tenants/default_tenant/databases/default_database/collections
+          id=$(curl -fsS $base -H 'content-type: application/json' -d '{"name":"probe"}' | jq -r .id)
+          curl -fsS $base/$id/add -H 'content-type: application/json' -d '{"ids":["a"],"embeddings":[[1,2,3]],"documents":["kept"]}'
+          curl -fsS $base; echo
+          docker compose exec -T chromadb sh -c 'ls -laR /data /chroma/chroma; cat /proc/1/cmdline | tr "\0" " "; for p in /proc/[0-9]*; do echo $p $(tr "\0" " " < $p/cmdline); done'
+          docker diff $(docker compose ps -q chromadb)
+          echo "--- restart"; docker compose restart chromadb; sleep 4; curl -fsS $base; echo
+          echo "--- recreate"; docker compose up -d --force-recreate chromadb; sleep 4; curl -fsS $base; echo
