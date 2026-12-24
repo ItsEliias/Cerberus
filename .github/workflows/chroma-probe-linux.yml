@@ -1,0 +1,27 @@
+name: Chroma probe linux (temporary)
+on:
+  push:
+    branches: [scratch/chroma-volume-probe]
+    paths: [".github/workflows/chroma-probe-linux.yml"]
+permissions:
+  contents: read
+jobs:
+  same-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          base=http://127.0.0.1:8100/api/v2/tenants/default_tenant/databases/default_database/collections
+          wait_up() { for i in $(seq 60); do curl -fs http://127.0.0.1:8100/api/v2/heartbeat && return; sleep 1; done; return 1; }
+          python3 -m venv /tmp/old && /tmp/old/bin/pip install -q chromadb && /tmp/old/bin/pip show chromadb | head -2
+          mkdir -p data
+          nohup /tmp/old/bin/chroma run --host 127.0.0.1 --port 8100 --path "$PWD/data/chroma" >/tmp/old.log 2>&1 & 
+          wait_up
+          id=$(curl -fsS $base -H 'content-type: application/json' -d '{"name":"probe"}' | jq -r .id)
+          curl -fsS $base/$id/add -H 'content-type: application/json' -d '{"ids":["a"],"embeddings":[[1,2,3]],"documents":["kept without Docker"]}'
+          pkill -f 'chroma run'; sleep 3; ls data/chroma
+          curl -fsSL -o chroma https://github.com/chroma-core/chroma/releases/download/cli-1.4.4/chroma-linux; chmod +x chroma
+          nohup ./chroma run --host 127.0.0.1 --port 8100 --path "$PWD/data/chroma" >/tmp/new.log 2>&1 &
+          wait_up; ps aux | grep '[c]hroma run'
+          curl -fsS $base/$id/query -H 'content-type: application/json' -d '{"query_embeddings":[[1,2,3]],"n_results":1,"include":["documents"]}' | tee answer
+          grep -q 'kept without Docker' answer
