@@ -246,9 +246,7 @@ def setup_conference_room_routes() -> APIRouter:
         try:
             room = _get_room_or_404(db, room_id, owner)
             pids = json.loads(room.participant_ids or "[]")
-            agents = (
-                db.query(CerberusAgent).filter(CerberusAgent.id.in_(pids)).all()
-            ) if pids else []
+            agents = _room_agents(db, pids, owner)
             mode = getattr(room, "mode", None) or "routed"
             cap  = _effective_cap(room, agents, owner)
             # Snapshot ORM objects before db.commit() + db.close().
@@ -308,9 +306,7 @@ def setup_conference_room_routes() -> APIRouter:
         try:
             room = _get_room_or_404(db, room_id, owner)
             pids = json.loads(room.participant_ids or "[]")
-            agents = (
-                db.query(CerberusAgent).filter(CerberusAgent.id.in_(pids)).all()
-            ) if pids else []
+            agents = _room_agents(db, pids, owner)
             cap = _effective_cap(room, agents, owner)
             import types as _types
             agents = [
@@ -416,6 +412,18 @@ def _get_room_or_404(db, room_id: str, owner: str) -> ConferenceRoom:
     if room.owner != owner:
         raise HTTPException(403, "Not your room")
     return room
+
+
+def _room_agents(db, participant_ids: list, owner: str) -> list:
+    """The room's agents. ``participant_ids`` comes from the client, so an id
+    that belongs to another account is left out: running it would put that
+    account's private system prompt in this user's hands."""
+    if not participant_ids:
+        return []
+    q = db.query(CerberusAgent).filter(CerberusAgent.id.in_(participant_ids))
+    if owner:
+        q = q.filter(CerberusAgent.owner == owner)
+    return q.all()
 
 
 def _effective_cap(room, agents=None, owner=None) -> int:

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -46,7 +46,7 @@ from src.cerberus_reasoning_audit import run_reasoning_audit
 from src import wake_word
 from src.cerberus_workspace import load_workspace, relink_project, save_workspace, scan_workspace
 from core.middleware import require_admin
-from src.auth_helpers import get_current_user
+from src.auth_helpers import get_current_user, require_user
 from src.upload_limits import read_upload_limited
 
 logger = logging.getLogger(__name__)
@@ -206,14 +206,50 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+# Everything under /api/cerberus is one set of files for the whole install: the
+# owner's finances, goals, projects and reports, the workspace folder, and the
+# apps the desktop bridge may start. None of it is stored per account, so other
+# accounts only get the few routes below that expose none of it.
+_ANY_SIGNED_IN_USER = {
+    ("GET", "/api/cerberus/profile"),
+    ("GET", "/api/cerberus/setup/status"),
+    ("GET", "/api/cerberus/user-settings"),
+    ("GET", "/api/cerberus/voice/status"),
+    ("POST", "/api/cerberus/voice/transcribe"),
+    ("POST", "/api/cerberus/desktop/confirm-classify"),
+}
+
+
+def _require_install_owner(request: Request) -> None:
+    """Admin only, apart from ``_ANY_SIGNED_IN_USER``. API tokens are refused:
+    none of their scopes covers this data."""
+    require_user(request)
+    if (request.method, request.scope["route"].path) not in _ANY_SIGNED_IN_USER:
+        require_admin(request)
+
+
+def _is_install_owner(request: Request) -> bool:
+    try:
+        require_admin(request)
+    except HTTPException:
+        return False
+    return True
+
+
 def setup_cerberus_routes() -> APIRouter:
-    router = APIRouter(prefix="/api/cerberus", tags=["cerberus-os"])
+    router = APIRouter(
+        prefix="/api/cerberus",
+        tags=["cerberus-os"],
+        dependencies=[Depends(_require_install_owner)],
+    )
 
     @router.get("/profile")
     async def get_cerberus_profile(request: Request):
-        get_current_user(request)
         try:
-            return load_profile_bundle()
+            bundle = load_profile_bundle()
+            if not _is_install_owner(request):
+                bundle["profile"] = {}  # the owner's own details
+            return bundle
         except Exception as exc:
             logger.exception("[atlas] profile failed: %s", exc)
             return {"identity": {}, "profile": {}}
@@ -267,10 +303,13 @@ def setup_cerberus_routes() -> APIRouter:
 
     @router.get("/setup/status")
     async def get_cerberus_setup_status(request: Request):
-        get_current_user(request)
         try:
             from src.cerberus_ce_workspace import get_ce_setup_status
-            return get_ce_setup_status()
+            status = get_ce_setup_status()
+            if not _is_install_owner(request):
+                # Only an admin can finish setup; don't trap others in the wizard.
+                status.update(shouldShowWizard=False, needsSetup=False)
+            return status
         except Exception as exc:
             logger.exception("[atlas] setup status failed")
             return {

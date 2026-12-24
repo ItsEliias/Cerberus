@@ -18,7 +18,7 @@ from src.llm_core import llm_call_async, stream_llm, stream_llm_with_fallback
 from src.agent_loop import stream_agent_loop
 from src import agent_journal, agent_runs
 from src.model_context import estimate_tokens
-from src.chat_helpers import coerce_message_and_session
+from src.chat_helpers import check_message_length, coerce_message_and_session
 from src.endpoint_resolver import normalize_base as _normalize_base, build_chat_url
 from src.session_search import search_session_messages
 from src.prompt_security import untrusted_context_message
@@ -458,6 +458,11 @@ def setup_chat_routes(
 
         form_data = await request.form()
         message = form_data.get("message")
+        if isinstance(message, str):
+            # Same limit as validate_message(), which only runs further down:
+            # nothing should scan an oversized message before it is refused.
+            message = message.strip()
+            check_message_length(message)
         session = form_data.get("session")
         attachments = form_data.get("attachments")
         use_web = form_data.get("use_web")

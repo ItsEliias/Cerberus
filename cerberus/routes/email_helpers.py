@@ -164,8 +164,8 @@ def _strip_think(text: str) -> str:
     """
     if not text:
         return ""
-    from src.text_helpers import strip_think as _central, _THINK_CLOSED_RE, _THINK_OPEN_RE, _THINK_TAG_RE
-    had_think = bool(_THINK_CLOSED_RE.search(text) or _THINK_OPEN_RE.search(text) or _THINK_TAG_RE.search(text))
+    from src.text_helpers import has_think_tag, strip_think as _central
+    had_think = has_think_tag(text)
     return _central(text, prose=had_think, prompt_echo=True)
 
 

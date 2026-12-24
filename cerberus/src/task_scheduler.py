@@ -1188,7 +1188,9 @@ class TaskScheduler:
         import re as _re
         lines = []
         for line in raw.split("\n"):
-            line = line.strip()
+            # Subjects come from whoever sent the mail: no long runs of spaces and
+            # no endless line may reach the backtracking pattern below.
+            line = " ".join(line[:2000].split())
             if not line:
                 continue
             # Skip header lines like "📬 [INBOX] 856 emails..."

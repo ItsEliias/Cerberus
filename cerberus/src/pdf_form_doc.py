@@ -19,6 +19,8 @@ import re
 import uuid
 from typing import Any, Optional
 
+from src.text_scanning import iter_delimited
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +31,7 @@ _FRONT_MATTER_RE = re.compile(
 # Freeform annotation bullet — mirrors the JS regex in static/js/document.js.
 # Coords are page percentages (0–100); kind/lh are optional for backward compat.
 _ANNOTATION_RE = re.compile(
-    r'^[ \t]*-\s+(?P<value>.*?)\s*<!--\s*annotation\s+id=(?P<id>[\w-]+)\s+page=(?P<page>\d+)\s+x=(?P<x>[\d.]+)\s+y=(?P<y>[\d.]+)\s+w=(?P<w>[\d.]+)\s+h=(?P<h>[\d.]+)(?:\s+kind=(?P<kind>\w+))?(?:\s+lh=(?P<lh>[\d.]+))?\s*-->[ \t]*$',
+    r'^[ \t]*-\s+(?=\S)(?P<value>|\S(?:.*?\S)??)\s*<!--\s*annotation\s+id=(?P<id>[\w-]+)\s+page=(?P<page>\d+)\s+x=(?P<x>[\d.]+)\s+y=(?P<y>[\d.]+)\s+w=(?P<w>[\d.]+)\s+h=(?P<h>[\d.]+)(?:\s+kind=(?P<kind>\w+))?(?:\s+lh=(?P<lh>[\d.]+))?\s*-->[ \t]*$',
     re.MULTILINE,
 )
 
@@ -102,7 +104,7 @@ _PLAIN_FRONT_MATTER_RE = re.compile(
 #   - **label** [opts]: value <!-- field=NAME-ENC type=choice -->
 #   - [x] **label** <!-- field=NAME-ENC type=checkbox -->
 _FIELD_BULLET_RE = re.compile(
-    r'^\s*-\s+(?P<body>.*?)\s*<!--\s*field=(?P<name>[A-Za-z0-9_.%-]+)\s+type=(?P<type>\w+)\s*-->\s*$'
+    r'^\s*-\s+(?=\S)(?P<body>|\S(?:.*?\S)??)\s*<!--\s*field=(?P<name>[A-Za-z0-9_.%-]+)\s+type=(?P<type>\w+)\s*-->\s*$'
 )
 
 
@@ -131,8 +133,30 @@ def _decode_name(enc: str) -> str:
 # the FIRST ':**' / '**[' so a value that itself contains ':**' is preserved.
 # (The old [^*]+ refused to match any label with an asterisk and silently
 # dropped that field's value on export.)
-_TEXT_VALUE_RE = re.compile(r'\*\*.+?:\*\*\s*(?P<value>.*)$')
-_CHOICE_VALUE_RE = re.compile(r'\*\*.+?\*\*\s*\[[^\]]*\]\s*:\s*(?P<value>.*)$')
+_CHOICE_OPEN_RE = re.compile(r'\*\*\s*\[')
+_BRACKET_CLOSE_RE = re.compile(r'\]')
+_CHOICE_COLON_RE = re.compile(r'\s*:')
+
+
+def _text_value(body: str) -> str:
+    """The value in ``**label:** value``, or "" when the line lost its label."""
+    start = body.find("**")
+    end = body.find(":**", start + 3) if start >= 0 else -1
+    return body[end + 3:].strip() if end >= 0 else ""
+
+
+def _choice_value(body: str) -> str:
+    """The value in ``**label** [options]: value``, or ""."""
+    start = body.find("**")
+    if start < 0:
+        return ""
+    for opener, end in iter_delimited(body, _CHOICE_OPEN_RE, _BRACKET_CLOSE_RE, start + 3):
+        colon = _CHOICE_COLON_RE.match(body, end.end())
+        if colon:
+            return body[colon.end():].strip()
+    return ""
+
+
 _CHECKBOX_VALUE_RE = re.compile(r'^\s*\[(?P<state>[xX ])\]')
 
 _PLACEHOLDERS = {"_(empty)_", "_(not selected)_", "_(empty)_.", "_(unsigned)_"}
@@ -285,13 +309,9 @@ def parse_markdown_to_values(content: str) -> dict[str, Any]:
 
         raw = ""
         if ftype == "choice":
-            cm = _CHOICE_VALUE_RE.search(body)
-            if cm:
-                raw = cm.group("value").strip()
+            raw = _choice_value(body)
         else:
-            tm = _TEXT_VALUE_RE.search(body)
-            if tm:
-                raw = tm.group("value").strip()
+            raw = _text_value(body)
 
         if raw in _PLACEHOLDERS:
             raw = ""

@@ -3,6 +3,7 @@ import logging
 import re
 import json
 from src.constants import MAX_READ_CHARS
+from src.text_scanning import iter_delimited, iter_sections
 
 logger = logging.getLogger(__name__)
 
@@ -110,13 +111,13 @@ def _sniff_doc_language(text: str) -> str:
     if first.startswith("#!"):
         return "python" if "python" in first else "bash"
     # Code by strong leading signals (line-anchored so prose with stray words won't match)
-    if _re2.search(r"(?m)^\s*(def \w|class \w|import \w|from \w[\w.]* import )", s):
+    if _re2.search(r"(?m)^[^\S\n]*(def \w|class \w|import \w|from \w[\w.]* import )", s):
         return "python"
-    if _re2.search(r"(?m)^\s*(function \w|const \w|let \w|export |import .* from )", s):
+    if _re2.search(r"(?m)^[^\S\n]*(function \w|const \w|let \w|export |import .* from )", s):
         return "javascript"
-    if _re2.search(r"(?mi)^\s*(select .* from |create table |insert into |update \w)", s):
+    if _re2.search(r"(?mi)^[^\S\n]*(select .* from |create table |insert into |update \w)", s):
         return "sql"
-    if _re2.search(r"(?m)^[.#]?[\w-]+\s*\{[^{}]*:[^{}]*;", s):
+    if _re2.search(r"(?m)^[.#]?[\w-]+\s*\{[^{}:]*:[^{};]*;", s):
         return "css"
     return "markdown"
 
@@ -186,23 +187,29 @@ def _parse_tool_args(content):
         args = args["body"]
     return args
 
+def _first_element(text: str, tag: str) -> Optional[str]:
+    """The stripped text of the first complete ``<tag>...</tag>``, or None."""
+    open_re = re.compile(rf"<{tag}>", re.IGNORECASE)
+    close_re = re.compile(rf"</{tag}>", re.IGNORECASE)
+    for om, cm in iter_delimited(text, open_re, close_re):
+        return text[om.end():cm.start()].strip()
+    return None
+
 def parse_edit_blocks(content: str) -> list:
     """Parse <<<FIND>>>...<<<REPLACE>>>...<<<END>>> blocks."""
     edits = []
-    pattern = r'<<<FIND>>>\n(.*?)\n<<<REPLACE>>>\n(.*?)\n<<<END>>>'
-    for m in re.finditer(pattern, content, re.DOTALL):
-        edits.append({"find": m.group(1), "replace": m.group(2)})
+    markers = ("<<<FIND>>>\n", "\n<<<REPLACE>>>\n", "\n<<<END>>>")
+    for find_text, replace_text in iter_sections(content, markers):
+        edits.append({"find": find_text, "replace": replace_text})
     return edits
 
 def parse_suggest_blocks(content: str) -> list:
     """Parse <<<FIND>>>...<<<SUGGEST>>>...<<<REASON>>>...<<<END>>> blocks."""
     suggestions = []
     _skip_phrases = ["no change", "clear", "fine as", "looks good", "no improvement", "keep as"]
-    pattern = r'<<<FIND>>>\n(.*?)\n<<<SUGGEST>>>\n(.*?)\n<<<REASON>>>\n(.*?)\n<<<END>>>'
-    for m in re.finditer(pattern, content, re.DOTALL):
-        find_text = m.group(1)
-        replace_text = m.group(2)
-        reason = m.group(3).strip()
+    markers = ("<<<FIND>>>\n", "\n<<<SUGGEST>>>\n", "\n<<<REASON>>>\n", "\n<<<END>>>")
+    for find_text, replace_text, reason in iter_sections(content, markers):
+        reason = reason.strip()
         # Skip no-op suggestions where find == replace or reason says no change
         if find_text.strip() == replace_text.strip():
             continue
@@ -241,13 +248,13 @@ class CreateDocumentTool:
         title = None
         language = None
         content = None
-        mt = _re.search(r"<title>\s*(.*?)\s*</title>", raw, _re.DOTALL | _re.IGNORECASE)
-        ml = _re.search(r"<language>\s*(.*?)\s*</language>", raw, _re.DOTALL | _re.IGNORECASE)
-        mc = _re.search(r"<content>\s*(.*?)\s*</content>", raw, _re.DOTALL | _re.IGNORECASE)
-        if mt or mc:
-            title = mt.group(1).strip() if mt else None
-            language = ml.group(1).strip().lower() if ml else None
-            content = mc.group(1) if mc else None
+        xml_title, xml_language, xml_content = (
+            _first_element(raw, tag) for tag in ("title", "language", "content")
+        )
+        if xml_title is not None or xml_content is not None:
+            title = xml_title
+            language = xml_language.lower() if xml_language is not None else None
+            content = xml_content
 
         # Fall back to line-based parsing. First strip any stray XML-ish tags.
         if title is None or content is None:

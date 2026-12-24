@@ -18,6 +18,10 @@ from src.research_utils import strip_thinking, is_low_quality
 
 from src.goal_based_extractor import EXTRACTOR_SYSTEM
 from src.prompt_security import untrusted_context_message
+from src.text_scanning import iter_delimited, outer_span
+
+_ARRAY_OPEN_RE = re.compile(r"\[")
+_ARRAY_CLOSE_RE = re.compile(r"\]")
 
 logger = logging.getLogger(__name__)
 
@@ -804,7 +808,7 @@ class DeepResearcher:
         text = text.strip()
         if text.startswith("```"):
             text = re.sub(r'^```(?:json)?\s*', '', text)
-            text = re.sub(r'\s*```$', '', text)
+            text = text.removesuffix("```")
         return text.strip()
 
     def _parse_json_array(self, text: str) -> List[str]:
@@ -829,10 +833,10 @@ class DeepResearcher:
                 return complete_items
 
         # Greedy match to capture the full outermost array
-        match = re.search(r'\[[\s\S]*\]', text)
-        if match:
+        outer = outer_span(text, '[', ']')
+        if outer:
             try:
-                parsed = json.loads(match.group())
+                parsed = json.loads(outer)
                 if isinstance(parsed, list):
                     return [str(item) for item in parsed]
             except json.JSONDecodeError:
@@ -843,9 +847,9 @@ class DeepResearcher:
         # above spans them all and fails to parse, so scan non-greedily and
         # keep the LAST parseable array, which is the model's actual answer.
         last_parsed = None
-        for m in re.finditer(r'\[[\s\S]*?\]', text):
+        for om, cm in iter_delimited(text, _ARRAY_OPEN_RE, _ARRAY_CLOSE_RE):
             try:
-                parsed = json.loads(m.group())
+                parsed = json.loads(text[om.start():cm.end()])
                 if isinstance(parsed, list):
                     last_parsed = parsed
             except json.JSONDecodeError:
@@ -875,10 +879,10 @@ class DeepResearcher:
             pass
 
         # Greedy match to capture the full outermost object
-        match = re.search(r'\{[\s\S]*\}', text)
-        if match:
+        outer = outer_span(text, '{', '}')
+        if outer:
             try:
-                return json.loads(match.group())
+                return json.loads(outer)
             except json.JSONDecodeError:
                 pass
 

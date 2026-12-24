@@ -9,6 +9,7 @@ import httpx
 
 from core.atomic_io import SECRET_FILE_MODE, atomic_write_json, set_aside_unreadable_json
 from src.secret_storage import can_decrypt, decrypt, encrypt, is_encrypted, may_upgrade_plaintext
+from src.text_scanning import drop_tags
 from src.constants import DATA_DIR, INTEGRATIONS_FILE, SETTINGS_FILE
 from src.url_safety import AsyncPinnedTransport, env_blocks_private
 
@@ -323,7 +324,7 @@ def delete_integration(integration_id: str) -> bool:
 
 def _strip_html_tags(html: str) -> str:
     """Rough HTML tag stripping."""
-    text = re.sub(r"<[^>]+>", "", html)
+    text = drop_tags(html)
     text = re.sub(r"\s+", " ", text).strip()
     return text
 

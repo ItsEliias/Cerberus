@@ -197,8 +197,9 @@ def setup_git_routes() -> APIRouter:
         request: Request, body: GitSummariseBody,
     ) -> Dict[str, Any]:
         owner = require_user(request)
-        if body.repo_path and body.repo_path.strip():
-            # Any other repository on the host is for admins only.
+        # The default is this app's own checkout. Any other path would let an
+        # account read the history of every repository on the machine.
+        if (body.repo_path or "").strip():
             require_admin(request)
         repo_path = _validate_repo_path(body.repo_path)
         branch = _validate_branch(body.branch)

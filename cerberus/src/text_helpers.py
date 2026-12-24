@@ -15,33 +15,29 @@ from __future__ import annotations
 
 import re
 
+from src.text_scanning import iter_tags, sub_delimited, sub_tags
+
 _THINK_TAG_NAME = r"(?:think(?:ing)?|thought|reason(?:ing)?|scratchpad)"
 
-# Closed reasoning blocks. Multi-pass loop in `strip_think` handles nested
-# `<think><think>...</think></think>` patterns some models emit.
-_THINK_CLOSED_RE = re.compile(rf"<{_THINK_TAG_NAME}(?:\s+[^>]*)?>[\s\S]*?</{_THINK_TAG_NAME}>\s*", re.IGNORECASE)
-# Orphan opening or closing tags that survive after the closed-pass.
-_THINK_TAG_RE = re.compile(rf"</?{_THINK_TAG_NAME}[^>]*>\s*", re.IGNORECASE)
-# Dangling opener anywhere in the response with no closer — strip everything
-# from `<think>` to the end of string.
-_THINK_OPEN_RE = re.compile(rf"<{_THINK_TAG_NAME}(?:\s+[^>]*)?>[\s\S]*$", re.IGNORECASE)
+# Model output is untrusted, so these are only ever the start of a tag or one
+# whole tag: `src.text_scanning` pairs them up in a single forward pass. One
+# pattern spanning `<think ...>...</think>` takes quadratic time on output full
+# of openers.
+_THINK_OPEN_RE = re.compile(rf"<{_THINK_TAG_NAME}>", re.IGNORECASE)
+_THINK_CLOSE_RE = re.compile(rf"</{_THINK_TAG_NAME}>\s*", re.IGNORECASE)
+# Any opening or closing tag, whatever follows the name.
+_THINK_TAG_HEAD_RE = re.compile(rf"</?{_THINK_TAG_NAME}", re.IGNORECASE)
 # Streaming models occasionally emit `<thinking time="0.42">`-style attributes.
-# Normalize to a plain `<think>` so the regexes above catch them.
-_THINK_ATTR_RE = re.compile(rf"<{_THINK_TAG_NAME}\s+[^>]*>", re.IGNORECASE)
-_THINK_ATTR_CLOSE_RE = re.compile(rf"</{_THINK_TAG_NAME}\s+[^>]*>", re.IGNORECASE)
+# Normalize to a plain `<think>` so the patterns above catch them.
+_THINK_ATTR_HEAD_RE = re.compile(rf"<{_THINK_TAG_NAME}(?=\s)", re.IGNORECASE)
+_THINK_ATTR_CLOSE_HEAD_RE = re.compile(rf"</{_THINK_TAG_NAME}(?=\s)", re.IGNORECASE)
 _GEMMA_THOUGHT_OPEN_RE = re.compile(r"<\|channel>thought\s*\n?[\s\S]*$", re.IGNORECASE)
-_GEMMA_RESPONSE_CHANNEL_RE = re.compile(
-    r"<\|channel>response\s*\n?([\s\S]*?)<channel\|>",
-    re.IGNORECASE,
-)
 _GEMMA_RESPONSE_OPEN_RE = re.compile(r"<\|channel>response\s*\n?", re.IGNORECASE)
 _GEMMA_CHANNEL_CLOSE_RE = re.compile(r"<channel\|>", re.IGNORECASE)
-_THOUGHT_TAG_OPEN_RE = re.compile(r"<thought(\s+[^>]*)?>", re.IGNORECASE)
+_THOUGHT_TAG_HEAD_RE = re.compile(r"<thought(?=[\s>])", re.IGNORECASE)
 _THOUGHT_TAG_CLOSE_RE = re.compile(r"</thought>", re.IGNORECASE)
-_GEMMA_THOUGHT_CHANNEL_CAPTURE_RE = re.compile(
-    r"<\|channel>thought\s*\n?([\s\S]*?)<channel\|>\s*",
-    re.IGNORECASE,
-)
+_GEMMA_THOUGHT_START_RE = re.compile(r"<\|channel>thought\s*", re.IGNORECASE)
+_GEMMA_THOUGHT_END_RE = re.compile(r"<channel\|>\s*", re.IGNORECASE)
 # Qwen and a few other models prefix the response with a "Thinking Process:"
 # block before the real answer.
 _QWEN_THINKING_RE = re.compile(
@@ -103,18 +99,33 @@ def normalize_thinking_markup(text: str) -> str:
     """
     if not text:
         return text
-    out = _THOUGHT_TAG_OPEN_RE.sub(lambda m: "<think" + (m.group(1) or "") + ">", text)
+    out = sub_tags(text, _THOUGHT_TAG_HEAD_RE, lambda _head, attrs: f"<think{attrs}>")
     out = _THOUGHT_TAG_CLOSE_RE.sub("</think>", out)
 
-    def _replace_gemma_thought(match: re.Match) -> str:
-        thought = match.group(1).strip()
+    def _replace_gemma_thought(inner: str) -> str:
+        thought = inner.strip()
         return f"<think>{thought}</think>\n" if thought else ""
 
-    out = _GEMMA_THOUGHT_CHANNEL_CAPTURE_RE.sub(_replace_gemma_thought, out)
-    out = _GEMMA_RESPONSE_CHANNEL_RE.sub(lambda m: m.group(1), out)
+    out = sub_delimited(out, _GEMMA_THOUGHT_START_RE, _GEMMA_THOUGHT_END_RE, _replace_gemma_thought)
+    out = sub_delimited(out, _GEMMA_RESPONSE_OPEN_RE, _GEMMA_CHANNEL_CLOSE_RE, lambda inner: inner)
     out = _GEMMA_RESPONSE_OPEN_RE.sub("", out)
     out = _GEMMA_CHANNEL_CLOSE_RE.sub("", out)
     return out
+
+
+_PLAIN_THINK_OPEN_RE = re.compile(r"<think(?:ing)?>", re.IGNORECASE)
+_PLAIN_THINK_CLOSE_RE = re.compile(r"</think(?:ing)?>", re.IGNORECASE)
+
+
+def strip_closed_think(text: str) -> str:
+    """Remove complete ``<think>...</think>`` blocks and nothing else: a block
+    that was never closed and a stray closing tag both stay."""
+    return sub_delimited(text or "", _PLAIN_THINK_OPEN_RE, _PLAIN_THINK_CLOSE_RE)
+
+
+def has_think_tag(text: str) -> bool:
+    """Whether the text holds any opening or closing reasoning tag."""
+    return next(iter_tags(text or "", _THINK_TAG_HEAD_RE), None) is not None
 
 
 def strip_think(text: str, *, prose: bool = False, prompt_echo: bool = True) -> str:
@@ -147,16 +158,21 @@ def strip_think(text: str, *, prose: bool = False, prompt_echo: bool = True) -> 
     text = normalize_thinking_markup(text)
     text = _GEMMA_THOUGHT_OPEN_RE.sub("", text)
     # Normalize attributes so the closed/open regexes can catch them.
-    text = _THINK_ATTR_RE.sub("<think>", text)
-    text = _THINK_ATTR_CLOSE_RE.sub("</think>", text)
-    # Multi-pass for nested blocks.
-    prev = None
-    out = text
-    while prev != out:
-        prev = out
-        out = _THINK_CLOSED_RE.sub("", out)
-    out = _THINK_OPEN_RE.sub("", out)
-    out = _THINK_TAG_RE.sub("", out)
+    out = sub_tags(text, _THINK_ATTR_CLOSE_HEAD_RE, lambda _head, _attrs: "</think>")
+    # One pass takes out every block, nested ones included. More are needed only
+    # when removing a block joins the halves of another tag around it, so a
+    # small cap is plenty and keeps crafted output from asking for thousands.
+    for _ in range(5):
+        prev = out = sub_tags(out, _THINK_ATTR_HEAD_RE, lambda _head, _attrs: "<think>")
+        out = sub_delimited(out, _THINK_OPEN_RE, _THINK_CLOSE_RE)
+        if out == prev:
+            break
+    # Dangling opener with no closer: drop everything from it onwards.
+    dangling = _THINK_OPEN_RE.search(out)
+    if dangling:
+        out = out[:dangling.start()]
+    # Orphan tags that survive.
+    out = sub_tags(out, _THINK_TAG_HEAD_RE, lambda _head, _attrs: "", eat_space=True)
     if prompt_echo:
         out = _QWEN_THINKING_RE.sub("", out)
         for _re in _PROMPT_ECHO_RES:

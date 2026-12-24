@@ -18,14 +18,15 @@ UPLOADS_DIR = PERSONAL_UPLOADS_DIR
 logger = logging.getLogger(__name__)
 
 
-def _personal_upload_dir_for_owner(owner: str | None) -> str:
+def _personal_upload_dir_for_owner(owner: str | None, *, create: bool = True) -> str:
     """Return the per-owner upload directory used for direct RAG uploads."""
     owner_segment = secure_filename((owner or "local").strip())[:80] or "local"
     upload_dir = os.path.abspath(os.path.join(UPLOADS_DIR, owner_segment))
     base_abs = os.path.abspath(UPLOADS_DIR)
     if os.path.commonpath([upload_dir, base_abs]) != base_abs:
         raise ValueError("Unsafe upload owner path")
-    os.makedirs(upload_dir, exist_ok=True)
+    if create:
+        os.makedirs(upload_dir, exist_ok=True)
     return upload_dir
 
 
@@ -80,7 +81,22 @@ def setup_personal_routes(personal_docs_manager, rag_manager, rag_available):
         if not in_base:
             raise HTTPException(403, "Directory must be inside personal documents")
         return resolved
-    
+
+    def _resolve_removable_dir(directory: str) -> str:
+        """Resolve the directory a caller may drop from the index.
+
+        Direct uploads are tracked under PERSONAL_UPLOADS_DIR, which is outside
+        PERSONAL_DIR, so a directory that is tracked right now stays removable.
+        Anything else has to resolve inside PERSONAL_DIR, same as adding one;
+        otherwise ``/`` would match, and drop, every user's indexed chunks.
+        """
+        tracked = getattr(personal_docs_manager, "get_indexed_directories", None)
+        if directory and callable(tracked):
+            requested = os.path.abspath(directory)
+            if requested in {os.path.abspath(d) for d in tracked()}:
+                return requested
+        return _resolve_allowed_personal_dir(directory)
+
     @router.get("")
     def api_personal_list(owner: str = Depends(require_user), _admin: None = Depends(require_admin)):
         """Enhanced version that includes directories"""
@@ -160,8 +176,7 @@ def setup_personal_routes(personal_docs_manager, rag_manager, rag_available):
             JSON response confirming removal
         """
         try:
-            if not directory:
-                raise HTTPException(400, "Directory path is required")
+            directory = _resolve_removable_dir(directory)
 
             logger.info(f"Removing directory from RAG: {directory}")
 
@@ -272,11 +287,17 @@ def setup_personal_routes(personal_docs_manager, rag_manager, rag_available):
                 except Exception as e:
                     logger.warning(f"RAG removal failed for {filepath}: {e}")
 
-            # Delete file from disk if it's in uploads dir
+            # Delete file from disk only if it's in the caller's own uploads
+            # dir, not the shared root, so one admin can't delete another
+            # user's upload by path. With auth off there is one user and no
+            # owner name, so the whole uploads root is theirs. realpath, so a
+            # symlinked subdirectory can't lead the delete outside.
             deleted_from_disk = False
             try:
-                abs_target = os.path.abspath(filepath)
-                base_abs = os.path.abspath(UPLOADS_DIR)
+                abs_target = os.path.realpath(filepath)
+                base_abs = os.path.realpath(
+                    _personal_upload_dir_for_owner(owner, create=False) if owner else UPLOADS_DIR
+                )
                 in_uploads = (
                     abs_target == base_abs
                     or os.path.commonpath([abs_target, base_abs]) == base_abs

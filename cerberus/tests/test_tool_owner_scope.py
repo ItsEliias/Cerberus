@@ -99,7 +99,10 @@ def test_manage_research_is_scoped_to_the_owner(research):
     assert _research("alice", action="delete", id="alice")["exit_code"] == 0
 
 
-def test_manage_research_single_user_sees_everything(research):
+def test_manage_research_single_user_sees_everything(research, monkeypatch):
+    # No owner while accounts are on is not single-user mode: show nothing.
+    assert "q-alice" not in _research(None, action="list")["output"]
+    monkeypatch.setenv("AUTH_ENABLED", "false")
     listing = _research(None, action="list")["output"]
     assert "q-alice" in listing and "q-legacy" in listing
 
