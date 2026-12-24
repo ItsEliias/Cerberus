@@ -2969,7 +2969,7 @@ def _lock_down_secret_files():
     names = (
         ".app_key", ".key", "api_keys.json", "auth.json", "sessions.json", "settings.json",
         "user_prefs.json", "integrations.json", "vault.json", "embedding_endpoint.json",
-        "cookbook_state.json", "desktop_settings.json", "scheduled_emails.db", "email_cache.db",
+        "cookbook_state.json", "desktop_settings.json", "sandbox_api_key", "scheduled_emails.db", "email_cache.db",
     )
     paths = [data / name for name in names]
     paths += (data / "mcp_oauth").glob("**/*.json")
