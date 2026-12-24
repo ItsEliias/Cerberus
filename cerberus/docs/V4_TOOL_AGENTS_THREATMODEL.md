@@ -401,3 +401,21 @@ The following will not be implemented until a separate threat model is reviewed:
 4. When ORCHESTRATOR delegates a task to CODER via `manage_tasks`, does CODER's tool policy
    come from the task record or from the agent DB record? Must be agent DB record — task
    content is not trusted.
+
+---
+
+## Sandboxed browser
+
+`src/agent_tools/sandbox_browser.py` runs Playwright MCP and Chromium in a
+sandbox per chat. There is no host fallback.
+
+- **Network:** default allow, with every IANA special-purpose range denied at
+  packet level. Deny rules are checked before addresses learned from DNS, so a
+  name that resolves to a private address doesn't get through. The sidecar's
+  mode and rules are read back before first use, and the sandbox is deleted if
+  they differ.
+- **Credentials:** stored sandbox credentials are never attached to it.
+- **Reach:** the Playwright MCP port listens on the sandbox's loopback only.
+- **Not covered:** a page can still receive anything the agent types into it,
+  and your own public address counts as public. Chromium's process sandbox is
+  off, so the container is the wall between a hostile page and Docker.

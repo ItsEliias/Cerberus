@@ -873,6 +873,19 @@ async def execute_tool_block(
     elif tool == "vault_unlock":
         desc = "vault_unlock"
         result = await do_vault_unlock(content, owner=owner)
+    elif tool.startswith("mcp__builtin_browser__"):
+        # Runs in this chat's own sandbox, never through a host process.
+        from src.agent_tools import sandbox_browser
+        try:
+            args = json.loads(content) if content.strip() else {}
+        except (json.JSONDecodeError, TypeError):
+            args = {}
+        name = tool[len(sandbox_browser.TOOL_PREFIX):]
+        desc = f"browser: {name}"
+        result = await sandbox_browser.call_browser_tool(
+            sandbox_browser.browser_key(session_id, owner), name,
+            args if isinstance(args, dict) else {},
+        )
     elif tool.startswith("mcp__"):
         # MCP tool dispatch
         mcp = get_mcp_manager()

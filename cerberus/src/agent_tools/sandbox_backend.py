@@ -214,24 +214,23 @@ def _build_network_policy(extra_hosts: Iterable[str] = ()):
     return NetworkPolicy(defaultAction="deny", egress=rules)
 
 
-@asynccontextmanager
-async def open_sandbox(
+async def create_sandbox(
     *,
-    image: Optional[str] = None,
+    image: str,
+    policy,
     env: Optional[dict] = None,
-    vault=None,
-) -> AsyncIterator:
+    timeout_s: int = SANDBOX_TIMEOUT_S,
+    **options,
+):
     """
-    Async context manager that creates a sandbox, yields it, and tears it down.
+    Create a sandbox and return the SDK object. The caller must kill() and
+    close() it; prefer open_sandbox() unless the sandbox has to outlive one call.
 
-    Usage::
-
-        async with open_sandbox() as sbx:
-            result = await sbx.commands.run("echo hello")
-
-    Raises SandboxUnavailableError if the server is unreachable or the SDK is
-    not installed.
+    ``policy`` is required, because without one the server starts the sandbox
+    with open egress. Every failure raises SandboxUnavailableError.
     """
+    if policy is None:
+        raise SandboxUnavailableError("sandbox: a network policy is required")
     try:
         from opensandbox.sandbox import Sandbox
         from opensandbox.exceptions import SandboxException
@@ -239,39 +238,15 @@ async def open_sandbox(
         raise SandboxUnavailableError(
             "opensandbox package is not installed"
         ) from exc
-
     config = _build_connection_config()
-    if vault is None:
-        vault = _load_vault()
-    policy = _build_network_policy(vault.hosts)
-    _image = image or SANDBOX_IMAGE
-    _timeout = timedelta(seconds=SANDBOX_TIMEOUT_S)
-
-    # Only passed when needed, so sandboxes without credentials don't get their
-    # HTTPS traffic decrypted by the sidecar.
-    vault_args = {}
-    if vault:
-        try:
-            from opensandbox.models.sandboxes import CredentialProxyConfig
-        except ImportError as exc:
-            raise SandboxUnavailableError(
-                "sandbox credentials need opensandbox 1.1 or newer"
-            ) from exc
-        vault_args["credential_proxy"] = CredentialProxyConfig(enabled=True)
-
-    logger.debug(
-        "sandbox: creating sandbox image=%s timeout=%ss egress=%s",
-        _image, SANDBOX_TIMEOUT_S, EGRESS_ALLOWLIST or "[]",
-    )
-
     try:
-        sandbox = await Sandbox.create(
-            _image,
+        return await Sandbox.create(
+            image,
             connection_config=config,
-            timeout=_timeout,
-            env={**vault.env, **(env or {})},
+            timeout=timedelta(seconds=timeout_s),
+            env=env or {},
             network_policy=policy,
-            **vault_args,
+            **options,
         )
     except SandboxException as exc:
         hint = ""
@@ -291,6 +266,54 @@ async def open_sandbox(
             "server: start Docker, then enable and point the sandbox at it in "
             "Settings → Sandbox (SANDBOX_URL)."
         ) from exc
+
+
+@asynccontextmanager
+async def open_sandbox(
+    *,
+    image: Optional[str] = None,
+    env: Optional[dict] = None,
+    vault=None,
+) -> AsyncIterator:
+    """
+    Async context manager that creates a sandbox, yields it, and tears it down.
+
+    Usage::
+
+        async with open_sandbox() as sbx:
+            result = await sbx.commands.run("echo hello")
+
+    Raises SandboxUnavailableError if the server is unreachable or the SDK is
+    not installed.
+    """
+    if vault is None:
+        vault = _load_vault()
+    policy = _build_network_policy(vault.hosts)
+    _image = image or SANDBOX_IMAGE
+
+    # Only passed when needed, so sandboxes without credentials don't get their
+    # HTTPS traffic decrypted by the sidecar.
+    vault_args = {}
+    if vault:
+        try:
+            from opensandbox.models.sandboxes import CredentialProxyConfig
+        except ImportError as exc:
+            raise SandboxUnavailableError(
+                "sandbox credentials need opensandbox 1.1 or newer"
+            ) from exc
+        vault_args["credential_proxy"] = CredentialProxyConfig(enabled=True)
+
+    logger.debug(
+        "sandbox: creating sandbox image=%s timeout=%ss egress=%s",
+        _image, SANDBOX_TIMEOUT_S, EGRESS_ALLOWLIST or "[]",
+    )
+
+    sandbox = await create_sandbox(
+        image=_image,
+        policy=policy,
+        env={**vault.env, **(env or {})},
+        **vault_args,
+    )
 
     # Leaving `async with sandbox` closes the SDK's HTTP client, so the remote
     # container has to be killed before that or the call can't be sent.

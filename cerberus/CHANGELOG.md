@@ -20,6 +20,9 @@ Check these before updating. Your data is upgraded in place.
 - **Document search data in Docker now survives an update.** It used to sit inside the ChromaDB container, so replacing that container emptied it. A plain `docker compose up -d` copies it to where it is kept. Don't add `--remove-orphans` that first time: it deletes the old container before the copy. Afterwards the old container stays behind, stopped, and Compose calls it an orphan. Once document search works you can remove it with `docker compose up -d --remove-orphans`. The service is now called `chroma`. `./start-macos.sh` always kept its data and is unchanged.
 - **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
 
+### Changed
+- The agent's browser now runs in an OpenSandbox container, one per chat, and can't reach your computer or home network. It no longer runs on the host, so it needs the sandbox server
+
 ### Added
 
 #### Sandbox
