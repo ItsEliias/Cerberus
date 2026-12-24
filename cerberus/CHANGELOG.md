@@ -24,6 +24,7 @@ Check these before updating. Your data is upgraded in place.
 - Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
 #### Security
+- Removed the ChromaDB Python package and the orjson library it brought in; Cerberus now talks to ChromaDB with its own client. On macOS, `start-macos.sh` downloads a checksum-verified ChromaDB server
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 - Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
