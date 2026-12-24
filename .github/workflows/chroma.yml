@@ -44,7 +44,8 @@ jobs:
           python-version: "3.12"
       - name: Prepare
         run: |
-          pip install -q $(grep -oE '^(httpx|numpy)==[^ ;]+' requirements.txt)
+          grep -E '^(httpx|numpy)==' requirements.txt > /tmp/requirements.txt
+          pip install -q -r /tmp/requirements.txt
           cat > /tmp/chroma.sh <<'SH'
           set -euo pipefail
           store() {  # store add <text> | store has <text>
