@@ -20,16 +20,26 @@ Check these before updating. Your data is upgraded in place.
 - **Document search data in Docker now survives an update.** It used to sit inside the ChromaDB container, so replacing that container emptied it. A plain `docker compose up -d` copies it to where it is kept. Don't add `--remove-orphans` that first time: it deletes the old container before the copy. Afterwards the old container stays behind, stopped, and Compose calls it an orphan. Once document search works you can remove it with `docker compose up -d --remove-orphans`. The service is now called `chroma`. `./start-macos.sh` always kept its data and is unchanged.
 - **RMBG-1.4 background removal** needs a pinned model version in `CERBERUS_RMBG_REVISION`.
 
-### Added
+### Changed
+- The agent's browser now runs in an OpenSandbox container, one per chat, and can't reach your computer or home network. It no longer runs on the host, so it needs the sandbox server
+- Docker: the Claude login now lives in its own volume instead of your home folder's `~/.claude`. Sign in once with `docker compose exec -u "${PUID:-1000}" cerberus claude auth login`
+- Fixed: `start-macos.sh` replaced pinned packages with newer ones, which turned off document and memory search
+- `update-macos.sh` — one command that installs Cerberus on a Mac, or backs up your data, updates it and starts it again
+- Sandbox ports are kept off your network when you start Cerberus with `start-macos.sh`. In Docker or on Linux, set `SANDBOX_PUBLISH_HOST` as `.env.example` explains
+- Claude (Subscription) uses the model you pick, checks your login with Claude Code itself, and refuses logins billed per token. Only an admin can add it
 
-#### Sandbox
-- Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
+### Added
 
 #### Security
 - Removed the ChromaDB Python package and the orjson library it brought in; Cerberus now talks to ChromaDB with its own client. On macOS, `start-macos.sh` downloads a checksum-verified ChromaDB server
 - Prompt-injection guard: outside content is always marked as untrusted, risky actions wait for your OK, and a local detector flags likely attacks
 - Approve/Reject cards in chats, also listed in the GATEWAY tab
 - Private wake word: an optional switch that listens for "Hey Jarvis" on your own computer, so waiting for the wake word sends no audio to the browser's speech service
+
+#### Sandbox
+- Sandbox agent — Claude on your own subscription, working in a private sandbox with a shell, files and a browser. Off by default, one account only (Settings → Add Models, `docs/CLAUDE_AGENT_MODE.md`)
+- Test the sandbox — one button that starts the sandboxes and checks they can't reach your home network
+- Sandbox credentials — agent code can call one HTTPS host with a key it never sees (Settings → Sandbox)
 
 #### Documents
 - Scanned PDFs are now readable and searchable. Text recognition runs on your machine, in a process with no access to your files or network

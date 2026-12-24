@@ -168,6 +168,21 @@ fi
 echo "▶ Preparing Cerberus…"
 CERBERUS_SKIP_RUN_HINT=1 ./venv/bin/python setup.py
 
+# A sandbox's ports have no login, so keep them off your network. Docker Desktop
+# can still reach them on this Mac's own loopback address. It goes in .env because
+# `docker compose` reads it there when it starts the sandbox server.
+if [ -z "${SANDBOX_PUBLISH_HOST+x}" ] && ! grep -qs '^[[:space:]]*SANDBOX_PUBLISH_HOST=' .env; then
+    printf '\n# Keeps sandbox ports off your network. Added by start-macos.sh.\nSANDBOX_PUBLISH_HOST=127.0.0.1\n' >> .env
+    SANDBOX_PUBLISH_HOST=127.0.0.1
+fi
+# A sandbox server started before that setting still opens them to the network.
+if [ "${SANDBOX_PUBLISH_HOST:-}" = "127.0.0.1" ] \
+    && docker exec cerberus-sandbox grep -q 'publish_host = "0.0.0.0"' /etc/opensandbox/config.toml 2>/dev/null; then
+    echo "▶ Restarting the sandbox server, so other devices can't reach your sandboxes…"
+    docker compose up -d --force-recreate opensandbox-server \
+        || echo "  ⚠ That didn't work. Run it yourself: docker compose up -d --force-recreate opensandbox-server"
+fi
+
 # Local provider bootstrap.
 #     On Apple Silicon macOS, Apfel is treated as a sibling local model server
 #     to Ollama: if Homebrew has it installed, we start its OpenAI-compatible

@@ -2441,6 +2441,7 @@ _APP_API_BLOCKLIST_PREFIXES = (
     "/api/import",         # bulk backup restore
     "/api/backup/restore", # destructive restore
     "/api/sandbox",        # sandbox credentials: an agent must not rebind a secret
+    "/api/claude-agent",   # the owner's Claude login: only a person turns this on
     "/api/approvals",      # only the user decides on held actions
     "/api/gateway/approve",
     "/api/companion/pair", # mints a device access token

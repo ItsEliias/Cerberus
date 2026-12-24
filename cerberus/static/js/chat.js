@@ -1103,6 +1103,10 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
         'deep_research': 'Researching',
         'list_models': 'Browsing',
         'ui_control': 'Adjusting',
+        'sandbox_run': 'Running in the sandbox',
+        'sandbox_read': 'Reading in the sandbox',
+        'sandbox_write': 'Writing in the sandbox',
+        'sandbox_browser': 'Browsing in the sandbox',
       };
       const _toolIcons = {
         'web_search': _searchIcon,

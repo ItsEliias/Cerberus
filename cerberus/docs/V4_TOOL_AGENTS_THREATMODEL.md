@@ -74,8 +74,9 @@ The delta in attack surface per-tier:
 - **Lifecycle bound**: `SANDBOX_TIMEOUT_S` (default 300 s); `sandbox.kill()` is called in
   the `finally` block regardless of outcome.
 - **Known gap, sandbox ports**: Docker publishes each sandbox's control port on every host
-  interface without a login. On Linux, set `SANDBOX_PUBLISH_HOST` to the Docker bridge gateway.
-  On Docker Desktop, rely on the host firewall.
+  interface without a login unless `SANDBOX_PUBLISH_HOST` is set. `start-macos.sh` sets it to
+  `127.0.0.1`. On Linux, set it to the Docker bridge gateway. **Test the sandbox** in Settings
+  tries the port from the computer's own network addresses and fails if it answers.
 - **CPU-only on Mac host**: no CUDA paths; Docker image default `python:3.11-slim`.
 
 ### 2.2 Sandbox URL and API key
@@ -401,3 +402,42 @@ The following will not be implemented until a separate threat model is reviewed:
 4. When ORCHESTRATOR delegates a task to CODER via `manage_tasks`, does CODER's tool policy
    come from the task record or from the agent DB record? Must be agent DB record — task
    content is not trusted.
+
+---
+
+## Sandboxed browser
+
+`src/agent_tools/sandbox_browser.py` runs Playwright MCP and Chromium in a
+sandbox per chat. There is no host fallback.
+
+- **Network:** default allow, with every IANA special-purpose range denied at
+  packet level. Deny rules are checked before addresses learned from DNS, so a
+  name that resolves to a private address doesn't get through. The sidecar's
+  mode and rules are read back before first use, and the sandbox is deleted if
+  they differ.
+- **Credentials:** stored sandbox credentials are never attached to it.
+- **Reach:** the Playwright MCP port listens on the sandbox's loopback only.
+- **Not covered:** a page can still receive anything the agent types into it,
+  and your own public address counts as public. Chromium's process sandbox is
+  off, so the container is the wall between a hostile page and Docker.
+
+---
+
+## Claude subscription sandbox agent
+
+`src/claude_agent.py` runs the owner's own Claude Code with every built-in tool
+off. Its only tools act in one sandbox per chat. The assumption is that the model
+will be fooled by a page, so the walls don't depend on it.
+
+- **Login:** Claude Code and its login stay outside the sandbox. Cerberus never
+  reads the login. Claude Code's environment is an allowlist with no API keys.
+- **Tools:** Claude Code's start-up report must list the sandbox tools and
+  nothing else, or the task stops. Its settings, hooks, memory, plugins and
+  connectors aren't loaded.
+- **Network:** as for the sandboxed browser, plus all of IPv6 and the mail ports.
+- **Who:** one admin account, from its own browser session. Not API tokens,
+  gateway chats, scheduled jobs, swarms, or the agent's own `app_api` tool.
+- **After:** the chat is marked as having read outside content, so risky actions
+  by another model in it wait for approval.
+- **Not covered:** the chat's own text goes to a model that has the open web, so
+  a hostile page could get that text sent out.

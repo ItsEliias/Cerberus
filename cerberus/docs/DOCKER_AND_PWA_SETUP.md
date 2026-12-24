@@ -274,3 +274,62 @@ The first sandbox after that is slower while Docker downloads the new images.
 
 > Security: the sandbox **fails closed**. If it can't reach a configured server,
 > code execution errors out — it never silently runs on the host.
+
+---
+
+## The agent's browser
+
+Playwright MCP and Chromium run in their own sandbox, one per chat, and never on
+your computer. Without a working sandbox server the agent has no browser.
+
+1. Download the image once on the machine that runs the sandbox server (it's
+   large, so the first use would otherwise time out):
+
+   ```bash
+   docker pull mcr.microsoft.com/playwright/mcp:v0.0.88
+   ```
+
+2. Build the Claude sandbox agent's image, which the check also covers:
+
+   ```bash
+   docker build -t cerberus/agent-sandbox:1 docker/agent-sandbox
+   ```
+
+3. Check that they work and that your network is out of reach. Run this from
+   `cerberus/`, with your router's address added at the end. **Test the sandbox**
+   in Settings → Add Models does the same without the extra address:
+
+   ```bash
+   python scripts/check_sandbox_browser.py 192.168.1.1
+   ```
+
+Pages on the public web open normally. Private, home-network and link-local
+addresses are dropped by packet filter, so a page can't reach them by any name.
+This needs `[egress] mode = "dns+nft"`, which the bundled compose files set.
+Cerberus checks it each time and refuses to start the browser without it.
+
+Your network's own public address is still public. If your router's admin page
+answers there, turn that off on the router.
+
+A sandbox's own control port has no login. Set `SANDBOX_PUBLISH_HOST` in `.env` so
+other devices on your network can't reach it: `127.0.0.1` with Docker Desktop, or
+Docker's bridge address, usually `172.17.0.1`, on Linux. Then restart the server:
+
+```bash
+docker compose up -d --force-recreate opensandbox-server
+```
+
+`start-macos.sh` does both for you.
+
+---
+
+## Your Claude login in Docker
+
+Claude Code is in the Cerberus image, and its login has its own Docker volume,
+`claude-login`. Sign in once:
+
+```bash
+docker compose exec -u "${PUID:-1000}" cerberus claude auth login
+```
+
+See [CLAUDE_AGENT_MODE.md](CLAUDE_AGENT_MODE.md) for the sandbox agent that uses it.

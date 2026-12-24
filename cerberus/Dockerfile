@@ -22,9 +22,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Claude Code CLI — used by the Claude (Subscription) provider in chat + code.
-# The Python provider spawns `claude -p` as a subprocess; OAuth state lives at
-# /home/<user>/.claude which is mounted from the host (see docker-compose.yml).
-RUN npm install -g @anthropic-ai/claude-code 2>&1 | tail -5
+# The Python provider spawns `claude -p` as a subprocess. Its login lives in the
+# claude-login volume (see docker-compose.yml). Keep the version in step with
+# TESTED_CLAUDE_VERSION in src/claude_subscription.py.
+RUN npm install -g @anthropic-ai/claude-code@2.1.354
+ENV DISABLE_AUTOUPDATER=1
 
 WORKDIR /app
 

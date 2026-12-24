@@ -2512,6 +2512,29 @@
               <span id="adm-claude-sub-msg" style="font-size:11px;"></span>
             </div>
           </div>
+
+          <!-- Sandboxed agent mode for the card above. Off by default; see docs/CLAUDE_AGENT_MODE.md -->
+          <div class="admin-card" id="claude-agent-card" style="margin-top:12px;">
+            <h2>Sandbox agent</h2>
+            <p style="font-size:11px;opacity:0.6;margin:0 0 12px;line-height:1.5;">
+              Runs Claude Code on your own Claude subscription, with a private sandbox for its commands, files and browser. Your login stays on this computer and never enters the sandbox. Pick a Claude (Subscription) model and Agent mode in a chat to use it. It works for your account only, one task at a time, and draws on the same plan limits as your Claude chats.
+            </p>
+            <div id="claude-agent-status" role="status" style="font-size:12px;margin-bottom:10px;padding:6px 8px;border:1px solid var(--border);border-radius:4px;line-height:1.5;">Checking…</div>
+            <div class="settings-col">
+              <label class="settings-row" style="align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" id="claude-agent-enabled" style="width:auto;">
+                <span style="font-size:12px;">Let Claude work in a sandbox for my account</span>
+              </label>
+              <label for="claude-agent-minutes" style="font-size:11px;opacity:0.7;margin-top:6px;">Time limit for one task, in minutes (5 to 60)</label>
+              <input id="claude-agent-minutes" type="number" min="5" max="60" step="5" value="20" style="max-width:90px;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--fg);font-family:inherit;font-size:12px;-webkit-appearance:none;appearance:none;">
+              <ul id="claude-agent-checks" style="list-style:none;margin:8px 0 0;padding:0;font-size:12px;"></ul>
+              <div class="settings-row" style="margin-top:10px;justify-content:flex-end;gap:8px;align-items:center;">
+                <span id="claude-agent-msg" role="status" style="font-size:11px;margin-right:auto;opacity:0.75;"></span>
+                <button class="admin-btn-sm" id="claude-agent-check" type="button">Test the sandbox</button>
+                <button class="admin-btn-add" id="claude-agent-save" type="button">Save</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ═══ TOOLS TAB ═══ -->
